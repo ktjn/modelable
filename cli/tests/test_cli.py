@@ -896,6 +896,7 @@ domain billing {
   projection BillingCustomer @ 1
     from customer.Customer @ 1 as c
   {
+    @pii
     email <- c.email
     domainName = "billing"
   }

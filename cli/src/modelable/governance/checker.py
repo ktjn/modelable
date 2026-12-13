@@ -39,6 +39,7 @@ def build_projection_governance_findings(
     _check_projection_access(subject, domain_name, pv.access, findings)
     _check_computed_field_access(subject, domain_name, pv, mdl, findings)
     _check_projection_classification(subject, pv, mdl, findings)
+    _check_where_clause_sensitivity(subject, domain_name, pv, mdl, findings)
 
     return findings
 
@@ -66,7 +67,7 @@ def _check_projection_access(
         )
         return
 
-    if not _has_entity_permission(access, "project"):
+    if not _has_entity_permission(access, "project", domain_name):
         findings.append(
             GovernanceFinding(
                 code="missing_project_grant",
@@ -75,7 +76,7 @@ def _check_projection_access(
             )
         )
 
-    if not _has_entity_permission(access, "read"):
+    if not _has_entity_permission(access, "read", domain_name):
         findings.append(
             GovernanceFinding(
                 code="missing_read_grant",
@@ -112,6 +113,50 @@ def _check_computed_field_access(
                 )
 
 
+def effective_field_governance(
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> tuple[bool, ClassificationLevel | None]:
+    """Resolve transitive upper-bound (is_pii, strictest_classification) for a field."""
+    target_field = _find_field(version, field_name)
+    if target_field is None:
+        return (False, None)
+    eff_pii = target_field.is_pii
+    eff_cls = target_field.classification
+    if isinstance(version, ModelVersion) or not isinstance(target_field, ProjectionField):
+        return (eff_pii, eff_cls)
+
+    visit_key = (id(version), field_name)
+    if visit_key in _visiting:
+        return (eff_pii, eff_cls)
+    next_visiting = _visiting | {visit_key}
+
+    resolved_sources = _build_resolved_sources(version, mdl)
+    refs: list[tuple[ModelVersion | ProjectionVersion, str]] = []
+    mapping = target_field.mapping
+    if isinstance(mapping, DirectMapping):
+        target = resolved_sources.get(mapping.source_alias)
+        if target is not None:
+            refs.append((target[1], mapping.source_field))
+    elif isinstance(mapping, ComputedMapping):
+        expr_ast, _ = parse_cel(mapping.expression)
+        if expr_ast is not None:
+            for alias, ref_field in extract_field_refs(expr_ast):
+                target = resolved_sources.get(alias)
+                if target is not None:
+                    refs.append((target[1], ref_field))
+
+    for src_version, src_field_name in refs:
+        src_pii, src_cls = effective_field_governance(src_version, src_field_name, mdl, _visiting=next_visiting)
+        eff_pii = eff_pii or src_pii
+        if src_cls is not None and (eff_cls is None or _classification_rank(src_cls) > _classification_rank(eff_cls)):
+            eff_cls = src_cls
+    return (eff_pii, eff_cls)
+
+
 def _check_projection_classification(
     subject: str,
     pv: ProjectionVersion,
@@ -126,12 +171,55 @@ def _check_projection_classification(
             if source_field is None:
                 continue
 
-            _check_pii_preservation(subject, proj_field, target_ref, source_field, findings)
-            _check_classification_preservation(subject, proj_field, target_ref, source_field, findings)
+            src_pii, src_cls = effective_field_governance(target_version, field_name, mdl)
+            _check_pii_preservation(subject, proj_field, target_ref, field_name, src_pii, findings)
+            _check_classification_preservation(subject, proj_field, target_ref, field_name, src_cls, findings)
 
 
-def _has_entity_permission(access: AccessBlock, permission: str) -> bool:
-    return any(permission in grant.permissions for grant in access.entity)
+def _check_where_clause_sensitivity(
+    subject: str,
+    domain_name: str,
+    pv: ProjectionVersion,
+    mdl: MdlFile,
+    findings: list[GovernanceFinding],
+) -> None:
+    if not pv.where:
+        return
+    expr_ast, _ = parse_cel(pv.where)
+    if expr_ast is None:
+        return
+    resolved_sources = _build_resolved_sources(pv, mdl)
+    seen: set[tuple[str, str]] = set()
+    for alias, field_name in extract_field_refs(expr_ast):
+        if (alias, field_name) in seen:
+            continue
+        seen.add((alias, field_name))
+        target = resolved_sources.get(alias)
+        if target is None:
+            continue
+        target_ref, target_version = target
+        src_pii, src_cls = effective_field_governance(target_version, field_name, mdl)
+        is_sensitive = src_pii or (src_cls is not None and _classification_rank(src_cls) >= 2)
+        if not is_sensitive:
+            continue
+        if _has_entity_permission(pv.access, "redact", domain_name):
+            continue
+        findings.append(
+            GovernanceFinding(
+                code="sensitive_where_filter",
+                subject=subject,
+                message=(
+                    f"{subject} filters on sensitive field {target_ref}.{field_name} "
+                    "in `where` without documented redaction grant"
+                ),
+            )
+        )
+
+
+def _has_entity_permission(access: AccessBlock | None, permission: str, domain_name: str) -> bool:
+    if access is None:
+        return False
+    return any(grant.principal in {"*", domain_name} and permission in grant.permissions for grant in access.entity)
 
 
 def _has_property_derivation(
@@ -184,10 +272,11 @@ def _check_pii_preservation(
     subject: str,
     proj_field: ProjectionField,
     source_ref: str,
-    source_field: FieldDef | ProjectionField,
+    source_field_name: str,
+    source_is_pii: bool,
     findings: list[GovernanceFinding],
 ) -> None:
-    if not source_field.is_pii or proj_field.is_pii:
+    if not source_is_pii or proj_field.is_pii:
         return
 
     findings.append(
@@ -195,7 +284,7 @@ def _check_pii_preservation(
             code="missing_pii_metadata",
             subject=subject,
             message=(
-                f"{subject}.{proj_field.name} projects {source_ref}.{source_field.name} "
+                f"{subject}.{proj_field.name} projects {source_ref}.{source_field_name} "
                 "without preserving @pii metadata"
             ),
         )
@@ -206,10 +295,10 @@ def _check_classification_preservation(
     subject: str,
     proj_field: ProjectionField,
     source_ref: str,
-    source_field: FieldDef | ProjectionField,
+    source_field_name: str,
+    source_level: ClassificationLevel | None,
     findings: list[GovernanceFinding],
 ) -> None:
-    source_level = source_field.classification
     if source_level is None:
         return
 
@@ -220,7 +309,7 @@ def _check_classification_preservation(
                 code="missing_classification_metadata",
                 subject=subject,
                 message=(
-                    f"{subject}.{proj_field.name} projects {source_ref}.{source_field.name} "
+                    f"{subject}.{proj_field.name} projects {source_ref}.{source_field_name} "
                     "without preserving classification metadata"
                 ),
             )

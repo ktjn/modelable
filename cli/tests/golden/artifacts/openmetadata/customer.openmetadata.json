@@ -233,20 +233,6 @@
           "classification": null
         },
         {
-          "name": "email",
-          "mapping": "direct",
-          "source": "customer.Customer@1.email",
-          "pii": true,
-          "classification": null
-        },
-        {
-          "name": "internalRiskNotes",
-          "mapping": "direct",
-          "source": "customer.Customer@1.internalRiskNotes",
-          "pii": false,
-          "classification": "secret"
-        },
-        {
           "name": "status",
           "mapping": "direct",
           "source": "customer.Customer@1.status",
@@ -513,16 +499,6 @@
     {
       "from": "modelable.customer.Customer.v1.displayName",
       "to": "modelable.customer.CustomerEvent.v1.displayName",
-      "kind": "direct"
-    },
-    {
-      "from": "modelable.customer.Customer.v1.email",
-      "to": "modelable.customer.CustomerEvent.v1.email",
-      "kind": "direct"
-    },
-    {
-      "from": "modelable.customer.Customer.v1.internalRiskNotes",
-      "to": "modelable.customer.CustomerEvent.v1.internalRiskNotes",
       "kind": "direct"
     },
     {

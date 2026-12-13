@@ -170,6 +170,7 @@ _CATALOG_TAIL = """
   projection ProductCatalog @ 1
     from catalog.Product @ 8 as p
   {
+    @pii @classification("internal")
     productId <- p.productId
     grade <- p.grade
     amount <- p.amount

@@ -15,18 +15,6 @@
       "type": "string"
     },
     {
-      "name": "email",
-      "type": "string"
-    },
-    {
-      "name": "internalRiskNotes",
-      "type": [
-        "null",
-        "string"
-      ],
-      "default": null
-    },
-    {
       "name": "status",
       "type": {
         "type": "enum",

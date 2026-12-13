@@ -37,31 +37,6 @@ schema:
     - property: modelableLineage
       value:
       - customer.Customer@1#displayName
-  - name: email
-    logicalType: string
-    required: true
-    customProperties:
-    - property: modelableType
-      value: string
-    - property: modelablePii
-      value: true
-    - property: modelableMapping
-      value: direct
-    - property: modelableLineage
-      value:
-      - customer.Customer@1#email
-  - name: internalRiskNotes
-    logicalType: string
-    required: false
-    customProperties:
-    - property: modelableType
-      value: string
-    - property: modelableMapping
-      value: direct
-    - property: modelableLineage
-      value:
-      - customer.Customer@1#internalRiskNotes
-    classification: secret
   - name: status
     logicalType: string
     required: true

@@ -219,6 +219,7 @@ def load_workspace_from_sources(
     warnings.extend(_validate_postcard_bindings(merged))
     warnings.extend(_find_repeated_anonymous_enum_shapes(merged))
     errors.extend(_validate_cel(merged))
+    errors.extend(_validate_projection_governance(merged))
     return _validate_facets(
         Workspace(
             sources=workspace_sources,
@@ -1309,6 +1310,43 @@ def _validate_cel(merged: MdlFile) -> list[Diagnostic]:
                                 )
                             )
 
+    return errors
+
+
+_BLOCKING_GOVERNANCE_CODES = frozenset(
+    {
+        "missing_pii_metadata",
+        "missing_classification_metadata",
+        "lowered_classification",
+        "sensitive_where_filter",
+    }
+)
+
+
+def _validate_projection_governance(merged: MdlFile) -> list[Diagnostic]:
+    """Escalate fail-closed privacy and explicit grant-mismatch governance findings to errors."""
+    from modelable.governance.checker import build_projection_governance_findings
+
+    errors: list[Diagnostic] = []
+    for domain in merged.domains:
+        for projection_name, versions in domain.projections.items():
+            for pv in versions:
+                if pv.auto_generated:
+                    continue
+                for finding in build_projection_governance_findings(domain.name, projection_name, pv, merged):
+                    is_explicit_access_mismatch = pv.access is not None and finding.code in {
+                        "missing_project_grant",
+                        "missing_read_grant",
+                    }
+                    if finding.code in _BLOCKING_GOVERNANCE_CODES or is_explicit_access_mismatch:
+                        errors.append(
+                            Diagnostic(
+                                code="GOV",
+                                message=f"[{finding.code}] {finding.message}",
+                                severity="error",
+                                path="<workspace>",
+                            )
+                        )
     return errors
 
 

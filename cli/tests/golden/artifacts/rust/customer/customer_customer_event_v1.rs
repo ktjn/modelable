@@ -9,16 +9,11 @@ pub struct CustomerCustomerEventV1 {
     pub customer_id: uuid::Uuid,
     #[serde(rename = "displayName")]
     pub display_name: String,
-    pub email: String,
     pub status: CustomerCustomerEventV1Status,
     pub tags: Vec<String>,
     pub metadata: HashMap<String, i64>,
     #[serde(rename = "createdAt")]
     pub created_at: chrono::DateTime<chrono::Utc>,
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[serde(rename = "internalRiskNotes")]
-    pub internal_risk_notes: Option<String>,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub address: Option<CustomerCustomerEventV1Address>,
@@ -35,10 +30,10 @@ pub struct CustomerCustomerEventV1 {
 impl CustomerCustomerEventV1 {
     pub const SCHEMA_VERSION: u32 = 1;
     pub const SCHEMA_CONTENT_SIGNATURE: [u8; 32] = [
-        0x23, 0xc2, 0x9a, 0xa7, 0xcb, 0xca, 0x0c, 0xfa,
-        0x61, 0xc1, 0xec, 0xab, 0x85, 0x77, 0x81, 0xe9,
-        0x63, 0xe0, 0xa8, 0x51, 0x24, 0xb0, 0x8c, 0xb0,
-        0x06, 0x65, 0x0d, 0x0f, 0x8e, 0x9f, 0x15, 0xe3,
+        0x63, 0x73, 0xfa, 0x89, 0xab, 0x6b, 0x66, 0xc1,
+        0xfe, 0xdb, 0xb9, 0xc6, 0xa7, 0x69, 0x6d, 0xce,
+        0x2d, 0x9a, 0x78, 0xbc, 0xb9, 0x08, 0x28, 0x4d,
+        0xed, 0xd6, 0xd1, 0xc2, 0x64, 0xd9, 0xfc, 0xb7,
     ];
 }
 
@@ -66,8 +61,6 @@ impl From<CustomerCustomerV1> for CustomerCustomerEventV1 {
         Self {
             customer_id: src.customer_id.into(),
             display_name: src.display_name.into(),
-            email: src.email.into(),
-            internal_risk_notes: src.internal_risk_notes.into(),
             status: src.status.into(),
             tags: src.tags.into(),
             metadata: src.metadata.into(),

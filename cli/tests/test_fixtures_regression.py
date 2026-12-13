@@ -122,8 +122,9 @@ def test_auto_projection_complex_fixture_expands_exclude_and_on_filters():
     # reply excludes @pii (email) and @classification("secret") (internalRiskNotes)
     assert "email" not in _section(result.output, "customer.CustomerReply@1")
     assert "internalRiskNotes" not in _section(result.output, "customer.CustomerReply@1")
-    # event only fires on created/deleted but still carries the full field set
-    assert "internalRiskNotes" in _section(result.output, "customer.CustomerEvent@1")
+    # event only fires on created/deleted and excludes @pii/@classification("secret") by default
+    assert "email" not in _section(result.output, "customer.CustomerEvent@1")
+    assert "internalRiskNotes" not in _section(result.output, "customer.CustomerEvent@1")
 
 
 def _section(output: str, header: str) -> str:

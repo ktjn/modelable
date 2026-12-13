@@ -38,19 +38,9 @@
           "displayName": {
             "type": "string"
           },
-          "email": {
-            "type": "string",
-            "x-modelable-field": {
-              "pii": true
-            }
-          },
           "favoriteProduct": {
             "format": "uuid",
             "type": "string"
-          },
-          "internalRiskNotes": {
-            "type": "string",
-            "x-modelable-classification": "secret"
           },
           "metadata": {
             "additionalProperties": {
@@ -84,7 +74,6 @@
         "required": [
           "customerId",
           "displayName",
-          "email",
           "status",
           "tags",
           "metadata",
@@ -102,7 +91,8 @@
         "x-modelable-por": {
           "issuedAt": "1970-01-01T00:00:00Z",
           "issuer": "modelable-registry.local",
-          "model": "customer.CustomerEvent.v1"
+          "model": "customer.CustomerEvent.v1",
+          "verified": false
         }
       }
     }

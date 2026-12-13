@@ -22,8 +22,6 @@
 |---|---|---|---|
 | customerId | direct: customer.customerId (customer.Customer) | — | — |
 | displayName | direct: customer.displayName (customer.Customer) | — | — |
-| email | direct: customer.email (customer.Customer) | @pii | — |
-| internalRiskNotes | direct: customer.internalRiskNotes (customer.Customer) | — | secret |
 | status | direct: customer.status (customer.Customer) | — | — |
 | tags | direct: customer.tags (customer.Customer) | — | — |
 | metadata | direct: customer.metadata (customer.Customer) | — | — |

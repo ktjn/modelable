@@ -10,12 +10,10 @@ from uuid import UUID
 class CustomerCustomerEventV1:
     customerId: UUID
     displayName: str
-    email: str
     status: str
     tags: list[str]
     metadata: dict[str, int]
     createdAt: datetime
-    internalRiskNotes: Optional[str] = None
     address: Optional[CustomerCustomerEventV1Address] = None
     favoriteProduct: Optional[str] = None
     updatedAt: Optional[datetime] = None

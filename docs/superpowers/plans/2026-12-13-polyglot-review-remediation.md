@@ -21,13 +21,15 @@
 
 ---
 
-## Explicit Approval-Gated Architectural Decisions
+## Explicit Approval-Gated Architectural Decisions (APPROVED for Modelable 2.0.0)
 
-1. **Contract Compiler Scope (`PR-8` / `F-021`):** Narrow `.mdl` to domain-boundary integration/wire contracts (`ref<>` disallowed against internal foreign entities unless published).
-2. **Scope Reduction (`PR-8` / `F-023`):** Remove or externalize embedded `llm/*` / `workspace.mdl` `ai` config (`F-004` hijack vector), `fhir-profile`, experimental `mcp`, and unimplemented `oci://` stubs from core.
-3. **JSON Wire Encoding (`PR-5` / `F-006`):** Encode `i64` and `decimal` canonically as precision-safe strings across JSON/TypeScript targets (breaking existing JS numeric consumers).
-4. **Decentralized Wire Tagging (`PR-7` / `F-016`):** Retire global sequential Git lockfiles (`registry-ids.lock`, `enum-numbers.lock`, `.modelable/registry.db`) in favor of explicit author tags or domain-scoped namespaces.
-5. **Fail-Closed Governance Default (`PR-3` / `F-005`):** Escalate classification omissions/downgrades, `where` PII taint, principal mismatch, and `auto reply` `@pii` leaks from warnings to blocking workspace errors.
+All 5 architectural decisions were approved by the maintainer on 2026-12-13 targeting a new **`2.0.0` major release** on branch `release/2.0-remediation`:
+
+1. **APPROVED (`2.0.0` breaking) — Contract Compiler Scope (`PR-8` / `F-021`):** Restrict cross-domain `ref<>` strictly to explicitly exported/published contracts (disallowing cross-domain references to internal models); release as a new `2.0.0` major version.
+2. **APPROVED — Scope Reduction (`PR-8` / `F-023`, `F-004`):** Remove embedded `llm/*` / `workspace.mdl` `ai` config, `fhir-profile`, `mcp`, and unimplemented `oci://` stubs from core Modelable.
+3. **APPROVED (`2.0.0` with legacy opt-in) — JSON Wire Encoding (`PR-5` / `F-006`):** Encode `i64` and `decimal` canonically as precision-safe strings across JSON/TypeScript targets by default, with an explicit opt-in option preserving legacy TS `number` encoding.
+4. **APPROVED (`2.0.0` breaking) — Decentralized Wire Tagging (`PR-7` / `F-016`):** Retire global sequential Git lockfiles (`registry-ids.lock`, `enum-numbers.lock`, `.modelable/registry.db`) in favor of explicit author tags / domain-scoped namespaces in `2.0.0`.
+5. **APPROVED — Fail-Closed Governance Default (`PR-3` / `F-005`):** Enforce fail-closed classification propagation across `where` clauses, multi-hop projections, grant principals, `auto projections` (`reply`/`event`), and PoR verification metadata by default.
 
 ---
 

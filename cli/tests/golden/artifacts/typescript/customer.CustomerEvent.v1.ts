@@ -11,8 +11,6 @@ import type { CatalogProductV1 } from "./catalog.Product.v1";
 export interface CustomerCustomerEventV1 {
   customerId: string;
   displayName: string;
-  email: string;
-  internalRiskNotes?: string;
   status: 'active' | 'suspended' | 'deleted';
   tags: string[];
   metadata: Record<string, number>;

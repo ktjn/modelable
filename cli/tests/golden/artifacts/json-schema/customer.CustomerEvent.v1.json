@@ -22,7 +22,8 @@
   "x-modelable-por": {
     "model": "customer.CustomerEvent.v1",
     "issuer": "modelable-registry.local",
-    "issuedAt": "1970-01-01T00:00:00Z"
+    "issuedAt": "1970-01-01T00:00:00Z",
+    "verified": false
   },
   "properties": {
     "customerId": {
@@ -42,26 +43,6 @@
       "x-modelable-lineage": {
         "kind": "direct",
         "source": "customer.displayName",
-        "sourceModel": "customer.Customer"
-      }
-    },
-    "email": {
-      "type": "string",
-      "x-modelable-field": {
-        "pii": true
-      },
-      "x-modelable-lineage": {
-        "kind": "direct",
-        "source": "customer.email",
-        "sourceModel": "customer.Customer"
-      }
-    },
-    "internalRiskNotes": {
-      "type": "string",
-      "x-modelable-classification": "secret",
-      "x-modelable-lineage": {
-        "kind": "direct",
-        "source": "customer.internalRiskNotes",
         "sourceModel": "customer.Customer"
       }
     },
@@ -145,8 +126,6 @@
   "required": [
     "customerId",
     "displayName",
-    "email",
-    "internalRiskNotes",
     "status",
     "tags",
     "metadata",

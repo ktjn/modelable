@@ -87,16 +87,6 @@
               "type": "string"
             },
             {
-              "name": "email",
-              "type": "string",
-              "description": "pii=true"
-            },
-            {
-              "name": "internalRiskNotes",
-              "type": "string",
-              "description": "classification=secret"
-            },
-            {
               "name": "status",
               "type": "enum(active,suspended,deleted)"
             },
@@ -145,24 +135,6 @@
                   "namespace": "modelable://customer",
                   "name": "customer.Customer.v1",
                   "field": "displayName"
-                }
-              ]
-            },
-            "email": {
-              "inputFields": [
-                {
-                  "namespace": "modelable://customer",
-                  "name": "customer.Customer.v1",
-                  "field": "email"
-                }
-              ]
-            },
-            "internalRiskNotes": {
-              "inputFields": [
-                {
-                  "namespace": "modelable://customer",
-                  "name": "customer.Customer.v1",
-                  "field": "internalRiskNotes"
                 }
               ]
             },

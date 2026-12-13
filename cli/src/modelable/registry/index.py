@@ -454,7 +454,7 @@ def _insert_lineage_edges(
             )
 
 
-def _insert_por_log(conn: sqlite3.Connection, por_record: dict[str, str | None]) -> None:
+def _insert_por_log(conn: sqlite3.Connection, por_record: dict[str, str | bool | None]) -> None:
     conn.execute(
         """
         insert into por_log (model_ref, issuer, issued_at, signature)

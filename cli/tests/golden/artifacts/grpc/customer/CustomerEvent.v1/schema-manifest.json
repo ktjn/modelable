@@ -5,8 +5,8 @@
       "ref": "customer.CustomerEvent@1",
       "kind": "projection",
       "schema_id": "modelable://customer/CustomerEvent/v1/protobuf",
-      "modelable_signature": "23c29aa7cbca0cfa61c1ecab857781e963e0a85124b08cb006650d0f8e9f15e3",
-      "schema_fingerprint": "4d734bfbfb880ab1000a6ab9a9479c442a462fdd63f69353eeb22d1646218e2e",
+      "modelable_signature": "6373fa89ab6b66c1fedbb9c6a7696dce2d9a78bcb908284dedd6d1c264d9fcb7",
+      "schema_fingerprint": "9cb262dafa4cef4b3965418551530c62ce56fe002e00eca5747ccc722a693bba",
       "semantic_types": [],
       "fields": [
         {
@@ -24,23 +24,9 @@
           "key": false
         },
         {
-          "name": "email",
-          "proto_name": "email",
-          "number": 3,
-          "type": "string",
-          "key": false
-        },
-        {
-          "name": "internalRiskNotes",
-          "proto_name": "internal_risk_notes",
-          "number": 4,
-          "type": "string",
-          "key": false
-        },
-        {
           "name": "status",
           "proto_name": "status",
-          "number": 5,
+          "number": 3,
           "type": "CustomerEventStatus",
           "key": false,
           "enum_values": [
@@ -52,14 +38,14 @@
         {
           "name": "tags",
           "proto_name": "tags",
-          "number": 6,
+          "number": 4,
           "type": "repeated string",
           "key": false
         },
         {
           "name": "metadata",
           "proto_name": "metadata",
-          "number": 7,
+          "number": 5,
           "type": "map<string, int64>",
           "key": false,
           "map": {
@@ -70,28 +56,28 @@
         {
           "name": "address",
           "proto_name": "address",
-          "number": 8,
+          "number": 6,
           "type": "bytes",
           "key": false
         },
         {
           "name": "favoriteProduct",
           "proto_name": "favorite_product",
-          "number": 9,
+          "number": 7,
           "type": "bytes",
           "key": false
         },
         {
           "name": "createdAt",
           "proto_name": "created_at",
-          "number": 10,
+          "number": 8,
           "type": "google.protobuf.Timestamp",
           "key": false
         },
         {
           "name": "updatedAt",
           "proto_name": "updated_at",
-          "number": 11,
+          "number": 9,
           "type": "google.protobuf.Timestamp",
           "key": false
         }

@@ -13,6 +13,7 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- **2.0.0 fail-closed governance defaults (`F-005`):** `auto projections` `reply` and `event` targets now exclude `@pii` and `@classification("confidential"|"restricted"|"secret")` fields by default; workspace validation now blocks on `missing_pii_metadata`, `missing_classification_metadata`, `lowered_classification`, `sensitive_where_filter`, and explicit `access` grant principal mismatches (`GOV` errors); `x-modelable-por` and `PortableOwnershipRecord` now include `"verified": false` on unsigned records and provide `sign_por_record` / `verify_por_record` HMAC-SHA256 helpers; `_has_entity_permission` now verifies matching grant `principal`; and `_projection_governance_facts` propagates transitive multi-hop sensitivity into plans.
 - ClickHouse SQL DDL now emits clean `ORDER BY tuple();` without an inline `-- TODO:` comment.
 - Removed the undocumented experimental `modelable runtime bootstrap` command, `PostgresAdapter`, and required `psycopg[binary]` runtime dependency to match the documented non-runtime product boundary.
 

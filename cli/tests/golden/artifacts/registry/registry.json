@@ -43,7 +43,7 @@
       "ref": "customer.CustomerEvent@1",
       "registry_id": null,
       "schema_version": 1,
-      "signature": "23c29aa7cbca0cfa61c1ecab857781e963e0a85124b08cb006650d0f8e9f15e3"
+      "signature": "6373fa89ab6b66c1fedbb9c6a7696dce2d9a78bcb908284dedd6d1c264d9fcb7"
     },
     {
       "domain": "customer",

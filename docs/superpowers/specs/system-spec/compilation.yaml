@@ -281,7 +281,7 @@ evidence:
       cli/tests/support/lsp_compilation_fault_server.py: aec77bd1cc1e689f22e4db901aa53c60a981e896e981e326a66838099d417427
       cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
       cli/tests/test_capabilities.py: 7dc24cb0335860aa26862254281a6ddee381b97cdd8de8c52259a718ab52cff3
-      cli/tests/test_cli.py: 80b65aab4f40fd087d0b24ba92ad06865baae6558d454b44afdcd525231c3f18
+      cli/tests/test_cli.py: a1aac7c33984825784cb0850668bab4605fdda3df9d1b0033b42159ac43285f7
       cli/tests/test_cli_compilation_errors.py: f50ac380689c416c54999bd5b106fa3e8dbc42056a5f44c39b718531b1d3e820
       cli/tests/test_cli_compile.py: 11b236749181b78cd6080000b92ac8816526c267a34e6a1fc3135a522b08b8d1
       cli/tests/test_compilation_cleanup_outcome.py: 863139fcf35b724cc43829237a90f94ddaf955c04578f43b9b4d7b3191730534

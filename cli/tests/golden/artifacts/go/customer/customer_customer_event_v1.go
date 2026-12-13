@@ -8,12 +8,10 @@ import (
 type CustomerCustomerEventV1 struct {
     CustomerId string `json:"customerId"`
     DisplayName string `json:"displayName"`
-    Email string `json:"email"`
     Status string `json:"status"`
     Tags []string `json:"tags"`
     Metadata map[string]int64 `json:"metadata"`
     CreatedAt time.Time `json:"createdAt"`
-    InternalRiskNotes *string `json:"internalRiskNotes,omitempty"`
     Address *CustomerCustomerEventV1Address `json:"address,omitempty"`
     FavoriteProduct *string `json:"favoriteProduct,omitempty"`
     UpdatedAt *time.Time `json:"updatedAt,omitempty"`

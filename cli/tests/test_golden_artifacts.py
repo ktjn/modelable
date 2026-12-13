@@ -310,12 +310,8 @@ def test_golden_target_has_no_unexpected_warnings(target: str) -> None:
         assert warnings_by_ref == {}, f"{target}: unexpected warnings {warnings_by_ref}"
         return
 
-    not_projected_refs = {"customer.CustomerReply@1"}
-    uniqueness_refs = (
-        {"customer.CustomerDb@1", "customer.CustomerRequest@1", "customer.CustomerEvent@1"}
-        if target == "sql-clickhouse"
-        else set()
-    )
+    not_projected_refs = {"customer.CustomerReply@1", "customer.CustomerEvent@1"}
+    uniqueness_refs = {"customer.CustomerDb@1", "customer.CustomerRequest@1"} if target == "sql-clickhouse" else set()
     assert set(warnings_by_ref) == not_projected_refs | uniqueness_refs
 
     for ref, warnings in warnings_by_ref.items():

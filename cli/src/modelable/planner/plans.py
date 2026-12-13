@@ -10,7 +10,7 @@ from modelable.compat.projection_fields import resolve_projection_field_type_and
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
 from modelable.facets import Facet, FacetSubject, FacetSubjectKind, index_workspace_facets
-from modelable.governance.checker import build_projection_governance_findings
+from modelable.governance.checker import build_projection_governance_findings, effective_field_governance
 from modelable.parser.ir import (
     ArrayType,
     ClassificationLevel,
@@ -463,10 +463,11 @@ def _projection_governance_facts(
                 (candidate for candidate in resolved.version.fields if candidate.name == field.mapping.source_field),
                 None,
             )
+    eff_pii, eff_cls = effective_field_governance(projection, field.name, mdl)
     return _field_governance_facts(
         field,
-        pii=field.is_pii or (source_field.is_pii if source_field is not None else False),
-        classification=field.classification or (source_field.classification if source_field is not None else None),
+        pii=eff_pii,
+        classification=eff_cls,
         owner=_field_owner(source_field),
     )
 

@@ -3,8 +3,6 @@
 CREATE TABLE IF NOT EXISTS customer_event (
     customer_id UUID NOT NULL PRIMARY KEY,
     display_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    internal_risk_notes TEXT,
     status TEXT NOT NULL,
     tags TEXT[] NOT NULL,
     metadata JSONB NOT NULL,
@@ -14,5 +12,4 @@ CREATE TABLE IF NOT EXISTS customer_event (
     updated_at TIMESTAMPTZ,
     FOREIGN KEY (favorite_product) REFERENCES product_db (product_id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS customer_event_by_email ON customer_event (email);
 CREATE INDEX IF NOT EXISTS customer_event_by_status ON customer_event (status);
