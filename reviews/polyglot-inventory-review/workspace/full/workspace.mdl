@@ -1,0 +1,24 @@
+workspace "enterprise-inventory" {
+  name: "enterprise-inventory"
+  description: "Distributed enterprise inventory management system across 16 bounded contexts."
+
+  package "core-catalog" {
+    include: ["product_catalog", "product_classification", "suppliers", "pricing"]
+    description: "Catalog, taxonomy, supplier master, and pricing contracts."
+  }
+
+  package "warehouse-ops" {
+    include: ["inventory", "stock_reservations", "warehouse_management", "stock_movements"]
+    description: "Core stock balances, lots, serials, bins, reservations, and ledger movements."
+  }
+
+  package "commercial-fulfilment" {
+    include: ["procurement", "order_management", "fulfilment", "returns"]
+    description: "Purchasing, sales orders, picking/shipping, and reverse logistics."
+  }
+
+  package "finance-compliance" {
+    include: ["inventory_valuation", "reconciliation", "reporting_analytics", "audit_compliance"]
+    description: "Cost layers, physical reconciliation, analytics, and regulatory audit."
+  }
+}

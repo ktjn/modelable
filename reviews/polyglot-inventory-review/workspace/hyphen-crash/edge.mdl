@@ -1,0 +1,8 @@
+domain multi-word {
+  owner: "edge-team"
+
+  entity HyphenEntity @ 1 (additive) {
+    @key id: uuid
+    stock-qty: decimal(10, 2)
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+  "repo_commit": {
+    "found": true,
+    "executable": "C:\\Program Files\\Git\\cmd\\git.EXE",
+    "returncode": 0,
+    "stdout": "70ea1f1f62aa194051772e01be1cad436c9b55f9",
+    "stderr": ""
+  },
+  "tools": {
+    "python": {
+      "found": true,
+      "executable": "C:\\git\\modelable\\cli\\.venv\\Scripts\\python.EXE",
+      "returncode": 0,
+      "stdout": "Python 3.14.5",
+      "stderr": ""
+    },
+    "uv": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe\\uv.EXE",
+      "returncode": 0,
+      "stdout": "uv 0.13.15 (4beab0863 2026-12-12 x86_64-pc-windows-msvc)",
+      "stderr": ""
+    },
+    "modelable": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe\\uv.EXE",
+      "returncode": 0,
+      "stdout": "modelable, version 1.16.0",
+      "stderr": ""
+    },
+    "node": {
+      "found": true,
+      "executable": "C:\\Program Files\\nodejs\\node.EXE",
+      "returncode": 0,
+      "stdout": "v26.15.0",
+      "stderr": ""
+    },
+    "tsc": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\AppData\\Roaming\\npm\\tsc.CMD",
+      "error": "[WinError 2] The system cannot find the file specified"
+    },
+    "javac": {
+      "found": true,
+      "executable": "C:\\Program Files\\Microsoft\\jdk-25.0.5.103-hotspot\\bin\\javac.EXE",
+      "returncode": 0,
+      "stdout": "javac 25.0.5.1",
+      "stderr": ""
+    },
+    "java": {
+      "found": true,
+      "executable": "C:\\Program Files\\Microsoft\\jdk-25.0.5.103-hotspot\\bin\\java.EXE",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Microsoft-16142610 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Microsoft-16142610 (build 25.0.5.1+2-LTS, mixed mode, sharing)"
+    },
+    "dotnet": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\AppData\\Local\\dotnetup\\dotnet\\dotnet.EXE",
+      "returncode": 0,
+      "stdout": "11.0.100",
+      "stderr": ""
+    },
+    "rustc": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\.cargo\\bin\\rustc.EXE",
+      "returncode": 0,
+      "stdout": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "stderr": ""
+    },
+    "cargo": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\.cargo\\bin\\cargo.EXE",
+      "returncode": 0,
+      "stdout": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "stderr": ""
+    },
+    "go": {
+      "found": true,
+      "executable": "C:\\Program Files\\Go\\bin\\go.EXE",
+      "returncode": 0,
+      "stdout": "go version go1.27.4 windows/amd64",
+      "stderr": ""
+    },
+    "protoc": {
+      "found": true,
+      "executable": "C:\\Users\\ktjn\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Google.Protobuf_Microsoft.Winget.Source_8wekyb3d8bbwe\\bin\\protoc.EXE",
+      "returncode": 0,
+      "stdout": "libprotoc 36.2",
+      "stderr": ""
+    }
+  }
+}

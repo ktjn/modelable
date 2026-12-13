@@ -1,0 +1,64 @@
+domain returns {
+  owner: "returns-team"
+  description: "Return authorizations, inspections, restock dispositions, and warranty claims."
+
+  value RestockToSellable @ 1 (additive) {
+    targetBinId: ref<warehouse_management.StorageBin @ 1>
+    restockedQty: decimal(14, 4)
+  }
+
+  value ScrapDisposal @ 1 (additive) {
+    disposalCertificate: string
+    scrappedQty: decimal(14, 4)
+  }
+
+  entity ReturnAuthorization @ 1 (additive) {
+    @key rmaId: uuid(7)
+    orderId: ref<order_management.SalesOrder @ 2>
+    requestedAt: timestamp
+    status: enum(requested, authorized, received, inspected, closed)
+  }
+
+  entity ReturnLine @ 1 (additive) {
+    @key rmaId: ref<returns.ReturnAuthorization @ 1>
+    @key lineNo: u16
+    skuId: ref<product_catalog.Sku @ 1>
+    returnedQty: decimal(14, 4)
+    conditionCode: enum(unopened, opened_good, damaged, defective)
+  }
+
+  entity InspectionResult @ 1 (additive) {
+    @key inspectionId: uuid(7)
+    rmaId: ref<returns.ReturnAuthorization @ 1>
+    inspectedAt: timestamp
+    inspectorNotes?: string
+    passedQa: bool
+  }
+
+  entity RestockDisposition @ 1 (additive) {
+    @key dispositionId: uuid(7)
+    inspectionId: ref<returns.InspectionResult @ 1>
+    outcome: union<dispositionKind> {
+      restock: RestockToSellable,
+      scrap: ScrapDisposal
+    }
+  }
+
+  event RefundTriggerEvent @ 1 (additive) {
+    rmaId: ref<returns.ReturnAuthorization @ 1>
+    refundAmount: decimal(18, 4)
+    currency: string
+    triggeredAt: timestamp
+  }
+
+  entity WarrantyClaim @ 1 (additive) {
+    @key claimId: uuid(7)
+    serialId: ref<inventory.SerializedUnit @ 1>
+    openedAt: date
+    claimStatus: enum(open, approved, denied, settled)
+  }
+
+  auto projections ReturnAuthorization @ 1 { db request reply event }
+  auto projections InspectionResult @ 1 { db request reply event }
+  auto projections WarrantyClaim @ 1 { db request reply event }
+}

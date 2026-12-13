@@ -1,0 +1,14 @@
+[[target]]
+name = "sql-postgres"
+overlay = "overlays/postgres.toml"
+
+[[target]]
+name = "sql-clickhouse"
+overlay = "overlays/clickhouse.toml"
+
+[registry]
+blocked_actions = ["breaking", "storage_migration", "data_backfill"]
+
+[registry.policy]
+pii_changes = "error"
+lifecycle_references = "warning"

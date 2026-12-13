@@ -1,0 +1,14 @@
+{
+  "$schema": "modelable.migration/v1",
+  "mappings": [
+    {
+      "kind": "rename",
+      "sources": [
+        "product_catalog.Product@2"
+      ],
+      "targets": [
+        "product_catalog.Product@3"
+      ]
+    }
+  ]
+}

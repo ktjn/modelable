@@ -1,0 +1,154 @@
+domain product_catalog {
+  owner: "catalog-team"
+  contact: "catalog@inventory.internal"
+  description: "Master product definitions, SKUs, units of measure, and BOM structures."
+
+  semantic SkuCode @ 1 (additive): string { registry: true }
+  semantic Gtin14 @ 1 (additive): string
+  semantic UomCode @ 1 (additive): enum(EA, CASE, PALLET, KG, G, L, ML, M)
+  semantic UomCode @ 2 (additive): enum(EA, CASE, PALLET, KG, G, L, ML, M, BOX)
+  semantic ProductLifecycleState @ 1 (additive): enum(draft, active, seasonal_hold, discontinued, recalled)
+
+  enum projection SellableProductState @ 1 (additive)
+    from ProductLifecycleState @ 1
+    omit(draft, recalled)
+
+  value DimensionSpec @ 1 (additive) {
+    lengthMm: decimal(10, 2) constraint { min: 0 }
+    widthMm: decimal(10, 2) constraint { min: 0 }
+    heightMm: decimal(10, 2) constraint { min: 0 }
+    grossWeightKg: decimal(12, 4) constraint { min: 0 }
+  }
+
+  entity Product @ 1 (additive) {
+    @key productId: uuid(7)
+    sku: SkuCode
+    title: string constraint { min_length: 1, max_length: 200 }
+    baseUom: UomCode @ 1
+    state: ProductLifecycleState @ 1
+    @server createdAt: timestamp
+  }
+
+  entity Product @ 2 (additive) evolves @ 1 {
+    add gtin?: Gtin14
+    add dimensions?: DimensionSpec
+    add attributes?: map<string, string>
+  }
+
+  entity Product @ 3 (breaking) evolves @ 2 {
+    rename title -> canonicalName
+    replace state: ProductLifecycleState @ 1
+    add tags?: array<string> constraint { unique_items: true }
+  }
+
+  index Product @ 3 {
+    primary productId
+    secondary bySku {
+      key: [sku]
+      unique: true
+    }
+  }
+
+  entity Sku @ 1 (additive) {
+    @key skuId: uuid(7)
+    productId: ref<product_catalog.Product @ 2>
+    skuCode: SkuCode
+    isSerialized: bool = false
+    isLotTracked: bool = false
+    shelfLifeDays?: int constraint { min: 1 }
+    hazmatCode?: string?
+  }
+
+  entity Variant @ 1 (additive) {
+    @key variantId: uuid
+    skuId: ref<product_catalog.Sku @ 1>
+    optionValues: map<string, string>
+    sortOrder: i32 = 0
+  }
+
+  entity UnitOfMeasure @ 1 (additive) {
+    @key uomCode: UomCode @ 2
+    displayName: string
+    isBaseMetric: bool = true
+  }
+
+  entity BillOfMaterialsLine @ 1 (additive) {
+    @key parentSkuId: ref<product_catalog.Sku @ 1>
+    @key componentSkuId: ref<product_catalog.Sku @ 1>
+    quantityPerAssembly: decimal(14, 4) constraint { min: 0.0001 }
+    componentUom: UomCode @ 2
+    scrapFactorPct: decimal(5, 2) = 0.00
+  }
+
+  value ProductMedia @ 1 (additive) {
+    mediaId: uuid
+    uri: string
+    mimeType: string
+    checksumSha256: binary(32)
+  }
+
+  value ProductAttribute @ 1 (additive) {
+    key: string
+    locale: string
+    rawValue: json
+  }
+
+  aggregate ProductBundle @ 1 (additive) {
+    @key bundleId: uuid(7)
+    bundleSku: SkuCode
+    components: array<object {
+      skuId: ref<product_catalog.Sku @ 1>
+      quantity: u32
+    }> constraint { min_items: 1 }
+    effectiveFrom: date
+    effectiveTo?: date?
+  }
+
+  auto projections Product @ 1 { db request reply event }
+  auto projections Product @ 2 { db request reply event }
+  auto projections Product @ 3 { db request reply event }
+  auto projections Sku @ 1 { db request reply event }
+  auto projections Variant @ 1 { db request reply event }
+  auto projections ProductBundle @ 1 { db request reply event }
+
+  projection PublicCatalogItem @ 1
+    from product_catalog.Product @ 2 as p
+    where p.state == "active"
+  {
+    productId <- p.productId
+    sku <- p.sku
+    title <- p.title
+    gtin <- p.gtin
+    isGtinAssigned = p.gtin != null
+  }
+
+  projection CatalogSkuDetail @ 1
+    from product_catalog.Sku @ 1 as s
+    join product_catalog.Product @ 2 as p on s.productId == p.productId
+    cardinality: one
+  {
+    skuId <- s.skuId
+    skuCode <- s.skuCode
+    productTitle <- p.title
+    isSerialized <- s.isSerialized
+    isLotTracked <- s.isLotTracked
+  }
+
+  api Product @ 1 {
+    operation "getCatalogItem" {
+      method: GET
+      path: "/catalog/products/{productId}"
+      responses {
+        200: PublicCatalogItem @ 1
+      }
+    }
+    operation "createProduct" {
+      method: POST
+      path: "/catalog/products"
+      request: ProductRequest @ 1
+      responses {
+        201: ProductReply @ 1
+      }
+    }
+  }
+}

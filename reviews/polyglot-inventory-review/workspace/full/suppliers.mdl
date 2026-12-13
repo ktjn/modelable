@@ -1,0 +1,88 @@
+domain suppliers {
+  owner: "vendor-ops"
+  description: "Supplier master data, facilities, certifications, and PII contacts."
+
+  semantic SupplierCode @ 1 (additive): string { registry: true }
+  semantic SupplierStatus @ 1 (additive): enum(onboarding, approved, probation, suspended, offboarded)
+
+  entity Supplier @ 1 (additive) {
+    @key supplierId: uuid(7)
+    supplierCode: SupplierCode
+    legalName: string
+    status: SupplierStatus @ 1
+    @classification("confidential") taxId: string
+    paymentTermsDays: u16 = 30
+  }
+
+  entity Supplier @ 2 (additive) evolves @ 1 {
+    add dunsNumber?: string
+    add preferredCurrency?: string
+  }
+
+  entity SupplierContact @ 1 (additive) {
+    @key contactId: uuid(7)
+    supplierId: ref<suppliers.Supplier @ 2>
+    @pii fullName: string
+    @pii email: string
+    @pii @classification("restricted") directPhone?: string?
+    isPrimary: bool = false
+  }
+
+  entity SupplierFacility @ 1 (additive) {
+    @key facilityId: uuid
+    supplierId: ref<suppliers.Supplier @ 2>
+    countryIso2: string
+    leadTimeDuration: duration
+    coordinates?: object {
+      lat: float
+      lon: float
+    }
+  }
+
+  entity SupplierCatalogItem @ 1 (additive) {
+    @key supplierId: ref<suppliers.Supplier @ 2>
+    @key vendorSku: string
+    skuId: ref<product_catalog.Sku @ 1>
+    moq: u32 = 1
+    unitCost: decimal(14, 4)
+    currency: string
+  }
+
+  entity SupplierContract @ 1 (additive) {
+    @key contractId: uuid(7)
+    supplierId: ref<suppliers.Supplier @ 2>
+    effectiveFrom: date
+    effectiveTo?: date?
+    minimumAnnualSpend: decimal(18, 2)
+  }
+
+  value SupplierCertification @ 1 (additive) {
+    standardName: string
+    certificateRef: string
+    validUntil: date
+  }
+
+  event SupplierPerformanceMetric @ 1 (additive) {
+    supplierId: ref<suppliers.Supplier @ 2>
+    periodEnd: date
+    onTimeRatePct: decimal(5, 2)
+    defectPpm: u32
+  }
+
+  auto projections Supplier @ 1 { db request reply event }
+  auto projections Supplier @ 2 { db request reply event }
+  auto projections SupplierContact @ 1 {
+    db
+    request
+    reply exclude [@pii, @classification("restricted")]
+    event exclude [@classification("restricted")]
+  }
+  auto projections SupplierFacility @ 1 { db request reply event }
+
+  projection PublicSupplierDirectory @ 1
+    from suppliers.Supplier @ 2 as s
+    omit(s.taxId)
+  {
+    isActive = s.status == "approved"
+  }
+}

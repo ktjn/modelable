@@ -1,0 +1,53 @@
+domain pricing {
+  owner: "pricing-team"
+  description: "Price lists, effective-dated price rules, FX rates, discounts, and tax schedules."
+
+  entity PriceList @ 1 (additive) {
+    @key priceListId: uuid(7)
+    name: string
+    currency: string constraint { min_length: 3, max_length: 3 }
+    isDefault: bool = false
+  }
+
+  entity PriceRule @ 1 (additive) {
+    @key priceRuleId: uuid(7)
+    priceListId: ref<pricing.PriceList @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    unitPrice: decimal(18, 4) constraint { min: 0 }
+    effectiveFrom: timestamp
+    effectiveTo?: timestamp?
+  }
+
+  entity CurrencyExchangeRate @ 1 (additive) {
+    @key rateId: uuid
+    baseCurrency: string
+    quoteCurrency: string
+    rate: decimal(18, 8)
+    validAt: timestamp
+  }
+
+  value DiscountTier @ 1 (additive) {
+    minQuantity: decimal(14, 4)
+    discountPct: decimal(5, 2)
+  }
+
+  entity PromotionalOffer @ 1 (additive) {
+    @key promoId: uuid
+    promoCode: string
+    tiers: array<DiscountTier>
+    startsAt: timestamp
+    endsAt: timestamp
+  }
+
+  entity TaxRateSchedule @ 1 (additive) {
+    @key scheduleId: uuid
+    jurisdictionCode: string
+    ratePct: decimal(6, 4)
+    effectiveDate: date
+  }
+
+  auto projections PriceList @ 1 { db request reply event }
+  auto projections PriceRule @ 1 { db request reply event }
+  auto projections PromotionalOffer @ 1 { db request reply event }
+  auto projections TaxRateSchedule @ 1 { db request reply event }
+}

@@ -1,0 +1,86 @@
+domain procurement {
+  owner: "procurement-team"
+  description: "Purchase orders, ASNs, goods receipts, and replenishment policies."
+
+  semantic PoStatus @ 1 (additive): enum(draft, submitted, approved, partially_received, closed, cancelled)
+
+  aggregate PurchaseOrder @ 1 (additive) {
+    @key poId: uuid(7)
+    poNumber: string
+    supplierId: ref<suppliers.Supplier @ 2>
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    status: PoStatus @ 1
+    currency: string
+    totalAmount: decimal(18, 4)
+    expectedDeliveryDate?: date
+    @server createdAt: timestamp
+  }
+
+  aggregate PurchaseOrder @ 2 (additive) evolves @ 1 {
+    add incoterms?: string
+    add buyerNotes?: string?
+  }
+
+  entity PurchaseOrderLine @ 1 (additive) {
+    @key poId: ref<procurement.PurchaseOrder @ 2>
+    @key lineNo: u16
+    skuId: ref<product_catalog.Sku @ 1>
+    orderedQty: decimal(14, 4) constraint { min: 0.0001 }
+    receivedQty: decimal(14, 4) = 0.0000
+    unitPrice: decimal(14, 4)
+  }
+
+  index PurchaseOrderLine @ 1 {
+    primary poId, lineNo
+  }
+
+  entity GoodsReceipt @ 1 (additive) {
+    @key receiptId: uuid(7)
+    poId: ref<procurement.PurchaseOrder @ 2>
+    receivedAt: timestamp
+    carrierTracking?: string
+    dockDoorId?: ref<warehouse_management.DockDoor @ 1>
+  }
+
+  entity GoodsReceiptLine @ 1 (additive) {
+    @key receiptId: ref<procurement.GoodsReceipt @ 1>
+    @key lineNo: u16
+    skuId: ref<product_catalog.Sku @ 1>
+    acceptedQty: decimal(14, 4)
+    rejectedQty: decimal(14, 4) = 0.0000
+    lotCode?: string
+  }
+
+  value LandedCostComponent @ 1 (additive) {
+    costType: enum(freight, duty, insurance, handling)
+    amount: decimal(14, 4)
+    currency: string
+  }
+
+  entity ReplenishmentPolicy @ 1 (additive) {
+    @key policyId: uuid
+    skuId: ref<product_catalog.Sku @ 1>
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    reorderPoint: decimal(14, 4)
+    safetyStock: decimal(14, 4)
+    maxStock?: decimal(14, 4)
+  }
+
+  auto projections PurchaseOrder @ 1 { db request reply event }
+  auto projections PurchaseOrder @ 2 { db request reply event }
+  auto projections GoodsReceipt @ 1 { db request reply event }
+  auto projections ReplenishmentPolicy @ 1 { db request reply event }
+
+  projection OpenPoSummary @ 1
+    from procurement.PurchaseOrder @ 2 as po
+    join suppliers.Supplier @ 2 as sup on po.supplierId == sup.supplierId
+    cardinality: one
+    where po.status == "approved" || po.status == "partially_received"
+  {
+    poId <- po.poId
+    poNumber <- po.poNumber
+    supplierName <- sup.legalName
+    totalAmount <- po.totalAmount
+    status <- po.status
+  }
+}

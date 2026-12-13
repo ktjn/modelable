@@ -1,0 +1,59 @@
+domain inventory {
+  owner: "inventory-core"
+
+  entity Warehouse @ 1 (additive) {
+    @key warehouseId: uuid(7)
+    warehouseCode: string
+    isActive: bool = true
+  }
+
+  entity StockMovement @ 1 (additive) {
+    @key movementId: uuid(7)
+    warehouseId: ref<inventory.Warehouse @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    quantity: decimal(18, 4)
+    sequenceNo: i64
+    smallCount: u32
+    hugeCounter: u64
+    unitCost: float
+    note?: string?
+    occurredAt: timestamp
+    metadata: object {
+      operatorId: string
+      sourceSystem: string
+    }
+    bucketMap: map<i32, string>
+  }
+
+  index StockMovement @ 1 {
+    primary movementId
+    secondary byWarehouseSku {
+      key: [warehouseId, skuId]
+    }
+  }
+
+  auto projections Warehouse @ 1 { db request reply event }
+  auto projections StockMovement @ 1 { db request reply event }
+
+  projection StockMovementSummary @ 1
+    from inventory.StockMovement @ 1 as m
+    join inventory.Warehouse @ 1 as w on m.warehouseId == w.warehouseId
+    cardinality: one
+  {
+    movementId <- m.movementId
+    warehouseCode <- w.warehouseCode
+    quantity <- m.quantity
+    sequenceNo <- m.sequenceNo
+    isPositive = m.quantity > 0
+  }
+
+  api StockMovement @ 1 {
+    operation "getMovement" {
+      method: GET
+      path: "/movements/{movementId}"
+      responses {
+        200: StockMovementSummary @ 1
+      }
+    }
+  }
+}

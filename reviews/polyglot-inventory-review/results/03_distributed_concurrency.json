@@ -1,0 +1,73 @@
+{
+  "parallel_git_lock_collisions": {
+    "compile_main_rc": 0,
+    "registry_ids_branch_a": "{\n  \"inventory.TenantId\": 1,\n  \"team_a.WarehouseCode\": 2\n}\n",
+    "registry_ids_branch_b": "{\n  \"inventory.TenantId\": 1,\n  \"team_b.LotCode\": 2\n}\n",
+    "enum_numbers_branch_a": "{\n  \"inventory.StockState\": {\n    \"members\": [\n      {\n        \"name\": \"available\",\n        \"number\": 1\n      },\n      {\n        \"name\": \"reserved\",\n        \"number\": 2\n      },\n      {\n        \"name\": \"quarantined\",\n        \"number\": 3\n      }\n    ],\n    \"reservations\": []\n  }\n}\n",
+    "enum_numbers_branch_b": "{\n  \"inventory.StockState\": {\n    \"members\": [\n      {\n        \"name\": \"available\",\n        \"number\": 1\n      },\n      {\n        \"name\": \"reserved\",\n        \"number\": 2\n      },\n      {\n        \"name\": \"damaged\",\n        \"number\": 3\n      }\n    ],\n    \"reservations\": []\n  }\n}\n",
+    "git_merge_result": {
+      "rc": 1,
+      "stdout": "warning: Cannot merge binary files: .modelable/registry.db (HEAD vs. team-a)\nAuto-merging .modelable/registry.db\nCONFLICT (content): Merge conflict in .modelable/registry.db\nAuto-merging enum-numbers.lock\nCONFLICT (content): Merge conflict in enum-numbers.lock\nAuto-merging inventory.mdl\nCONFLICT (content): Merge conflict in inventory.mdl\nAuto-merging registry-ids.lock\nCONFLICT (content): Merge conflict in registry-ids.lock\nAutomatic merge failed; fix conflicts and then commit the result.",
+      "stderr": ""
+    }
+  },
+  "diamond_and_semver": {
+    "diamond_selected": [
+      "app@1.0.0",
+      "pkg-a@1.0.0",
+      "pkg-b@1.0.0",
+      "pkg-c@1.3.0",
+      "pkg-c@1.5.0"
+    ],
+    "diamond_dependencies": {
+      "pkg-c@1.5.0": [],
+      "pkg-a@1.0.0": [
+        "pkg-c@1.5.0"
+      ],
+      "pkg-c@1.3.0": [],
+      "pkg-b@1.0.0": [
+        "pkg-c@1.3.0"
+      ],
+      "app@1.0.0": [
+        "pkg-a@1.0.0",
+        "pkg-b@1.0.0"
+      ]
+    },
+    "zero_major_caret_selected": [
+      "helper@0.9.0",
+      "zero-major@1.0.0"
+    ],
+    "prerelease_selected": [
+      "pre@1.0.0-alpha",
+      "pre-consumer@1.0.0"
+    ]
+  },
+  "version_range_cycles_and_snapshots": {
+    "version_range_workspace_errors": [
+      "Diagnostic(code='SEM', message=\"orders.OrderLine@1: field 'productMin' has an unresolvable ref<catalog.Product>: unresolved model reference catalog.Product@>=1: breaking change at version 3 blocks automatic resolution\", severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\dist\\\\version_range_barrier\\\\models.mdl', line=None, column=None, end_line=None, end_column=None)",
+      "Diagnostic(code='SEM', message=\"orders.OrderLine@1: field 'productLatest' has an unresolvable ref<catalog.Product>: unresolved model reference catalog.Product@>=1: breaking change at version 3 blocks automatic resolution\", severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\dist\\\\version_range_barrier\\\\models.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "version_range_workspace_warnings": [],
+    "cyclic_projection": {
+      "crashed": true,
+      "exc_type": "RecursionError",
+      "exc": "maximum recursion depth exceeded"
+    },
+    "snapshot_resolve": {
+      "rc": 0,
+      "stdout": "OK wrote 1 object(s) to \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\tmp\\dist\\snap_portable\\.modelable\\registry.lock",
+      "stderr": ""
+    },
+    "snapshot_verify_original_errors": [],
+    "snapshot_verify_after_move_errors": [],
+    "package_artifact": {
+      "packed": "1d7376d89f4c6ab9314f1332117eabae7827b814300d3f45bcd6d39e730ed14c",
+      "verified": "{'$schema': 'modelable.package/v1', 'content_hash': '22e07ed5f17b0a60a64ac113443514d442aa0b37aa005fe698626e1dbd8b70b7', 'objects': [{'content_hash': '5fda0300806d34e258e99f83201d05c54935ddad99875f3d12f6008ec2b90f50', 'identity': 'inv.Item@1', 'signature': '25fa6fff5391e97a8d8b956cb45acd9bc020884e95aae24dd7e2e1c76a6971ae'}], 'package': {'dependencies': {}, 'exports': {'declarations': ['inv.Item@1']}, 'package': {'name': 'inv.contracts', 'version': '1.0.0'}}}",
+      "unpacked": "None"
+    },
+    "oci_push": {
+      "exc_type": "OCIRegistryError",
+      "exc": "OCI registry support is not implemented for oci://ghcr.io/acme/inv; use a local registry path or Apicurio artifact publishing instead."
+    }
+  }
+}

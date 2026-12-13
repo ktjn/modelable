@@ -1,0 +1,80 @@
+domain fulfilment {
+  owner: "fulfilment-team"
+  description: "Fulfilment waves, shipments, parcels, and carrier labels."
+
+  semantic ShipmentStatus @ 1 (additive): enum(planned, packed, manifested, in_transit, out_for_delivery, delivered, exception)
+
+  entity FulfilmentOrder @ 1 (additive) {
+    @key fulfilmentOrderId: uuid(7)
+    orderId: ref<order_management.SalesOrder @ 2>
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    priority: u8 = 5
+    @server createdAt: timestamp
+  }
+
+  entity FulfilmentOrder @ 2 (additive) evolves @ 1 {
+    add carrierServiceCode?: string
+  }
+
+  entity PickWave @ 1 (additive) {
+    @key waveId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    releasedAt?: timestamp
+    taskCount: u32
+  }
+
+  entity Shipment @ 1 (additive) {
+    @key shipmentId: uuid(7)
+    fulfilmentOrderId: ref<fulfilment.FulfilmentOrder @ 2>
+    trackingNumber?: string
+    status: ShipmentStatus @ 1
+    shippedAt?: timestamp
+  }
+
+  entity ShipmentParcel @ 1 (additive) {
+    @key parcelId: uuid(7)
+    shipmentId: ref<fulfilment.Shipment @ 1>
+    handlingUnitId?: ref<warehouse_management.HandlingUnit @ 1>
+    weightKg: decimal(10, 3)
+  }
+
+  entity ShippingRateCard @ 1 (additive) {
+    @key rateCardId: uuid(7)
+    carrierCode: string
+    originCountry: string
+    destinationCountry: string
+    baseFee: decimal(12, 4)
+    perKgFee: decimal(12, 4)
+  }
+
+  value CarrierLabel @ 1 (additive) {
+    carrierCode: string
+    labelFormat: enum(ZPL, PDF, PNG)
+    payloadDigest: binary(32)
+  }
+
+  event DeliveryConfirmationEvent @ 1 (additive) {
+    shipmentId: ref<fulfilment.Shipment @ 1>
+    deliveredAt: timestamp
+    @pii signedBy?: string
+  }
+
+  auto projections FulfilmentOrder @ 1 { db request reply event }
+  auto projections FulfilmentOrder @ 2 { db request reply event }
+  auto projections Shipment @ 1 { db request reply event }
+  auto projections ShipmentParcel @ 1 { db request reply event }
+
+  projection ShipmentTrackingView @ 1
+    from fulfilment.Shipment @ 1 as sh
+    join fulfilment.FulfilmentOrder @ 2 as fo on sh.fulfilmentOrderId == fo.fulfilmentOrderId
+    cardinality: one
+    join warehouse_management.Warehouse @ 1 as wh on fo.warehouseId == wh.warehouseId
+    cardinality: one
+  {
+    shipmentId <- sh.shipmentId
+    orderId <- fo.orderId
+    warehouseCode <- wh.warehouseCode
+    trackingNumber <- sh.trackingNumber
+    status <- sh.status
+  }
+}

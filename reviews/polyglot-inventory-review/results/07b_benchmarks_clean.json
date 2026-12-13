@@ -1,0 +1,104 @@
+{
+  "scenarios": [
+    {
+      "scenario": "small",
+      "rc": 0,
+      "timed_out": false,
+      "wall_s": 3.15,
+      "metrics": {
+        "file_count": 5,
+        "total_mdl_bytes": 12235,
+        "peak_rss_mb": 73.94,
+        "parse_s": 0.718,
+        "load_validate_s": 0.6926,
+        "errors_count": 0,
+        "resolve_all_models_s": 0.0077,
+        "resolved_model_count": 50,
+        "compat_all_pairs_s": 0.0023,
+        "compat_pairs_count": 50,
+        "lineage_all_s": 0.0063,
+        "lineage_count": 20,
+        "single_model_impact_s": 0.0009,
+        "normalize_facets_once_s": 0.0087,
+        "lsp_initial_sync_s": 0.6616,
+        "lsp_single_edit_sync_s": 0.6655
+      },
+      "stderr": ""
+    },
+    {
+      "scenario": "medium",
+      "rc": 0,
+      "timed_out": false,
+      "wall_s": 23.012,
+      "metrics": {
+        "file_count": 20,
+        "total_mdl_bytes": 95460,
+        "peak_rss_mb": 111.76,
+        "parse_s": 4.1803,
+        "load_validate_s": 5.6092,
+        "errors_count": 0,
+        "resolve_all_models_s": 0.2606,
+        "resolved_model_count": 200,
+        "compat_all_pairs_s": 0.0497,
+        "compat_pairs_count": 800,
+        "lineage_all_s": 0.2652,
+        "lineage_count": 100,
+        "single_model_impact_s": 0.0067,
+        "normalize_facets_once_s": 0.2005,
+        "lsp_initial_sync_s": 6.0237,
+        "lsp_single_edit_sync_s": 6.0012
+      },
+      "stderr": ""
+    },
+    {
+      "scenario": "probe_2500",
+      "rc": 0,
+      "timed_out": false,
+      "wall_s": 62.683,
+      "metrics": {
+        "file_count": 25,
+        "total_mdl_bytes": 220275,
+        "peak_rss_mb": 229.69,
+        "parse_s": 9.507,
+        "load_validate_s": 15.3553,
+        "errors_count": 0,
+        "resolve_all_models_s": 0.7678,
+        "resolved_model_count": 250,
+        "compat_all_pairs_s": 0.1871,
+        "compat_pairs_count": 2250,
+        "lineage_all_s": 1.2297,
+        "lineage_count": 200,
+        "single_model_impact_s": 0.0248,
+        "normalize_facets_once_s": 0.8342,
+        "lsp_initial_sync_s": 16.0473,
+        "lsp_single_edit_sync_s": 18.243
+      },
+      "stderr": ""
+    },
+    {
+      "scenario": "large",
+      "rc": -9,
+      "timed_out": true,
+      "wall_s": 90.138,
+      "metrics": {
+        "file_count": 100,
+        "total_mdl_bytes": 849300,
+        "peak_rss_mb": 81.22,
+        "parse_s": 37.5364
+      },
+      "stderr": ""
+    },
+    {
+      "scenario": "stress",
+      "rc": -9,
+      "timed_out": true,
+      "wall_s": 90.13,
+      "metrics": {
+        "file_count": 500,
+        "total_mdl_bytes": 4045000,
+        "peak_rss_mb": 44.76
+      },
+      "stderr": ""
+    }
+  ]
+}

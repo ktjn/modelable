@@ -1,0 +1,4 @@
+workspace "inventory-polyglot-probe" {
+  name: "inventory-polyglot-probe"
+  description: "Polyglot compilation probe subset without composite-keys, constraints, or unions."
+}
