@@ -28,7 +28,7 @@ domain customer {
       line1: string
       line2?: string
     }
-    favoriteProduct?: ref<catalog.Product @ 1>
+    favoriteProduct?: ref<catalog.ProductReply @ 1>
     @server
     createdAt: timestamp
     @server

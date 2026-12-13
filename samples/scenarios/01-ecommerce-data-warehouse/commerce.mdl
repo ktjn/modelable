@@ -9,7 +9,7 @@ domain commerce {
 
   event Order @ 4 (additive) {
                orderId:            uuid(7)   // timestamp-ordered: keeps warehouse ingestion and clustering keys naturally sorted
-               customerId:         ref<customer.Customer>
+               customerId:         ref<customer.CustomerReply>
                status:             enum(pending, confirmed, shipped, delivered, cancelled, refunded)
                checkoutFunnelStep: enum(cart, address, payment_entry, payment_confirm, confirmed)
                subtotalCents:      int
@@ -48,5 +48,9 @@ domain commerce {
     secondary byOrder {
       key: [orderId]
     }
+  }
+
+  auto projections Order @ 4 {
+    reply
   }
 }

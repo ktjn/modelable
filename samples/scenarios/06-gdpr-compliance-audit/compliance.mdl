@@ -5,7 +5,7 @@ domain compliance {
 
   event DataProcessingConsent @ 1 (additive) {
                consentEventId:     uuid
-               customerId:         ref<customer.Customer>
+               customerId:         ref<customer.CustomerReply>
                action:             enum(granted, withdrawn, updated, expired)
                consentScopes:      array<string>
                legalBasis:         enum(consent, contract, legitimate_interest, legal_obligation, vital_interest, public_task)
@@ -18,7 +18,7 @@ domain compliance {
 
   event ErasureRequest @ 1 (additive) {
                erasureRequestId:   uuid
-               customerId:         ref<customer.Customer>
+               customerId:         ref<customer.CustomerReply>
                requestChannel:     enum(email, in_app, postal, regulator)
                verificationMethod: enum(email_confirmed, id_verified, account_login, none)
                requestStatus:      enum(received, verified, in_progress, completed, rejected, deferred)

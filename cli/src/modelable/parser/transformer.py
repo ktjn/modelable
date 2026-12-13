@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from typing import Any, Literal, cast
 
-from lark import Transformer
+from lark import Token, Transformer
 
 from modelable.parser.ir import (
     AccessBlock,
     AccessGrant,
     AddFieldOp,
-    AiConfig,
     AnnClassification,
     AnnCustom,
     AnnDeprecated,
@@ -486,6 +485,72 @@ class MdlTransformer(Transformer[list[object], Any]):
             "index",
             IndexDecl(model=model, version=version, primary=primary, secondary=secondary),
         )
+
+    def fi_ident(self, items: list[object]) -> Token:
+        return items[0]  # type: ignore[return-value]
+
+    def fi_description(self, _items: list[object]) -> Token:
+        return Token("IDENT", "description")
+
+    def fi_owner(self, _items: list[object]) -> Token:
+        return Token("IDENT", "owner")
+
+    def fi_contact(self, _items: list[object]) -> Token:
+        return Token("IDENT", "contact")
+
+    def fi_value(self, _items: list[object]) -> Token:
+        return Token("IDENT", "value")
+
+    def fi_name(self, _items: list[object]) -> Token:
+        return Token("IDENT", "name")
+
+    def fi_model(self, _items: list[object]) -> Token:
+        return Token("IDENT", "model")
+
+    def fi_table(self, _items: list[object]) -> Token:
+        return Token("IDENT", "table")
+
+    def fi_adapter(self, _items: list[object]) -> Token:
+        return Token("IDENT", "adapter")
+
+    def fi_method(self, _items: list[object]) -> Token:
+        return Token("IDENT", "method")
+
+    def fi_path(self, _items: list[object]) -> Token:
+        return Token("IDENT", "path")
+
+    def fi_request(self, _items: list[object]) -> Token:
+        return Token("IDENT", "request")
+
+    def fi_responses(self, _items: list[object]) -> Token:
+        return Token("IDENT", "responses")
+
+    def fi_key(self, _items: list[object]) -> Token:
+        return Token("IDENT", "key")
+
+    def fi_index(self, _items: list[object]) -> Token:
+        return Token("IDENT", "index")
+
+    def fi_sort(self, _items: list[object]) -> Token:
+        return Token("IDENT", "sort")
+
+    def fi_unique(self, _items: list[object]) -> Token:
+        return Token("IDENT", "unique")
+
+    def fi_cardinality(self, _items: list[object]) -> Token:
+        return Token("IDENT", "cardinality")
+
+    def fi_left(self, _items: list[object]) -> Token:
+        return Token("IDENT", "left")
+
+    def fi_numbers(self, _items: list[object]) -> Token:
+        return Token("IDENT", "numbers")
+
+    def fi_names(self, _items: list[object]) -> Token:
+        return Token("IDENT", "names")
+
+    def fi_operation(self, _items: list[object]) -> Token:
+        return Token("IDENT", "operation")
 
     def field_decl(self, items: list[object]) -> FieldDef:
         annotations = [item for item in items if isinstance(item, ANNOTATION_TYPES)]
@@ -1230,7 +1295,6 @@ class MdlTransformer(Transformer[list[object], Any]):
         name = None
         description = None
         generate_targets: list[GenerateTarget] = []
-        ai = None
         packages: list[PackageConfig] = []
 
         for item in _items:
@@ -1246,15 +1310,12 @@ class MdlTransformer(Transformer[list[object], Any]):
                     description = value
                 elif tag == "generate":
                     generate_targets = value
-                elif tag == "ai":
-                    ai = value
 
         return WorkspaceDef(
             label=label,
             name=name,
             description=description,
             generate_targets=generate_targets,
-            ai=ai,
             packages=packages,
         )
 
@@ -1293,31 +1354,8 @@ class MdlTransformer(Transformer[list[object], Any]):
     def workspace_description_attr(self, items: list[Any]) -> tuple[str, str]:
         return ("description", _str(items[0]))
 
-    def ai_block(self, items: list[Any]) -> tuple[str, AiConfig]:
-        attrs = dict(items)
-        return (
-            "ai",
-            AiConfig(
-                provider=attrs.get("provider"),
-                model=attrs.get("model"),
-                repair_attempts=attrs.get("repair_attempts"),
-            ),
-        )
-
-    def ai_provider(self, items: list[Any]) -> tuple[str, str]:
-        return ("provider", _str(items[0]))
-
-    def ai_model(self, items: list[Any]) -> tuple[str, str]:
-        return ("model", _str(items[0]))
-
-    def ai_repair_attempts(self, items: list[Any]) -> tuple[str, int]:
-        return ("repair_attempts", int(items[0]))
-
     def field_mapping(self, items: list[Any]) -> FieldMapping:
         return FieldMapping(source=str(items[0]), target=str(items[1]))
-
-    def ai_item(self, items: list[Any]) -> Any:
-        return items[0]
 
     def join_option(self, items: list[object]) -> object:
         return items[0]

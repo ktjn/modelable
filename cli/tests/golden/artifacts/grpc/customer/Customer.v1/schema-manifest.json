@@ -5,7 +5,7 @@
       "ref": "customer.Customer@1",
       "kind": "entity",
       "schema_id": "modelable://customer/Customer/v1/protobuf",
-      "modelable_signature": "13e27986c86efd2ec29ec83de2c1c725dcd654eaad29b60b5ea3ad9f74284f51",
+      "modelable_signature": "cd37053e473e9757aee2a4337aea5d33475ed471bf9fd859b5aa61c6b9886bb4",
       "schema_fingerprint": "5171a8ac42d748b5ab1687ad0a5ffdcdf35fe4f7c916f3a7e0105ff44b57431b",
       "semantic_types": [],
       "fields": [

@@ -375,7 +375,6 @@ not replace Modelable's source definitions or compiler validation.
 | `sql-postgres` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
 | `sql-clickhouse` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
 | `dbt-yaml` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `fhir-profile` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | yes | no |
 | `openmetadata` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no | no |
 | `openlineage` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
 | `odcs` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |

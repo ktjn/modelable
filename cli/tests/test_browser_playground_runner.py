@@ -297,15 +297,12 @@ def test_resolves_npm_cmd_with_shutil_which_on_windows(
     assert lookups == ["npm.cmd"]
 
 
-def test_external_commands_require_validator_and_set_smoke_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_external_commands_set_smoke_flags() -> None:
     module = _load_runner()
-    monkeypatch.setenv("MODELABLE_FHIR_VALIDATOR_JAR", "C:\\tools\\validator_cli.jar")
 
     commands = module.external_commands()
 
-    assert len(commands) == 4
+    assert len(commands) == 3
     assert commands[0][2] == {"MODELABLE_DATACONTRACT_CLI": "1"}
-    assert commands[-1][2] == {
-        "MODELABLE_FHIR_VALIDATOR": "1",
-        "MODELABLE_FHIR_VALIDATOR_JAR": "C:\\tools\\validator_cli.jar",
-    }
+    assert commands[1][2] == {"MODELABLE_OPENMETADATA_TESTCONTAINERS": "1"}
+    assert commands[2][2] == {"MODELABLE_OPENLINEAGE_TESTCONTAINERS": "1"}

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling", "searchable>=2.1.1", "selectolax>=1.0.2,<1.1", "pyyaml>=6.0.3"]
+requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
 name = "modelable"
-version = "1.16.0"
+version = "2.0.0"
 description = "Compiler and language server for versioned, domain-owned data models"
 readme = "README.md"
 license = "Apache-2.0"
@@ -43,8 +43,6 @@ dependencies = [
     "referencing>=0.35",
     "pygls>=2.1.1,<4",
     "pyyaml>=6.0.3",
-    "searchable>=2.1.1",
-    "selectolax>=1.0.2,<1.1",
     "openapi-spec-validator>=0.7",
     "wasmtime>=48.0.0",
 ]
@@ -77,11 +75,9 @@ modelable = "modelable.cli:cli"
 include = [
     "/src",
     "/tests",
-    "/hatch_build.py",
     "/mypy-baseline.txt",
     "/README.md",
     "/LICENSE",
-    "/src/modelable/data/docs-index",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -95,7 +91,6 @@ asyncio_default_test_loop_scope = "module"
 addopts = "-n auto --timeout=120"
 markers = [
     "docker: requires Docker daemon and internet access (opt-in via MODELABLE_DOCKER_TESTS=1)",
-    "ollama: requires a developer-controlled local Ollama server and model (opt-in via MODELABLE_OLLAMA_TESTS=1)",
     "flaky: real-thread timing test whose pass/fail depends on OS scheduling under load; retried via pytest-rerunfailures instead of silently accepted or globally retried. Each use must record the observed failure mode in a comment.",
 ]
 
@@ -142,7 +137,6 @@ module = [
     "pygls.*",
     "lsprotocol.*",
     "yaml.*",
-    "searchable.*",
 ]
 ignore_missing_imports = true
 
@@ -163,6 +157,3 @@ dev = [
     "ruff>=0.15.18",
     "testcontainers==4.15.0",
 ]
-
-[tool.hatch.build.hooks.custom]
-path = "hatch_build.py"

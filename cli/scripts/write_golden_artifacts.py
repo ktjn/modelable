@@ -30,7 +30,6 @@ from modelable.emitters.base import EmittedArtifact, render_artifact_text
 from modelable.emitters.csharp import emit_csharp
 from modelable.emitters.dbt_yaml import emit_dbt_yaml
 from modelable.emitters.event_sink import emit_event_sink
-from modelable.emitters.fhir import emit_fhir_profile
 from modelable.emitters.go import emit_go
 from modelable.emitters.grpc import emit_grpc
 from modelable.emitters.java import emit_java
@@ -49,7 +48,6 @@ from modelable.emitters.typescript import emit_typescript
 
 FIXTURE_ROOT = Path(__file__).parents[1] / "tests" / "golden"
 FIXTURE_PATH = FIXTURE_ROOT / "model.mdl"
-FHIR_FIXTURE_PATH = Path(__file__).parents[1] / "tests" / "fixtures" / "fhir_patient_profile.mdl"
 
 # One entry per `status="implemented"` codegen target in
 # modelable.emitters.targets.CODEGEN_TARGETS. test_golden_artifacts.py
@@ -79,11 +77,7 @@ TARGET_EMITTERS: dict[str, Emitter] = {
     "event-sink": emit_event_sink,
 }
 
-# fhir-profile uses a dedicated fixture (FHIR mapping needs its own
-# @fhir-annotated shape) instead of the shared model.mdl.
-FHIR_TARGET_EMITTER: Emitter = emit_fhir_profile
-
-ALL_GOLDEN_TARGETS = frozenset({*TARGET_EMITTERS, "fhir-profile"})
+ALL_GOLDEN_TARGETS = frozenset(TARGET_EMITTERS)
 
 # Purely symbolic: none of the emit_* functions perform disk I/O themselves,
 # they only compute EmittedArtifact.path relative to whatever out_dir they're
@@ -122,9 +116,6 @@ def write_golden_artifacts(output_root: Path) -> None:
     workspace = load_workspace(FIXTURE_PATH)
     for target, emitter in TARGET_EMITTERS.items():
         _write_target(workspace, target, emitter, output_root)
-
-    fhir_workspace = load_workspace(FHIR_FIXTURE_PATH)
-    _write_target(fhir_workspace, "fhir-profile", FHIR_TARGET_EMITTER, output_root)
 
 
 def main() -> None:

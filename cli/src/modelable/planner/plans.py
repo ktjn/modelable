@@ -44,7 +44,7 @@ from modelable.registry.resolver import (
     annotation_owner,
     resolve_model_ref,
     resolve_named_declaration,
-    resolve_ref_type,
+    resolve_ref_key_field,
 )
 
 
@@ -351,13 +351,11 @@ def _field_type_document(field_type: FieldType, mdl: MdlFile, current_domain: st
         ]
     if isinstance(field_type, RefType):
         try:
-            resolved = resolve_ref_type(field_type, mdl)
+            resolved, key_field = resolve_ref_key_field(field_type, mdl)
         except LookupError:
-            resolved = None
-        if resolved is not None and isinstance(resolved.version, ModelVersion):
-            key_field = next((field for field in resolved.version.fields if field.is_key), None)
-            if key_field is not None:
-                document["resolved_key_type"] = _field_type_document(key_field.type, mdl, resolved.domain_name)
+            resolved, key_field = None, None
+        if resolved is not None and key_field is not None:
+            document["resolved_key_type"] = _field_type_document(key_field.type, mdl, resolved.domain_name)
     if isinstance(field_type, EnumRefType):
         try:
             resolved = resolve_named_declaration(

@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 
+from modelable.specs.attach import attach_external_version
 from modelable.specs.tracking import (
     SpecEntry,
     SpecEvaluation,
@@ -24,6 +25,7 @@ console = Console()
 
 def register_spec_commands(cli_group: click.Group) -> None:
     cli_group.add_command(spec)
+    cli_group.add_command(attach)
 
 
 @click.group()
@@ -33,7 +35,7 @@ def spec() -> None:
 
 @spec.command(name="add")
 @click.argument("spec_id")
-@click.option("--kind", required=True, help="Tracked spec kind, for example dbt, fhir, or odcs.")
+@click.option("--kind", required=True, help="Tracked spec kind, for example dbt or odcs.")
 @click.option("--source", required=True, help="Local external specification path.")
 @click.option("--ref", "model_ref", required=True, help="Modelable model reference, for example domain.Model@1.")
 @click.option("--source-name", default=None, help="Named source object inside multi-object specs.")
@@ -217,3 +219,62 @@ def _write_spec_attachment_record(spec_id: str, artifact_path: Path, evaluation:
     )
     sidecar_path.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return sidecar_path
+
+
+@click.command()
+@click.argument("ref")
+@click.option("--source", required=True, type=click.Path(exists=True, path_type=Path))
+@click.option(
+    "--source-format",
+    required=True,
+    type=click.Choice(["dbt", "odcs"], case_sensitive=False),
+)
+@click.option(
+    "--source-name",
+    default=None,
+    help="dbt model or ODCS schema object name to match, if the source defines multiple.",
+)
+@click.option("--path", "path", type=click.Path(exists=True, path_type=Path), required=True)
+@click.option("--output", "output", type=click.Path(path_type=Path), default=None)
+@click.option("--preview", is_flag=True, help="Show the new version diff without writing changes.")
+def attach(
+    ref: str,
+    source: Path,
+    source_format: str,
+    source_name: str | None,
+    path: Path,
+    output: Path | None,
+    preview: bool,
+) -> None:
+    """Attach a model version to an external dbt or ODCS source and record drift as a new version."""
+    try:
+        result = attach_external_version(
+            path, ref, source, source_format, source_name=source_name, output=output, write=not preview
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    for warning in result.warnings:
+        console.print(f"[yellow]WARN[/yellow] {warning}")
+
+    if not result.attached:
+        console.print(
+            f"[green]OK[/green] {ref} already matches {result.source_descriptor} "
+            f"({result.source_format}); no new version created"
+        )
+        return
+
+    diff_text = (
+        "\n".join(result.diff_text)
+        if hasattr(result, "diff_text")
+        else _render_preview(result.original_content, result.content)
+    )
+    if preview:
+        console.print(diff_text)
+        return
+
+    console.print(result.content.rstrip())
+    console.print(
+        f"[green]OK[/green] attached {ref} to {result.source_descriptor} "
+        f"({result.source_format}); created version {result.to_version} ({result.change_kind}) in {result.path}"
+    )

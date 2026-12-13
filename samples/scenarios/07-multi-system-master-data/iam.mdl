@@ -48,4 +48,8 @@ domain iam {
                      effectiveAt:          date
                      occurredAt:           timestamp
   }
+
+  auto projections InternalUser @ 2 {
+    reply
+  }
 }

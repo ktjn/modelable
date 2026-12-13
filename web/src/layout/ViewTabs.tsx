@@ -1,4 +1,4 @@
-export type MobileView = 'files' | 'source' | 'assistant' | 'analysis';
+export type MobileView = 'files' | 'source' | 'inspect' | 'analysis';
 
 export interface ViewTabsProps {
   mobileView: MobileView;
@@ -26,11 +26,11 @@ export function ViewTabs({ mobileView, onChange }: ViewTabsProps) {
       </button>
       <button
         type="button"
-        className={`view-tab${mobileView === 'assistant' ? ' view-tab--active' : ''}`}
-        aria-pressed={mobileView === 'assistant'}
-        onClick={() => onChange('assistant')}
+        className={`view-tab${mobileView === 'inspect' ? ' view-tab--active' : ''}`}
+        aria-pressed={mobileView === 'inspect'}
+        onClick={() => onChange('inspect')}
       >
-        Assistant
+        Inspect
       </button>
       <button
         type="button"

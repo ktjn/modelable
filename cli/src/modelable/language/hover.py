@@ -13,20 +13,20 @@ from modelable.language.scanning import contains as _contains
 from modelable.language.scanning import domain_at_or_before as _domain_at_or_before
 from modelable.language.scanning import word_at as _word_at
 from modelable.language.workspace import LanguageWorkspace
-from modelable.llm.context import (
-    build_enum_projection_summary,
-    build_model_summary,
-    build_projection_summary,
-    build_semantic_enum_summary,
-    parse_model_ref,
-    parse_model_ref_version_spec,
-)
 from modelable.parser.ir import (
     FieldDef,
     ModelVersion,
     ProjectionField,
     ProjectionVersion,
     VersionSpec,
+)
+from modelable.refs import (
+    build_enum_projection_summary,
+    build_model_summary,
+    build_projection_summary,
+    build_semantic_enum_summary,
+    parse_model_ref,
+    parse_model_ref_version_spec,
 )
 from modelable.registry.resolver import annotation_deprecated_replaced_by, resolve_declaration
 

@@ -15,7 +15,6 @@ from modelable.compat.targets import (
     SEVERITIES,
     TargetCompatibilityReport,
     compare_avro_artifacts,
-    compare_fhir_artifacts,
     compare_grpc_artifacts,
     compare_json_schema_artifacts,
     compare_odcs_artifacts,
@@ -32,7 +31,6 @@ from modelable.consequence import (
     build_standalone_target_consequences,
 )
 from modelable.emitters.avro import emit_avro
-from modelable.emitters.fhir import emit_fhir_profile
 from modelable.emitters.grpc import emit_grpc
 from modelable.emitters.json_schema import emit_json_schema
 from modelable.emitters.odcs import emit_odcs
@@ -205,10 +203,6 @@ def _compare_target(
 ) -> TargetCompatibilityReport:
     old_root = Path(".modelable/compat") / old_label
     new_root = Path(".modelable/compat") / new_label
-    if target == "fhir-profile":
-        return compare_fhir_artifacts(
-            emit_fhir_profile(old_workspace, old_root / target), emit_fhir_profile(new_workspace, new_root / target)
-        )
     if target == "odcs":
         return compare_odcs_artifacts(
             emit_odcs(old_workspace, old_root / target), emit_odcs(new_workspace, new_root / target)

@@ -8,6 +8,6 @@ domain catalog {
     status: enum(Active, Inactive, Discontinued)
     labels: array<enum(New, Sale, Featured)>
     tags?: array<string>
-    shippingAddress: ref<address.Address>
+    shippingAddress: ref<address.AddressReply @ 1>
   }
 }

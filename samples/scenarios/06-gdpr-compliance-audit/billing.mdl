@@ -5,7 +5,7 @@ domain billing {
 
   event BillingTransaction @ 2 (additive) {
                transactionId:      uuid
-               customerId:         ref<customer.Customer>
+               customerId:         ref<customer.CustomerReply>
                subscriptionId?:    uuid
                invoiceId:          string
                transactionType:    enum(charge, refund, credit, adjustment, writeoff)

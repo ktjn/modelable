@@ -55,47 +55,6 @@ def test_python_package_has_stable_release_metadata() -> None:
     assert "Programming Language :: Python :: 3.14" in project["classifiers"]
 
 
-def test_searchable_dependency_has_published_api_floor() -> None:
-    pyproject = tomllib.loads((REPOSITORY_ROOT / "cli" / "pyproject.toml").read_text(encoding="utf-8"))
-    dependencies = pyproject["project"]["dependencies"]
-
-    assert "searchable>=2.1.1" in dependencies
-
-    lock_text = (REPOSITORY_ROOT / "cli" / "uv.lock").read_text(encoding="utf-8")
-    assert 'name = "searchable"\nversion = "2.1.1"' in lock_text
-
-
-def test_browser_lock_matches_uv_lock_searchable_versions() -> None:
-    """cli/browser/browser-lock.json pins its own copy of searchable for the
-    Pyodide/browser wheel, entirely independent
-    of cli/uv.lock. A dependency bump that updates uv.lock without also
-    updating browser-lock.json ships a fix to the CLI/LSP while the deployed
-    Playground silently keeps running the old, unfixed version -- no error,
-    no test failure, nothing to notice until a user reports it. See
-    docs/maintainers.md's "Browser playground troubleshooting" section.
-    """
-    uv_lock = tomllib.loads((REPOSITORY_ROOT / "cli" / "uv.lock").read_text(encoding="utf-8"))
-    tracked_names = {"searchable"}
-    uv_lock_versions = {
-        package["name"]: package["version"] for package in uv_lock["package"] if package["name"] in tracked_names
-    }
-    assert uv_lock_versions.keys() == tracked_names, "expected searchable in cli/uv.lock"
-
-    browser_lock = json.loads((REPOSITORY_ROOT / "cli" / "browser" / "browser-lock.json").read_text(encoding="utf-8"))
-    browser_lock_versions = {
-        wheel["name"]: wheel["version"] for wheel in browser_lock["externalWheels"] if wheel["name"] in tracked_names
-    }
-    assert browser_lock_versions.keys() == tracked_names, "expected both packages in browser-lock.json externalWheels"
-
-    assert browser_lock_versions == uv_lock_versions, (
-        "cli/browser/browser-lock.json's pinned searchable-* versions must match cli/uv.lock "
-        f"(uv.lock has {uv_lock_versions}, browser-lock.json has {browser_lock_versions}). "
-        "After bumping a searchable-* dependency and running `cd cli && uv lock`, also update "
-        "browser-lock.json's version/fileName/url/sha256 to the matching published wheel, then "
-        "rerun `npm run prepare:python` from web/ to verify the checksum."
-    )
-
-
 def test_extension_metadata_matches_release() -> None:
     package = json.loads((REPOSITORY_ROOT / "vscode" / "package.json").read_text(encoding="utf-8"))
 

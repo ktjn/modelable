@@ -190,14 +190,23 @@ domain catalog {
     @key productId: uuid
     title: string
   }
+  auto projections Product @ 1 {
+    reply
+  }
+  auto projections Product @ 2 {
+    reply
+  }
+  auto projections Product @ 3 {
+    reply
+  }
 }
 
 domain orders {
   owner: "orders-team"
   entity Line @ 1 (additive) {
     @key lineId: uuid
-    product: ref<catalog.Product @ >=1>
-    latestProduct: ref<catalog.Product>
+    product: ref<catalog.ProductReply @ >=1>
+    latestProduct: ref<catalog.ProductReply>
   }
   projection LineView @ 1 from catalog.Product @ >=1 as p {
     productId <- p.productId

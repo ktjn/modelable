@@ -250,7 +250,7 @@ evidence:
       cli/tests/test_compilation_service.py: 8c983953fcfb2390f8a90ee204f200e63ae2e44c24ec46b2112b72a31d8fb339
       cli/tests/test_identity.py: 2f48e98b3cfc1f2468ccf48973759b8c4d47fd7663e285c0b7e9803f42b6de9a
       cli/tests/test_plan_protocol.py: 83910924c73df0297482d44d11418756b14f1f0c98d54bea7ff306c279625401
-      cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
+      cli/tests/test_browser_api.py: beda86ab5e713e2cf9b5ca7cce171407512821ec63b965fccd0fa482a5d6ccb4
       cli/tests/test_capabilities.py: 7dc24cb0335860aa26862254281a6ddee381b97cdd8de8c52259a718ab52cff3
       cli/tests/test_spec_tracking.py: b8955fa13a1c286f6da53e02cc13b51031a994186ecb387288afc27415d71c7e
     skipped:
@@ -279,20 +279,15 @@ evidence:
       docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-characterization.xml: be0a0619d4661a7228d0fa011ca0bf44b3bb5c949d8e3f8e10a715a3a4678567
       docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-environment.json: a8b068d969a77689c70cca8df2fab3c0928e70e2d310c6ecd5f985dda726d4c5
       cli/tests/support/lsp_compilation_fault_server.py: aec77bd1cc1e689f22e4db901aa53c60a981e896e981e326a66838099d417427
-      cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
+      cli/tests/test_browser_api.py: beda86ab5e713e2cf9b5ca7cce171407512821ec63b965fccd0fa482a5d6ccb4
       cli/tests/test_capabilities.py: 7dc24cb0335860aa26862254281a6ddee381b97cdd8de8c52259a718ab52cff3
       cli/tests/test_cli.py: 07dd96e4be0cd4ab2c92d4dff7e2be2812c98f45e35539ae5cde86e451a2f81e
       cli/tests/test_cli_compilation_errors.py: f50ac380689c416c54999bd5b106fa3e8dbc42056a5f44c39b718531b1d3e820
       cli/tests/test_cli_compile.py: 11b236749181b78cd6080000b92ac8816526c267a34e6a1fc3135a522b08b8d1
       cli/tests/test_compilation_cleanup_outcome.py: 863139fcf35b724cc43829237a90f94ddaf955c04578f43b9b4d7b3191730534
-      cli/tests/test_compilation_service.py: 8c983953fcfb2390f8a90ee204f200e63ae2e44c24ec46b2112b72a31d8fb339
-      cli/tests/test_conversation.py: 082d22811ede92d07b910f3543d1c3d2db79d7badadadbe7ef138796fc03460c
+      cli/tests/test_compilation_service.py: 4f35c37a75057663b2ddaaacbaa814c4a1f3c6245ce5ba11d8d536592c8f296c
       cli/tests/test_file_transaction.py: 7757da8d9f92b697d9eeda58aa71f372b84db762ee6f4e3f5c16476e056cabaa
       cli/tests/test_identity.py: 2f48e98b3cfc1f2468ccf48973759b8c4d47fd7663e285c0b7e9803f42b6de9a
-      cli/tests/test_lsp_compilation_recovery.py: 68b9746cc61aad550085b599e3f99078c56577d2a6ecc8185ae0537c58aa307f
-      cli/tests/test_lsp_conversation_integration.py: c12c961659f6e0973ece7cb0047d1eec82f1d65094996cc6edc66de0c77b6092
-      cli/tests/test_lsp_conversation_protocol.py: 3888d4982328e8d5538e67bf93a85db64481932f68aa16c26fa99dae26f5dc23
-      cli/tests/test_lsp_conversation_service.py: 8f2d84ac9d233df90496308512f65c4730595d00276dd22918b9694906a83658
       cli/tests/test_plan_protocol.py: 83910924c73df0297482d44d11418756b14f1f0c98d54bea7ff306c279625401
       cli/tests/test_spec_tracking.py: b8955fa13a1c286f6da53e02cc13b51031a994186ecb387288afc27415d71c7e
     timestamp: '2026-12-13'
@@ -481,7 +476,7 @@ subject_bindings:
     version: '1.0'
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: &compilation-source
-      cli/src/modelable/operations/compilation.py: 92c1e840894e777f6391b5008df4311180ca1f1e5098f80674e923c0de180f70
+      cli/src/modelable/operations/compilation.py: 69497694ed7b6902caa4f593ece08914c0e215405a3b2914752c3d3594a9fd86
       cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
       cli/src/modelable/operations/compilation_audit.py: bd899bd3b6d80a7641426dc892779f8bdd73987f5ba743a04b3cd164dce4a96f
   preview-compilation:

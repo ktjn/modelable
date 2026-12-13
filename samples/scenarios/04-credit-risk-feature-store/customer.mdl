@@ -24,4 +24,8 @@ domain customer {
                totalUtilisedCreditCents?: int
                updatedAt:          timestamp
   }
+
+  auto projections CustomerFinancials @ 2 {
+    reply
+  }
 }

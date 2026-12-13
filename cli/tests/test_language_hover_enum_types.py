@@ -3,14 +3,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
 from modelable.language.dto import LanguagePosition
 from modelable.language.hover import hover
 from modelable.language.positions import codepoint_to_utf16
 from modelable.language.workspace import LanguageDocument, LanguageWorkspace
-from modelable.llm.context import build_enum_projection_summary, build_semantic_enum_summary
 
 URI = "file:///orders.mdl"
 WORKSPACE_TEXT = """
@@ -62,36 +58,3 @@ def test_hover_returns_none_for_unrelated_bare_word_before_this_slice_and_after(
 
     assert result is not None
     assert "orders.OrderStatus" not in result.markdown
-
-
-def test_build_semantic_enum_summary_reports_members_and_change_kind() -> None:
-    workspace = load_workspace_from_sources(
-        [WorkspaceDocumentSource(path=Path("orders.mdl"), uri=URI, text=WORKSPACE_TEXT)]
-    )
-    assert not workspace.errors, workspace.errors
-
-    summary = build_semantic_enum_summary(workspace, "orders.OrderStatus@1")
-
-    assert summary == "orders.OrderStatus@1\nchange: additive\nenum(pending, active, done)\nowner: orders-team"
-
-
-def test_build_enum_projection_summary_reports_source_and_members() -> None:
-    workspace = load_workspace_from_sources(
-        [WorkspaceDocumentSource(path=Path("orders.mdl"), uri=URI, text=WORKSPACE_TEXT)]
-    )
-    assert not workspace.errors, workspace.errors
-
-    summary = build_enum_projection_summary(workspace, "orders.PublicStatus@1")
-
-    assert summary == "orders.PublicStatus@1\npick from OrderStatus@1\nmembers: active, done"
-
-
-def test_build_semantic_enum_summary_reports_unknown_for_missing_version() -> None:
-    workspace = load_workspace_from_sources(
-        [WorkspaceDocumentSource(path=Path("orders.mdl"), uri=URI, text=WORKSPACE_TEXT)]
-    )
-    assert not workspace.errors, workspace.errors
-
-    summary = build_semantic_enum_summary(workspace, "orders.OrderStatus@99")
-
-    assert summary == "Unknown semantic enum version: orders.OrderStatus@99"

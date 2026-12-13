@@ -7,6 +7,7 @@ from typing import Self
 from modelable.compiler.workspace import (
     Workspace,
     WorkspaceDocumentSource,
+    WorkspaceSource,
     load_workspace_from_sources,
 )
 from modelable.diagnostics.model import Diagnostic
@@ -45,6 +46,7 @@ class LanguageWorkspace:
     semantic_revision: int | None = None
     semantic_hashes: dict[str, str] = field(default_factory=dict)
     workspace: Workspace | None = None
+    _cached_sources: dict[str, WorkspaceSource] = field(default_factory=dict)
 
     def synchronize(
         self,
@@ -60,6 +62,7 @@ class LanguageWorkspace:
             self.workspace = None
             self.semantic_revision = revision
             self.semantic_hashes = {}
+            self._cached_sources = {}
             return LanguageSynchronization(
                 revision=revision,
                 diagnostics=(),
@@ -67,13 +70,14 @@ class LanguageWorkspace:
             )
 
         try:
-            workspace = load_workspace_from_sources(self._sources())
+            workspace = load_workspace_from_sources(self._sources(), cached_sources=self._cached_sources)
         except ParseError:
             return self._parse_failure()
 
         self.workspace = workspace
         self.semantic_revision = revision
         self.semantic_hashes = self.current_hashes()
+        self._cached_sources = {ws_source.uri: ws_source for ws_source in workspace.sources}
         return LanguageSynchronization(
             revision=revision,
             diagnostics=(*workspace.errors, *workspace.warnings),

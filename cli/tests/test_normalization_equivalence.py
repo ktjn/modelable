@@ -34,7 +34,7 @@ domain billing {
     @pii
     notes: string
     state: enum(draft, issued)
-    customerRef?: ref<customer.Customer @ 1>
+    customerRef?: ref<customer.CustomerReply @ 1>
     @wire(json.case: "snake_case")
     legacyState: enum(open, closed)
     @server
@@ -51,7 +51,7 @@ domain billing {
     amount: decimal(12, 2) constraint { min: 0 } = 0
     loyaltyPoints?: int = 0
     state: enum(draft, issued, voided)
-    customerRef?: ref<customer.Customer @ 1>
+    customerRef?: ref<customer.CustomerReply @ 1>
     legacyState: enum(open, closed)
 
     reserved protobuf {

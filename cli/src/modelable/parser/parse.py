@@ -1,4 +1,4 @@
-from functools import cache
+from functools import cache, lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -15,17 +15,46 @@ def _parser() -> Lark:
     grammar_path = files("modelable.grammar").joinpath("modelable.lark")
     return Lark(
         grammar_path.read_text(encoding="utf-8"),
-        parser="earley",
-        ambiguity="resolve",
+        parser="lalr",
     )
+
+
+@lru_cache(maxsize=2048)
+def _cached_parse_text(text: str) -> Tree[Any]:
+    return _parser().parse(text)
+
+
+def _sort_expected_tokens(text: str) -> str:
+    marker = "Expected one of:"
+    if marker not in text:
+        return text
+    lines = text.splitlines()
+    out: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        out.append(line)
+        if line.strip() == marker:
+            index += 1
+            expected: list[str] = []
+            while index < len(lines) and lines[index].startswith("\t* "):
+                expected.append(lines[index])
+                index += 1
+            out.extend(sorted(expected))
+            continue
+        index += 1
+    return "\n".join(out)
 
 
 def parse_text(text: str) -> Tree[Any]:
     try:
-        return _parser().parse(text)
+        return _cached_parse_text(text)
     except UnexpectedInput as exc:
+        context = exc.get_context(text).strip() if hasattr(exc, "get_context") else ""
+        raw = _sort_expected_tokens(str(exc))
+        message = f"{raw}\n{context}" if context else raw
         raise ParseError(
-            str(exc),
+            message,
             line=getattr(exc, "line", None),
             column=getattr(exc, "column", None),
             end_line=getattr(exc, "end_line", None),

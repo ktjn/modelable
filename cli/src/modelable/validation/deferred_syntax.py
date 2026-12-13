@@ -66,6 +66,6 @@ def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnos
         for item in binding.children
         if isinstance(item, Tree) and item.data == "binding_item"
         for child in item.children
-        if isinstance(child, Tree) and child.data == "ignored_block_item"
+        if isinstance(child, Tree) and child.data in {"ignored_block_item", "binding_opaque_item"}
     )
     return diagnostics

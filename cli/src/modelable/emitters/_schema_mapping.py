@@ -34,7 +34,7 @@ from modelable.parser.ir import (
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
-    resolve_ref_type,
+    resolve_ref_key_field,
 )
 
 _INTEGER_BOUNDS: dict[str, tuple[int, int]] = {
@@ -266,16 +266,14 @@ def _type_to_json_schema(
     if isinstance(field_type, RefType):
         if mdl is not None:
             try:
-                resolved = resolve_ref_type(field_type, mdl)
+                resolved, key_field = resolve_ref_key_field(field_type, mdl)
             except LookupError:
-                resolved = None
+                resolved, key_field = None, None
             if resolved is not None:
                 if ref_base == "#/components/schemas/":
-                    if not isinstance(resolved.version, ModelVersion):
-                        return {"type": "string", "x-modelable-ref": field_type.target}
-                    key_field = next((field for field in resolved.version.fields if field.is_key), None)
                     if key_field is not None:
                         return _type_to_json_schema(key_field.type, defs=defs, path=path, mdl=mdl, ref_base=ref_base)
+                    return {"type": "string", "x-modelable-ref": field_type.target}
                 def_name = f"{resolved.domain_name}.{resolved.model_name}.v{resolved.version.version}"
                 if defs is not None and isinstance(resolved.version, ModelVersion) and def_name not in defs:
                     defs[def_name] = {"title": resolved.model_name, "type": "object"}

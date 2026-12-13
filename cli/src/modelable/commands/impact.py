@@ -31,8 +31,8 @@ from modelable.consequence import (
     projection_change_nodes,
 )
 from modelable.diagnostics.model import render_diagnostic
-from modelable.llm.context import parse_model_ref_version_spec
 from modelable.parser.ir import MdlFile, ProjectionVersion
+from modelable.refs import parse_model_ref_version_spec
 from modelable.registry.resolver import ResolvedDeclaration, resolve_declaration
 from modelable.registry.snapshot import load_snapshot_usage_manifest, load_workspace_with_snapshot
 from modelable.registry.usage_protocol import UsageProtocolError, load_usage_manifest

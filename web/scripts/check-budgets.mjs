@@ -8,7 +8,6 @@ export const BUDGETS = {
   application: 750 * 1024,
   additionalPython: 15 * 1024 * 1024,
   monaco: 1536 * 1024,
-  aiWorker: 2560 * 1024,
 };
 
 export const REPORT_ONLY = [];
@@ -35,9 +34,6 @@ export function categorizeAsset(path) {
     )
   ) {
     return 'monaco';
-  }
-  if (/(?:^|\/)ai\.worker-[^/]+\.js$/.test(normalized)) {
-    return 'aiWorker';
   }
   if (
     !/^(?:fixtures|pyodide|python)(?:\/|$)/.test(normalized) &&

@@ -9,7 +9,7 @@ domain telemetry {
 
   event TelemetryReading @ 1 (additive) {
                readingId:          uuid(7)               // ingestion-ordered id; sorts with arrival time
-               deviceId:           ref<fleet.Device @ 1>
+               deviceId:           ref<fleet.DeviceReply @ 1>
                tenantId:           fleet.TenantId         // domain-qualified reference to another domain's semantic type
                firmwareVersion:    fleet.FirmwareVersion
                batteryPercent:     u8                     // 0-255 range comfortably covers 0-100%

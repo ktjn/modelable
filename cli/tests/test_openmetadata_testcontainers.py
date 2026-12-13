@@ -58,6 +58,8 @@ domain customer {
     from customer.Customer @ 1 as c
   {
     customerId <- c.customerId
+    @pii
+    @classification("confidential")
     email <- c.email
     displayName <- c.displayName
   }

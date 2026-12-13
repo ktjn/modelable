@@ -34,7 +34,7 @@ from modelable.planner.protocol import PLAN_V1_SCHEMA
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
-    resolve_ref_type,
+    resolve_ref_key_field,
 )
 
 
@@ -158,14 +158,10 @@ def _type_schema(field_type: FieldType, context: _AvroContext, path: list[str]) 
         return _object_schema(field_type, context, path)
     if isinstance(field_type, RefType):
         try:
-            resolved = resolve_ref_type(field_type, context.workspace)
+            _resolved, key = resolve_ref_key_field(field_type, context.workspace)
         except LookupError:
             context.warnings.append(type_loss(f"unresolved Avro reference {field_type.target}"))
             return "string"
-        if not isinstance(resolved.version, ModelVersion):
-            context.warnings.append(type_loss(f"Avro reference target is not a model {field_type.target}"))
-            return "string"
-        key = next((item for item in resolved.version.fields if item.is_key), None)
         if key is None:
             context.warnings.append(type_loss(f"Avro reference target without a key {field_type.target}"))
             return "string"

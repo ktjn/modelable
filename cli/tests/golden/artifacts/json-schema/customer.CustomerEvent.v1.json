@@ -91,7 +91,7 @@
       }
     },
     "favoriteProduct": {
-      "$ref": "#/$defs/catalog.Product.v1",
+      "$ref": "#/$defs/catalog.ProductReply.v1",
       "x-modelable-lineage": {
         "kind": "direct",
         "source": "customer.favoriteProduct",
@@ -150,10 +150,10 @@
         "line1"
       ]
     },
-    "catalog.Product.v1": {
-      "title": "Product",
+    "catalog.ProductReply.v1": {
+      "title": "ProductReply",
       "type": "object",
-      "x-modelable-ref": "catalog.Product"
+      "x-modelable-ref": "catalog.ProductReply"
     }
   }
 }

@@ -9,4 +9,8 @@ domain address {
     city: string
     country: string
   }
+
+  auto projections Address @ 1 {
+    reply
+  }
 }

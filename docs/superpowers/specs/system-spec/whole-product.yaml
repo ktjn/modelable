@@ -5,17 +5,15 @@
 # The bounded compilation slice stays in compilation.yaml and is not duplicated here.
 system:
   id: modelable-product
-  version: "1.16.0"
+  version: "2.0.0"
   status: specified
   external_sources:
     - user-mdl-workspaces
     - modelable-config-and-facet-sidecars
     - local-registry-snapshots-and-locks
-    - optional-oci-registries
     - optional-apicurio-json-schema-registry
     - optional-marquez-lineage-endpoint
-    - optional-dbt-fhir-odcs-specifications
-    - optional-llm-provider-endpoints
+    - optional-dbt-odcs-specifications
     - browser-local-workspace-storage
 capabilities:
   - id: local-contract-toolchain
@@ -23,13 +21,13 @@ capabilities:
     status: specified
     preconditions: [readable .mdl workspace supplied]
     postconditions: [diagnostics, generated artifacts, plans and local registry state produced through the existing staging and promotion boundary]
-    invariants: [registry IDs and enum numbers are never reassigned or reused, OCI publication is unsupported and fails explicitly]
-    failure_modes: [CompilationError, CompilationDiagnosticsError, FileTransactionError, FileTransactionCommittedError, LockContentionError, RegistryIdLockContentionError, OCIRegistryError]
+    invariants: [registry IDs and enum numbers are never reassigned or reused]
+    failure_modes: [CompilationError, CompilationDiagnosticsError, FileTransactionError, FileTransactionCommittedError, LockContentionError, RegistryIdLockContentionError]
     interface:
       operation: "Python API: modelable.operations.compilation.CompilationService plus compiler, parser, validation, planner, emitters and registry modules"
       idempotent: false
       auth: caller filesystem permissions; explicit local invocation
-      errors: {CompilationError: python-exception, CompilationDiagnosticsError: python-exception, FileTransactionError: python-exception, FileTransactionCommittedError: committed-with-cleanup-error, LockContentionError: python-exception, RegistryIdLockContentionError: python-exception, OCIRegistryError: python-exception}
+      errors: {CompilationError: python-exception, CompilationDiagnosticsError: python-exception, FileTransactionError: python-exception, FileTransactionCommittedError: committed-with-cleanup-error, LockContentionError: python-exception, RegistryIdLockContentionError: python-exception}
   - id: native-command-workflows
     version: "1.0"
     status: specified
@@ -37,18 +35,18 @@ capabilities:
     postconditions: [command effects limited to the toolchain and optional configured integrations]
     invariants: [known operational failures render as CLI errors with nonzero status]
     failure_modes: [click-error]
-  - id: desktop-language-and-conversation
+  - id: desktop-language-services
     version: "1.0"
     status: specified
     preconditions: [stdio language-server session with workspace URI]
-    postconditions: [diagnostics and conversation previews returned; applying a preview requires explicit confirmation]
-    invariants: [conversation preview does not change workspace files, a failed preview keeps any pending action]
+    postconditions: [diagnostics, hover, completion, definition, rename, and symbols returned]
+    invariants: [diagnostics reflect the current document state]
     failure_modes: [error-reply]
     interface:
-      operation: "stdio JSON-RPC language server started by 'modelable lsp', including the conversation protocol (protocolVersion 2 in tests)"
-      idempotent: false
-      auth: local stdio session; apply requires an exact confirmation binding
-      errors: {error-reply: "ConversationReply kind=error"}
+      operation: "stdio JSON-RPC language server started by 'modelable lsp'"
+      idempotent: true
+      auth: local stdio session
+      errors: {error-reply: "JSON-RPC error response"}
   - id: browser-compiler-api
     version: "1.0"
     status: specified
@@ -73,11 +71,11 @@ capabilities:
     status: specified
     preconditions: [configured Python interpreter able to start the language server]
     postconditions: [editor connected to the stdio language server]
-    invariants: [conversation apply crosses an explicit preview and confirm boundary]
+    invariants: [editor reports language-server startup failures to the user]
     failure_modes: [server-start-failure]
 components:
   - id: semantic-toolchain
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
     provides: [local-contract-toolchain]
     owns_data: [registry-id-ledger, enum-number-ledger, registry-index-db, registry-snapshot, usage-manifest]
@@ -98,25 +96,25 @@ components:
       rationale: "Staged compilation promotion, workspace/ledger locks, and crash/compensation recovery are modeled in CompilationProtocol.tla; model lifecycle transitions are modeled in ModelLifecycle.tla."
       evidence: [ev-mod-prod-10-tla, ev-mod-prod-11-tla]
   - id: native-cli
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
     provides: [native-command-workflows]
     requires: [local-contract-toolchain]
-    source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/llm, cli/src/modelable/specs]
+    source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/specs]
     formal_assessment:
       applies: false
       rationale: "Synchronous CLI command wrapper delegating concurrency and state transitions to semantic-toolchain."
   - id: desktop-language-server
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
-    provides: [desktop-language-and-conversation]
+    provides: [desktop-language-services]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/lsp, cli/src/modelable/language]
     formal_assessment:
       applies: false
       rationale: "Single-session stdio JSON-RPC server; transaction promotion and lock ordering reside in semantic-toolchain."
   - id: browser-facade
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
     provides: [browser-compiler-api]
     requires: [local-contract-toolchain]
@@ -125,7 +123,7 @@ components:
       applies: false
       rationale: "Stateless worker DTO translation adapter delegating compilation semantics to semantic-toolchain."
   - id: browser-playground
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
     provides: [playground-workspace]
     requires: [browser-compiler-api]
@@ -135,10 +133,10 @@ components:
       applies: false
       rationale: "Browser UI, single-worker request dispatch, and IndexedDB revision-guarded persistence without multi-writer consensus."
   - id: vscode-extension
-    version: "1.16.0"
+    version: "2.0.0"
     status: specified
     provides: [vscode-model-authoring]
-    requires: [desktop-language-and-conversation]
+    requires: [desktop-language-services]
     source_paths: [vscode/extension.js, vscode/package.json]
     formal_assessment:
       applies: false
@@ -195,7 +193,6 @@ data_models:
       revision: int
       files: "list of {path: str, content: str, version: int}"
       activeFile: str
-      metadata: "optional {lastAiAccept: {provider, model, timestamp}}"
   - id: theme-preference
     version: "1.0"
     owner: browser-playground
@@ -255,11 +252,11 @@ requirements:
       - Known compilation operational failures render as CLI errors with nonzero status.
   - id: MOD-PROD-03
     version: "1.0"
-    status: verified
-    target: desktop-language-and-conversation
+    status: specified
+    target: desktop-language-services
     category: functional
     criteria:
-      - A failed conversation preview keeps the existing pending action over the language-server conversation service.
+      - Language-server requests return diagnostics, hover, completion, definition, rename, and symbols over stdio JSON-RPC.
   - id: MOD-PROD-04
     version: "1.0"
     status: verified
@@ -281,7 +278,6 @@ requirements:
     category: functional
     criteria:
       - A failed language-server start is reported to the user as an error message.
-      - Conversation apply crosses an explicit preview and confirm boundary in the extension.
   - id: MOD-PROD-07
     version: "1.0"
     status: verified
@@ -365,25 +361,6 @@ evidence:
     timestamp: "2026-11-05"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
-  - id: ev-mod-prod-03
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
-    criteria:
-      - A failed conversation preview keeps the existing pending action over the language-server conversation service.
-    requirement_id: MOD-PROD-03
-    requirement_version: "1.0"
-    method: test
-    passed: true
-    provenance: "cli/tests/test_conversation_preview_recovery.py::test_wire_error_keeps_existing_pending_source_action"
-    subject_id: desktop-language-and-conversation
-    subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
-    artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_conversation_preview_recovery.py: 02c7881dbc5dd358bc64779d634a980a9d2061e0dea1c4a86f05c97bc4d5f795
-    timestamp: "2026-11-05"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
   - id: ev-mod-prod-04
     environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
     criteria:
@@ -440,24 +417,6 @@ evidence:
     timestamp: "2026-12-13"
     verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
     bounds: "Activation failure uses injected vscodeApi and FailingLanguageClient fakes inside the VS Code test host."
-  - id: ev-mod-prod-06-apply
-    environment: "Windows; Electron / VS Code 1.150.0; mocha 12.0.3; 38 passed"
-    criteria:
-      - Conversation apply crosses an explicit preview and confirm boundary in the extension.
-    requirement_id: MOD-PROD-06
-    requirement_version: "1.0"
-    method: test
-    passed: true
-    provenance: "vscode/src/test/suite/previewRecovery.test.ts::malformed-ledger: first-turn history, preserved preview, apply and reset cross real RPC"
-    subject_id: vscode-model-authoring
-    subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
-    artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-vscode.txt: 629c960486296d854a65cf91381a18a2e999341054839c80b3031dc84c0e85c6
-      vscode/src/test/suite/previewRecovery.test.ts: b0977b043d59ed44f56078b942349fcfc75eec68b7bbb5f82810ccbcea8ee391
-    timestamp: "2026-12-13"
-    verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
-    bounds: "Real extension-host + stdio Python RPC preview/apply lifecycle test."
   - id: ev-mod-prod-07
     environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
     criteria:
@@ -562,24 +521,23 @@ subject_bindings:
     artifacts:
       cli/src/modelable/registry/ids.py: 4ec549157d709b469d4395ffad3a0c5e7f72902bf5101fa239a6f0c1fbe61795
       cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
-      cli/src/modelable/operations/compilation.py: 92c1e840894e777f6391b5008df4311180ca1f1e5098f80674e923c0de180f70
+      cli/src/modelable/operations/compilation.py: 69497694ed7b6902caa4f593ece08914c0e215405a3b2914752c3d3594a9fd86
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
       cli/src/modelable/commands/compile.py: 3c44d4f633052f393d0736049b900c72bba54a2f334b8cf5d951226f824f93b1
-  desktop-language-and-conversation:
+  desktop-language-services:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/llm/filesystem_conversation.py: aafb5a26a9c4993505548be98b23fd144fe24f8685824261f2a7753b9fc2065f
-      cli/src/modelable/lsp/conversation_service.py: 4dd86850a4b8b846ef23ce58ba55c924c4c8a50df93e480f88a7f48d721924d4
+      cli/src/modelable/lsp/server.py: cb87105f00357c00b5c3f583e4f68499b9d9410879338e227ed92a8ed391bab7
   browser-compiler-api:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/browser/api.py: 47074420dc6f630d401e0f2514ecd0d183b42580f56eae5e5cbcc6afe98f9dfd
-      cli/src/modelable/browser/dispatch.py: f83e38aa01c9636f370d75c23b819e0912df654d763dc7fd9628c31e6e18fd13
+      cli/src/modelable/browser/api.py: 14809c52756998824fa5df32c165f1ed6fc1f8952df5f9ab3d7857eb3b811ac8
+      cli/src/modelable/browser/dispatch.py: b8d57abbf496d0809543f3ffd9fd00f7f69955f818ad25171fe3984b4c76927b
   playground-workspace:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
@@ -590,6 +548,4 @@ subject_bindings:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      vscode/extension.js: 8d4c6e351bcee151dc5e1fa8ecfb5f452b018997aae073b2a5c5b57fb2228cd1
-      vscode/conversationClient.js: 6d371e835522db527f41b1f6453e367e0260e1a07b43859d1b340ba68b2070fd
-      vscode/conversationParticipant.js: d1a98581462cfce896b396c7c8075bfc1e7187c6725de826f0c41717b64ed5e4
+      vscode/extension.js: c1afb66b8e76da1e44983efa1355e599f70bc3ed84add00b8b4f4c6191192a8c

@@ -5,8 +5,8 @@ domain shipping {
 
   event ShipmentLabel @ 1 (additive) {
                shipmentId:         uuid
-               orderId:            ref<commerce.OrderCreated>
-               paymentId:          ref<payments.PaymentAuthorisation>
+               orderId:            ref<commerce.OrderCreatedReply>
+               paymentId:          ref<payments.PaymentAuthorisationReply>
                carrierCode:        string
                trackingNumber:     string
                labelUrl:           string // format: uri

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "modelable-browser"
-version = "1.16.0"
+version = "2.0.0"
 description = "Browser compiler facade for Modelable"
 requires-python = ">=3.14,<3.15"
 dependencies = [
@@ -13,7 +13,6 @@ dependencies = [
   "jsonschema==4.26.0",
   "referencing==0.37.0",
   "pyyaml==6.0.3",
-  "searchable==2.1.1",
 ]
 
 [tool.hatch.build.targets.wheel]

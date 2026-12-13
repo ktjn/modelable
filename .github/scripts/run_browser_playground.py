@@ -183,11 +183,6 @@ COMMANDS = (
 
 
 def external_commands() -> tuple[tuple[str, tuple[str, ...], dict[str, str]], ...]:
-    fhir_jar = os.environ.get("MODELABLE_FHIR_VALIDATOR_JAR")
-    if not fhir_jar:
-        raise RuntimeError(
-            "MODELABLE_FHIR_VALIDATOR_JAR must point to validator_cli.jar before running the local gate"
-        )
     return (
         (
             "cli",
@@ -212,11 +207,6 @@ def external_commands() -> tuple[tuple[str, tuple[str, ...], dict[str, str]], ..
             "cli",
             ("uv", "run", "pytest", "tests/test_openlineage_testcontainers.py", "--tb=short", "-q"),
             {"MODELABLE_OPENLINEAGE_TESTCONTAINERS": "1"},
-        ),
-        (
-            "cli",
-            ("uv", "run", "pytest", "tests/test_fhir_validator.py", "--tb=short", "-q"),
-            {"MODELABLE_FHIR_VALIDATOR": "1", "MODELABLE_FHIR_VALIDATOR_JAR": fhir_jar},
         ),
     )
 

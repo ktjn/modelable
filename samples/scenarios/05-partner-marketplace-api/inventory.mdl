@@ -8,7 +8,7 @@ domain inventory {
                sellerId:           string
                sku:                string
                warehouseId:        string
-               productId:          ref<catalogue.ProductListing>
+               productId:          ref<catalogue.ProductListingReply>
                warehouseName:      string
                quantityOnHand:     int = 0
                quantityReserved:   int = 0

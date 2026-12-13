@@ -1332,7 +1332,6 @@ domain orders {
         ("rust", "multi_language_target.mdl", "*.rs"),
         ("go", "multi_language_target.mdl", "*.go"),
         ("dbt-yaml", "sql_and_dbt_targets.mdl", "*.yml"),
-        ("fhir-profile", "fhir_patient_profile.mdl", "*.json"),
         ("openmetadata", "governance_export_model.mdl", "*.json"),
         ("openlineage", "governance_export_model.mdl", "*.json"),
         ("odcs", "governance_export_model.mdl", "*.yaml"),

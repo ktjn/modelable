@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from modelable.diagnostics.model import Diagnostic
 
@@ -711,12 +711,6 @@ class GenerateTarget(BaseModel):
     output_path: str | None = None
 
 
-class AiConfig(BaseModel):
-    provider: str | None = None
-    model: str | None = None
-    repair_attempts: int | None = None
-
-
 class FieldMapping(BaseModel):
     source: str
     target: str
@@ -758,7 +752,6 @@ class WorkspaceDef(BaseModel):
     name: str | None = None
     description: str | None = None
     generate_targets: list[GenerateTarget] = Field(default_factory=list)
-    ai: AiConfig | None = None
     packages: list[PackageConfig] = Field(default_factory=list)
 
 
@@ -767,6 +760,9 @@ class MdlFile(BaseModel):
     bindings: list[BindingDef] = Field(default_factory=list)
     imports: list[DomainImport] = Field(default_factory=list)
     workspace: WorkspaceDef | None = None
+    _domain_map_cache: tuple[tuple[int, str | None, str | None], dict[str, list[DomainDef]]] | None = PrivateAttr(
+        default=None
+    )
 
 
 ArrayType.model_rebuild()

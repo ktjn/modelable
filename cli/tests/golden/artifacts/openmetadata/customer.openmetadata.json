@@ -84,7 +84,7 @@
         },
         {
           "name": "favoriteProduct",
-          "type": "ref<catalog.Product>",
+          "type": "ref<catalog.ProductReply>",
           "required": false,
           "key": false,
           "pii": false,

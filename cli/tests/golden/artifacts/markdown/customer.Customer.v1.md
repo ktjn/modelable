@@ -21,6 +21,6 @@
 | tags | array<string> | yes | — | — | — |
 | metadata | map<string,int> | yes | — | — | — |
 | address | object | no | — | — | — |
-| favoriteProduct | ref<catalog.Product> | no | — | — | — |
+| favoriteProduct | ref<catalog.ProductReply> | no | — | — | — |
 | createdAt | timestamp | yes | — | @server | — |
 | updatedAt | timestamp | no | — | @server | — |

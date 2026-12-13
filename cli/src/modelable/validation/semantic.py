@@ -1400,6 +1400,22 @@ def validate_ref_type_field(
             )
             continue
 
+        if "." in fqn:
+            source_domain = fqn.split(".", 1)[0]
+            target_domain = ref_type.target.split(".", 1)[0]
+            if source_domain != target_domain and isinstance(resolved.version, ModelVersion):
+                diagnostics.append(
+                    _diag(
+                        "SEM",
+                        (
+                            f"{fqn}: field '{field.name}' has cross-domain ref<{ref_type.target}> targeting "
+                            f"internal model '{ref_type.target}'; reference a published projection contract instead"
+                        ),
+                        path,
+                    )
+                )
+                continue
+
         if (
             isinstance(resolved.version, ModelVersion)
             and resolved.version.model_kind.value == "value"

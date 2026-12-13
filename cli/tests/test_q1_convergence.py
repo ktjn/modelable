@@ -184,7 +184,7 @@ domain orders {
 
   entity Order @ 1 (additive) {
     @key orderId: uuid
-    product: ref<catalog.Product @ 8>
+    product: ref<catalog.ProductCatalog @ 1>
     quantity: int = 1
   }
 
@@ -377,4 +377,4 @@ def test_every_implemented_target_produces_identical_output_for_full_and_delta_s
                 mismatches.append(f"{target_name}:{ref} warnings differ")
 
     assert mismatches == []
-    assert generator.TARGET_EMITTERS.keys() == IMPLEMENTED_TARGET_NAMES - {"fhir-profile"}
+    assert generator.TARGET_EMITTERS.keys() == IMPLEMENTED_TARGET_NAMES

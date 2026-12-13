@@ -63,7 +63,7 @@
       "$ref": "#/$defs/Address"
     },
     "favoriteProduct": {
-      "$ref": "#/$defs/catalog.Product.v1"
+      "$ref": "#/$defs/catalog.ProductReply.v1"
     },
     "createdAt": {
       "type": "string",
@@ -103,26 +103,6 @@
       },
       "required": [
         "line1"
-      ]
-    },
-    "catalog.Product.v1": {
-      "title": "Product",
-      "type": "object",
-      "properties": {
-        "productId": {
-          "type": "string",
-          "format": "uuid",
-          "x-modelable-field": {
-            "key": true
-          }
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "productId",
-        "name"
       ]
     }
   }

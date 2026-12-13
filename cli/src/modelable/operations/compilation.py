@@ -18,34 +18,17 @@ from modelable.artifact_manifest import MANIFEST_NAME, build_artifact_manifest, 
 from modelable.compiler.workspace import Workspace, load_workspace
 from modelable.config import load_config
 from modelable.diagnostics.model import Diagnostic
-from modelable.emitters.avro import emit_avro
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
-from modelable.emitters.csharp import emit_csharp
-from modelable.emitters.dbt_yaml import emit_dbt_yaml
 from modelable.emitters.descriptors import DescriptorGenerationError, compile_descriptor_set
-from modelable.emitters.event_sink import emit_event_sink
-from modelable.emitters.fhir import emit_fhir_profile
-from modelable.emitters.go import emit_go
-from modelable.emitters.grpc import emit_grpc
-from modelable.emitters.java import emit_java
-from modelable.emitters.json_schema import emit_json_schema
-from modelable.emitters.markdown import emit_markdown
-from modelable.emitters.odcs import emit_odcs
-from modelable.emitters.openapi import emit_openapi
-from modelable.emitters.openlineage import emit_openlineage
-from modelable.emitters.openmetadata import emit_openmetadata
-from modelable.emitters.protobuf import emit_protobuf
-from modelable.emitters.python import emit_python
-from modelable.emitters.registry_manifest import emit_registry_manifest
-from modelable.emitters.rust import emit_rust
-from modelable.emitters.sql import emit_sql
-from modelable.emitters.targets import get_codegen_target, list_implemented_codegen_targets
-from modelable.emitters.typescript import emit_typescript
+from modelable.emitters.targets import (
+    emit_target,
+    get_codegen_target,
+    list_implemented_codegen_targets,
+)
 from modelable.extensions import (
     ExtensionDescriptorError,
     validate_extension_admission,
 )
-from modelable.llm.workspace_editor import AffectedDefinition
 from modelable.operations.compilation_audit import (
     CompilationAuditDestination,
     CompilationAuditRecord,
@@ -107,9 +90,15 @@ _INTERNAL_MODELABLE_PATHS = {
 def default_output_dir(target: str) -> Path:
     """Return the authoritative default output directory for a target."""
     try:
-        return _DEFAULT_OUT_DIRS[target]
+        target_obj = get_codegen_target(target)
     except KeyError as error:
         raise CompilationError(f"Unknown compilation target: {target}") from error
+    if getattr(target_obj, "status", "implemented") != "implemented":
+        raise CompilationError(f"Unknown compilation target: {target}")
+    default_dir = getattr(target_obj, "default_out_dir", None)
+    if not isinstance(default_dir, Path):
+        return Path("./dist") / target
+    return default_dir
 
 
 class CompilationError(Exception):
@@ -185,6 +174,13 @@ class CompilationFilePreview:
     after_text: str | None
     diff_text: str | None
     resolved_parent: Path
+
+
+@dataclass(frozen=True)
+class AffectedDefinition:
+    ref: str
+    status: str
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -352,7 +348,7 @@ class CompilationService:
                 key=mapper.promotion_order,
             )
         )
-        output = request.out_dir or _DEFAULT_OUT_DIRS[request.target]
+        output = request.out_dir or default_output_dir(request.target)
         written_paths = self.transaction_factory(workspace_root).promote(
             staged_files,
             required_directories=(output,) if staged_output.is_dir() else (),
@@ -579,7 +575,7 @@ class _DirectPathMapper:
             return (Path(".modelable") / "plans" / relative).resolve()
         if resolved.is_relative_to(self.staged_output.resolve()):
             relative = resolved.relative_to(self.staged_output.resolve())
-            output = self.request.out_dir or _DEFAULT_OUT_DIRS[self.request.target]
+            output = self.request.out_dir or default_output_dir(self.request.target)
             return output / relative
         raise CompilationError(f"Direct compiler wrote outside staging: {staged_path}")
 
@@ -649,8 +645,7 @@ def _validate_preview_request(
     source_paths: tuple[Path, ...],
     policy: CompilationPolicy,
 ) -> _PreviewLayout:
-    if request.target not in TARGETS:
-        raise CompilationError(f"Unknown compilation target: {request.target}")
+    default_output_dir(request.target)
     if request.registry_path.startswith("oci://"):
         raise CompilationError("OCI registry paths are not allowed for conversational compilation.")
     if request.descriptor_set and request.target not in ("protobuf", "grpc"):
@@ -658,7 +653,7 @@ def _validate_preview_request(
     if not policy.restrict_to_workspace:
         raise CompilationError("Compilation preview requires a workspace-restricted policy.")
 
-    output = request.out_dir or _DEFAULT_OUT_DIRS[request.target]
+    output = request.out_dir or default_output_dir(request.target)
     out_dir = _resolve_conversation_path(
         workspace_root,
         output,
@@ -1296,7 +1291,7 @@ def _audit_record(
     *,
     confirmation_timestamp: str,
 ) -> CompilationAuditRecord:
-    output = pending.request.out_dir or _DEFAULT_OUT_DIRS[pending.request.target]
+    output = pending.request.out_dir or default_output_dir(pending.request.target)
     return CompilationAuditRecord(
         action_id=pending.action_id,
         session_id=confirmation.session_id,
@@ -1375,8 +1370,7 @@ def _run_compilation(
     plans_dir: Path,
     registry_work_dir: Path = Path(".modelable"),
 ) -> _CompilationRunResult:
-    if request.target not in TARGETS:
-        raise CompilationError(f"Unknown compilation target: {request.target}")
+    default_output_dir(request.target)
 
     workspace_root = _workspace_root(request.source)
     overlay_path = _resolve_overlay_path(
@@ -1485,7 +1479,7 @@ def _run_compilation(
     written_paths.extend(Path(path).resolve() for path in plan_paths)
     events.extend(CompilationEvent("ok", f"wrote {path}", path=Path(path)) for path in plan_paths)
 
-    output = request.out_dir or _DEFAULT_OUT_DIRS[request.target]
+    output = request.out_dir or default_output_dir(request.target)
     output.mkdir(parents=True, exist_ok=True)
     try:
         artifacts = _emit_target(
@@ -1715,61 +1709,30 @@ def _emit_target(
     rust_temporal: str | None = None,
     typescript_legacy_numbers: bool = False,
 ) -> list[EmittedArtifact]:
-    if target == "json-schema":
-        return emit_json_schema(workspace, output)
-    if target == "markdown":
-        return emit_markdown(workspace, output)
-    if target == "typescript":
-        return emit_typescript(workspace, output, legacy_numeric_json=True if typescript_legacy_numbers else None)
-    if target == "csharp":
-        return emit_csharp(workspace, output)
-    if target == "java":
-        return emit_java(workspace, output)
-    if target == "python":
-        return emit_python(workspace, output)
-    if target == "rust":
-        return emit_rust(
-            workspace, output, registry_ids=registry_ids, enum_numbers=enum_numbers, temporal=rust_temporal
+    try:
+        artifacts = emit_target(
+            target,
+            workspace,
+            output,
+            registry_ids=registry_ids,
+            enum_numbers=enum_numbers,
+            overlay=overlay,
+            rust_temporal=rust_temporal,
+            typescript_legacy_numbers=typescript_legacy_numbers,
         )
-    if target == "go":
-        return emit_go(workspace, output)
-    if target == "dbt-yaml":
-        return emit_dbt_yaml(workspace, output)
-    if target == "fhir-profile":
-        return emit_fhir_profile(workspace, output)
-    if target == "openmetadata":
-        return emit_openmetadata(workspace, output)
-    if target == "openlineage":
-        return emit_openlineage(workspace, output)
-    if target == "odcs":
-        return emit_odcs(workspace, output)
-    if target == "openapi":
-        return emit_openapi(workspace, output)
-    if target == "registry":
-        return emit_registry_manifest(workspace, output, registry_ids=registry_ids)
-    if target == "event-sink":
-        return emit_event_sink(workspace, output)
-    if target == "avro":
-        return emit_avro(workspace, output)
-    if target == "protobuf":
-        artifacts = emit_protobuf(workspace, output, registry_ids=registry_ids, enum_numbers=enum_numbers)
-        if descriptor_set:
-            try:
-                return _emit_protobuf_with_descriptors(artifacts, output)
-            except DescriptorGenerationError as exc:
-                raise CompilationError(str(exc)) from exc
-        return artifacts
-    if target == "grpc":
-        artifacts = emit_grpc(workspace, output, registry_ids=registry_ids, enum_numbers=enum_numbers)
-        if descriptor_set:
-            try:
-                return _emit_grpc_with_descriptors(artifacts, output)
-            except DescriptorGenerationError as exc:
-                raise CompilationError(str(exc)) from exc
-        return artifacts
-    if target in ("sql-postgres", "sql-clickhouse"):
-        return emit_sql(workspace, output, target.removeprefix("sql-"), overlay)
-    raise CompilationError(f"Unknown compilation target: {target}")
+    except KeyError as exc:
+        raise CompilationError(f"Unknown compilation target: {target}") from exc
+    if target == "protobuf" and descriptor_set:
+        try:
+            return _emit_protobuf_with_descriptors(artifacts, output)
+        except DescriptorGenerationError as exc:
+            raise CompilationError(str(exc)) from exc
+    if target == "grpc" and descriptor_set:
+        try:
+            return _emit_grpc_with_descriptors(artifacts, output)
+        except DescriptorGenerationError as exc:
+            raise CompilationError(str(exc)) from exc
+    return artifacts
 
 
 def _collect_named_type_names(field_type: FieldType, result: set[str]) -> None:

@@ -45,7 +45,7 @@ domain pim {
   event ProductActivated @ 1 (additive) {
                      eventId:              uuid
                      productId:            ref<pim.Product>
-                     activatedByUserId:    ref<iam.InternalUser>
+                     activatedByUserId:    ref<iam.InternalUserReply>
                      occurredAt:           timestamp
   }
 
@@ -53,7 +53,7 @@ domain pim {
                      eventId:              uuid
                      productId:            ref<pim.Product>
                      reason:               string
-                     deactivatedByUserId:  ref<iam.InternalUser>
+                     deactivatedByUserId:  ref<iam.InternalUserReply>
                      occurredAt:           timestamp
   }
 
@@ -63,7 +63,15 @@ domain pim {
                      changedField:         string
                      previousValue?:       string
                      newValue?:            string
-                     changedByUserId:      ref<iam.InternalUser>
+                     changedByUserId:      ref<iam.InternalUserReply>
                      occurredAt:           timestamp
+  }
+
+  auto projections Product @ 3 {
+    reply
+  }
+
+  auto projections ProductVariant @ 2 {
+    reply
   }
 }

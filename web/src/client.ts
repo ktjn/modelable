@@ -1,9 +1,6 @@
 import {
   BROWSER_COMPILER_PROTOCOL_VERSION,
   type BrowserCompileResult,
-  type BrowserConversationReply,
-  type BrowserConversationReplyValue,
-  type BrowserConversationResult,
   type BrowserCompatibilityResult,
   type BrowserCompletionResult,
   type BrowserCompilerErrorCode,
@@ -28,9 +25,6 @@ import {
   type BrowserSource,
   type BrowserWorkspaceResult,
   isBrowserCompileResult,
-  isBrowserConversationPendingResult,
-  isBrowserConversationReply,
-  isBrowserConversationResult,
   isBrowserCompatibilityResult,
   isBrowserCompletionResult,
   isBrowserCompilerResponse,
@@ -47,8 +41,6 @@ import {
   isBrowserRenameResult,
   isBrowserWorkspaceResult,
 } from './protocol';
-import { toErrorMessage } from './errors';
-import type { LlmProvider } from './ai/types';
 
 export interface WorkerLike {
   postMessage(message: BrowserCompilerRequest): void;
@@ -114,36 +106,6 @@ export const COMPILE_TARGET_LABELS: Record<CompileTarget, string> = {
   markdown: 'Markdown',
   python: 'Python',
 };
-
-export interface ConversationTurnInput {
-  sessionId: string;
-  workspaceRevision: number;
-  message: string;
-  activeDocumentUri: string | null;
-  position: { line: number; character: number } | null;
-  documentationIndexUrl?: string;
-  documentationAssetRoot?: string;
-  automaticDocumentation?: boolean;
-}
-
-export interface ConversationCitation {
-  label: string;
-  externalId: string;
-  url: string;
-  title: string;
-  heading: string | null;
-  score: number;
-}
-
-export interface ConversationTurnReplyValue extends BrowserConversationReplyValue {
-  retrievalUsed?: boolean;
-  citations?: ConversationCitation[];
-  routeReason?: string;
-}
-
-export interface ConversationTurnReply extends Omit<BrowserConversationReply, 'reply'> {
-  reply: ConversationTurnReplyValue;
-}
 
 export class BrowserCompilerClient {
   private readonly pending = new Map<string, PendingRequest>();
@@ -372,115 +334,6 @@ export class BrowserCompilerClient {
     );
   }
 
-  async conversationTurn(
-    input: ConversationTurnInput,
-    provider: LlmProvider,
-    signal?: AbortSignal,
-  ): Promise<ConversationTurnReply> {
-    let result = await this.initializedRequest<BrowserConversationResult>(
-      'conversation.turn',
-      {
-        sessionId: input.sessionId,
-        workspaceRevision: input.workspaceRevision,
-        message: input.message,
-        activeDocumentUri: input.activeDocumentUri,
-        line: input.position?.line ?? null,
-        character: input.position?.character ?? null,
-        ...(input.documentationIndexUrl === undefined
-          ? {}
-          : { documentationIndexUrl: input.documentationIndexUrl }),
-        ...(input.documentationAssetRoot === undefined
-          ? {}
-          : { documentationAssetRoot: input.documentationAssetRoot }),
-        ...(input.automaticDocumentation === undefined
-          ? {}
-          : { automaticDocumentation: input.automaticDocumentation }),
-      },
-      isBrowserConversationResult,
-    );
-    while (isBrowserConversationPendingResult(result)) {
-      const requestId = result.request_id;
-      try {
-        throwIfConversationAborted(signal);
-        const response = await provider.complete({
-          system: result.llm_request.system,
-          user: result.llm_request.user,
-          temperature: result.llm_request.temperature,
-          responseFormat: result.llm_request.response_format === 'json' ? 'json' : 'text',
-          schema: result.llm_request.schema ?? undefined,
-        });
-        throwIfConversationAborted(signal);
-        result = await this.initializedRequest<BrowserConversationResult>(
-          'conversation.resume',
-          {
-            sessionId: input.sessionId,
-            requestId,
-            workspaceRevision: input.workspaceRevision,
-            llmResponseContent: response.content,
-          },
-          isBrowserConversationResult,
-        );
-      } catch (error: unknown) {
-        let failureResult: BrowserConversationResult | undefined;
-        try {
-          failureResult = await this.initializedRequest<BrowserConversationResult>(
-            'conversation.fail',
-            {
-              sessionId: input.sessionId,
-              requestId,
-              workspaceRevision: input.workspaceRevision,
-              error: toErrorMessage(error, 'Provider completion failed'),
-            },
-            isBrowserConversationResult,
-          );
-        } catch {
-          // Preserve the provider/cancellation failure that caused cleanup.
-        }
-        if (
-          failureResult !== undefined &&
-          isBrowserConversationPendingResult(failureResult)
-        ) {
-          result = failureResult;
-          continue;
-        }
-        throw error;
-      }
-    }
-    return normalizeConversationTurnReply(result);
-  }
-
-  conversationApply(
-    sessionId: string,
-    actionId: string,
-    workspaceRevision: number,
-  ): Promise<BrowserConversationReply> {
-    return this.initializedRequest(
-      'conversation.apply',
-      { sessionId, actionId, workspaceRevision },
-      isBrowserConversationReply,
-    );
-  }
-
-  conversationDiscard(
-    sessionId: string,
-    actionId: string,
-    workspaceRevision: number,
-  ): Promise<BrowserConversationReply> {
-    return this.initializedRequest(
-      'conversation.discard',
-      { sessionId, actionId, workspaceRevision },
-      isBrowserConversationReply,
-    );
-  }
-
-  async conversationReset(sessionId: string): Promise<void> {
-    await this.initializedRequest(
-      'conversation.reset',
-      { sessionId },
-      (result): result is null => result === null,
-    );
-  }
-
   dispose(): void {
     this.transitionToTerminal(
       new BrowserCompilerError(
@@ -564,11 +417,7 @@ export type BrowserCompilerClientLike = Pick<
   | 'dispose'
 > & Partial<Pick<
   BrowserCompilerClient,
-  | 'query'
-  | 'conversationTurn'
-  | 'conversationApply'
-  | 'conversationDiscard'
-  | 'conversationReset'
+  'query'
 >>;
 
 function languagePositionPayload(
@@ -579,51 +428,5 @@ function languagePositionPayload(
     uri: position.uri,
     line: position.line,
     character: position.character,
-  };
-}
-
-function throwIfConversationAborted(signal?: AbortSignal): void {
-  if (signal?.aborted === true) {
-    throw new DOMException('Conversation cancelled', 'AbortError');
-  }
-}
-
-interface ConversationCitationWire {
-  label: string;
-  external_id: string;
-  url: string;
-  title: string;
-  heading: string | null;
-  score: number;
-}
-
-type ConversationReplyWire = BrowserConversationReplyValue & {
-  retrieval_used?: boolean;
-  citations?: ConversationCitationWire[];
-  route_reason?: string;
-};
-
-function normalizeConversationTurnReply(
-  result: BrowserConversationReply,
-): ConversationTurnReply {
-  const reply = result.reply as ConversationReplyWire;
-  if (reply.retrieval_used !== true) {
-    return result;
-  }
-  return {
-    ...result,
-    reply: {
-      ...reply,
-      retrievalUsed: true,
-      routeReason: reply.route_reason ?? '',
-      citations: (reply.citations ?? []).map((citation) => ({
-        label: citation.label,
-        externalId: citation.external_id,
-        url: citation.url,
-        title: citation.title,
-        heading: citation.heading,
-        score: citation.score,
-      })),
-    },
   };
 }

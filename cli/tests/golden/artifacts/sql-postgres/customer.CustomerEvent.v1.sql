@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS customer_event (
     address JSONB,
     favorite_product UUID,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ,
-    FOREIGN KEY (favorite_product) REFERENCES product_db (product_id)
+    updated_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS customer_event_by_status ON customer_event (status);

@@ -6,7 +6,7 @@
  * @modelable version: 1
  * @modelable changeKind: additive
  */
-import type { CatalogProductV1 } from "./catalog.Product.v1";
+import type { CatalogProductReplyV1 } from "./catalog.ProductReply.v1";
 
 export interface CustomerCustomerV1 {
   customerId: string;
@@ -17,7 +17,7 @@ export interface CustomerCustomerV1 {
   tags: string[];
   metadata: Record<string, number>;
   address?: { line1: string; line2?: string };
-  favoriteProduct?: CatalogProductV1;
+  favoriteProduct?: CatalogProductReplyV1;
   createdAt: string;
   updatedAt?: string;
 }

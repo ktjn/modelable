@@ -33,7 +33,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
-from modelable.registry.resolver import resolve_model_ref, resolve_ref_type
+from modelable.registry.resolver import resolve_model_ref, resolve_ref_key_field
 
 
 @dataclass(frozen=True)
@@ -604,13 +604,11 @@ def _pg_base_type(field_type: Any, wire: dict[str, Any], mdl: MdlFile | None = N
     if isinstance(field_type, RefType):
         if mdl is not None and field_type.version is not None:
             try:
-                resolved = resolve_ref_type(field_type, mdl)
+                _resolved, key_field = resolve_ref_key_field(field_type, mdl)
             except LookupError, ValueError:
-                resolved = None
-            if resolved is not None and isinstance(resolved.version, ModelVersion):
-                key_field = next((f for f in resolved.version.fields if f.is_key), None)
-                if key_field is not None:
-                    return _pg_base_type(key_field.type, wire, mdl)
+                key_field = None
+            if key_field is not None:
+                return _pg_base_type(key_field.type, wire, mdl)
         return "TEXT"
     if isinstance(field_type, NamedType):
         if mdl is not None and _named_type_is_value(field_type.name, mdl):
@@ -685,13 +683,11 @@ def _ch_base_type(field_type: FieldType, wire: dict[str, WireTargetHint], mdl: M
     if isinstance(field_type, RefType):
         if mdl is not None and field_type.version is not None:
             try:
-                resolved = resolve_ref_type(field_type, mdl)
+                _resolved, key_field = resolve_ref_key_field(field_type, mdl)
             except LookupError, ValueError:
-                resolved = None
-            if resolved is not None and isinstance(resolved.version, ModelVersion):
-                key_field = next((f for f in resolved.version.fields if f.is_key), None)
-                if key_field is not None:
-                    return _ch_base_type(key_field.type, wire, mdl)
+                key_field = None
+            if key_field is not None:
+                return _ch_base_type(key_field.type, wire, mdl)
         return "String"
     if isinstance(field_type, (ObjectType, NamedType)):
         return "String"

@@ -11,8 +11,8 @@ from modelable.language.scanning import DOMAIN_PATTERN as _DOMAIN_PATTERN
 from modelable.language.scanning import contains as _contains
 from modelable.language.scanning import word_at as _word_at
 from modelable.language.workspace import LanguageWorkspace
-from modelable.llm.context import parse_model_ref
 from modelable.parser.ir import JoinRef, ModelVersion, ProjectionVersion, SourceRef
+from modelable.refs import parse_model_ref
 from modelable.registry.resolver import resolve_declaration
 
 _QUALIFIED_REF_PATTERN = re.compile(

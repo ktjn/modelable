@@ -5,7 +5,7 @@ domain lending {
 
   event LoanApplication @ 1 (additive) {
                applicationId:      uuid
-               customerId:         ref<customer.CustomerFinancials>
+               customerId:         ref<customer.CustomerFinancialsReply>
                productCode:        string
                requestedAmountCents: int
                requestedTermMonths: int
@@ -23,7 +23,7 @@ domain lending {
   event LoanPaymentHistory @ 2 (additive) {
                paymentEventId:     uuid
                loanId:             uuid
-               customerId:         ref<customer.CustomerFinancials>
+               customerId:         ref<customer.CustomerFinancialsReply>
                scheduledDate:      date
                scheduledAmountCents: int
                paidAmountCents?:   int
@@ -31,5 +31,9 @@ domain lending {
                daysLate?:          int
                status:             enum(on_time, late_1_30, late_31_60, late_61_90, defaulted, waived)
                recordedAt:         timestamp
+  }
+
+  auto projections LoanApplication @ 1 {
+    reply
   }
 }

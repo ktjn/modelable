@@ -54,7 +54,7 @@
             },
             {
               "name": "favoriteProduct",
-              "type": "ref<catalog.Product>"
+              "type": "ref<catalog.ProductReply>"
             },
             {
               "name": "createdAt",
@@ -104,7 +104,7 @@
             },
             {
               "name": "favoriteProduct",
-              "type": "ref<catalog.Product>"
+              "type": "ref<catalog.ProductReply>"
             },
             {
               "name": "createdAt",

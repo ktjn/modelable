@@ -40,47 +40,6 @@ def parse_model_ref_version_spec(ref: str) -> tuple[str, str, VersionSpec | int]
     return domain, name, _parse_version_spec(version_text)
 
 
-def build_workspace_summary(workspace: Workspace, focused_ref: str | None = None) -> str:
-    lines: list[str] = []
-    # If a focused ref is provided, we use a compact summary for everything else to save tokens.
-    is_compact = focused_ref is not None
-
-    for domain in workspace.mdl.domains:
-        lines.append(f"domain {domain.name}")
-        if domain.owner:
-            lines.append(f"  owner: {domain.owner}")
-        if domain.description:
-            lines.append(f"  description: {domain.description}")
-
-        # If focused_ref is a domain name, we show all fields in that domain.
-        is_focused_domain = focused_ref == domain.name
-
-        for model_name, model_versions in domain.models.items():
-            for m_version in model_versions:
-                ref = f"{domain.name}.{model_name}@{m_version.version}"
-                lines.append(
-                    f"  {m_version.model_kind.value} {model_name} @ {m_version.version} ({m_version.change_kind.value})"
-                )
-                if not is_compact or is_focused_domain or ref == focused_ref:
-                    for m_field in m_version.fields:
-                        lines.append(f"    - {m_field.name}: {_field_type_text(m_field.type)}")
-                else:
-                    lines.append(f"    - ... ({len(m_version.fields)} fields)")
-        for projection_name, projection_versions in domain.projections.items():
-            for p_version in projection_versions:
-                ref = f"{domain.name}.{projection_name}@{p_version.version}"
-                lines.append(f"  projection {projection_name} @ {p_version.version}")
-                if not is_compact or is_focused_domain or ref == focused_ref:
-                    lines.append(
-                        f"    from {p_version.source.model} @ {_version_text(p_version.source.version)} as {p_version.source.alias}"
-                    )
-                    for p_field in p_version.fields:
-                        lines.append(f"    - {p_field.name}")
-                else:
-                    lines.append(f"    - ... ({len(p_version.fields)} fields)")
-    return "\n".join(lines)
-
-
 def build_model_summary(workspace: Workspace, ref: str) -> str:
     model_ref = parse_model_ref(ref)
     domain = next((d for d in workspace.mdl.domains if d.name == model_ref.domain), None)
@@ -138,9 +97,7 @@ def build_projection_summary(workspace: Workspace, ref: str) -> str:
 
 
 def build_semantic_enum_summary(workspace: Workspace, ref: str) -> str:
-    """Summarize an enum-backed ``semantic Name @ version: enum(...)`` declaration
-    (evolution plan E11), mirroring build_model_summary/build_projection_summary
-    for the language-service hover/completion surfaces."""
+    """Summarize an enum-backed ``semantic Name @ version: enum(...)`` declaration."""
     model_ref = parse_model_ref(ref)
     domain = next((d for d in workspace.mdl.domains if d.name == model_ref.domain), None)
     if domain is None:
@@ -161,8 +118,7 @@ def build_semantic_enum_summary(workspace: Workspace, ref: str) -> str:
 
 
 def build_enum_projection_summary(workspace: Workspace, ref: str) -> str:
-    """Summarize an ``enum projection Name @ version from Source @ version
-    pick/omit(...)`` declaration (evolution plan E11)."""
+    """Summarize an ``enum projection Name @ version from Source @ version pick/omit(...)`` declaration."""
     model_ref = parse_model_ref(ref)
     domain = next((d for d in workspace.mdl.domains if d.name == model_ref.domain), None)
     if domain is None:

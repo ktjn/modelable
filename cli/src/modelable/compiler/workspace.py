@@ -24,6 +24,7 @@ from modelable.parser.ir import (
     ArrayType,
     BindingDef,
     ComputedMapping,
+    DomainDef,
     EnumProjectionDecl,
     EnumRefType,
     EnumType,
@@ -67,6 +68,7 @@ class WorkspaceSource:
     errors: list[Diagnostic]
     content_hash: str
     warnings: list[Diagnostic] = field(default_factory=list)
+    raw_mdl: MdlFile | None = None
 
 
 @dataclass(frozen=True)
@@ -128,11 +130,17 @@ def load_workspace(path: str | Path) -> Workspace:
     return _validate_facets(replace(workspace, facets=facets, facet_registry=facet_registry))
 
 
+def _clone_domain_containers(domain: DomainDef) -> DomainDef:
+    """Deep-copy a cached DomainDef before workspace expansion."""
+    return domain.model_copy(deep=True)
+
+
 def load_workspace_from_sources(
     sources: list[WorkspaceDocumentSource],
     *,
     config: ModelableConfig | None = None,
     facets_document: Mapping[str, object] | None = None,
+    cached_sources: Mapping[str, WorkspaceSource] | None = None,
 ) -> Workspace:
     workspace_sources: list[WorkspaceSource] = []
     errors: list[Diagnostic] = []
@@ -148,21 +156,33 @@ def load_workspace_from_sources(
             errors.append(Diagnostic(code="FACET", message=str(error), severity="error", path="<facets>"))
 
     for source in sources:
-        source_location = str(source.path) if source.path is not None else source.uri
-        mdl, tree = parse_text_to_ir_with_tree(source.text, path=source_location)
-        source_errors = validate_diagnostics(mdl, path=source_location)
-        source_warnings = find_deferred_syntax_diagnostics(tree, path=source_location)
-        workspace_sources.append(
-            WorkspaceSource(
+        source_hash = _content_hash(source.text)
+        cached = cached_sources.get(source.uri) if cached_sources is not None else None
+        if cached is not None and cached.content_hash == source_hash and cached.path == source.path:
+            base_mdl = cached.raw_mdl if cached.raw_mdl is not None else cached.mdl
+            cloned_domains = [_clone_domain_containers(domain) for domain in base_mdl.domains]
+            mdl = base_mdl.model_copy(update={"domains": cloned_domains})
+            source_errors = list(cached.errors)
+            source_warnings = list(cached.warnings)
+            ws_source = replace(cached, mdl=mdl, raw_mdl=base_mdl)
+        else:
+            source_location = str(source.path) if source.path is not None else source.uri
+            raw_mdl, tree = parse_text_to_ir_with_tree(source.text, path=source_location)
+            source_errors = validate_diagnostics(raw_mdl, path=source_location)
+            source_warnings = find_deferred_syntax_diagnostics(tree, path=source_location)
+            cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
+            mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
+            ws_source = WorkspaceSource(
                 path=source.path,
                 uri=source.uri,
                 text=source.text,
                 mdl=mdl,
                 errors=source_errors,
-                content_hash=_content_hash(source.text),
+                content_hash=source_hash,
                 warnings=source_warnings,
+                raw_mdl=raw_mdl,
             )
-        )
+        workspace_sources.append(ws_source)
         errors.extend(source_errors)
         warnings.extend(source_warnings)
         merged.domains.extend(mdl.domains)

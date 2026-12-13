@@ -14,7 +14,6 @@ from click.testing import CliRunner
 
 from modelable.cli import cli
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace
-from modelable.emitters.fhir import emit_fhir_profile
 from modelable.lsp.federation import build_import_diagnostics
 from modelable.lsp.workspace import LspWorkspaceIndex
 
@@ -29,7 +28,6 @@ _VALID_FIXTURES = [
     "governance_export_model.mdl",
     "sql_and_dbt_targets.mdl",
     "multi_language_target.mdl",
-    "fhir_patient_profile.mdl",
     "materialized_projection_chain.mdl",
 ]
 
@@ -234,18 +232,6 @@ def test_sql_and_dbt_targets_fixture_compiles_dbt_yaml(tmp_path):
         )
         assert result.exit_code == 0, result.output
         assert any(out.rglob("*.yml")) or any(out.rglob("*.yaml"))
-
-
-def test_fhir_patient_profile_fixture_maps_modelable_only_field_to_extension_slice(tmp_path):
-    workspace = load_workspace(FIXTURES / "fhir_patient_profile.mdl")
-    artifacts = emit_fhir_profile(workspace, tmp_path / "out")
-
-    base = next(a for a in artifacts if a.ref == "clinical.PatientProfile@1")
-    assert base.target == "fhir-profile"
-    assert not base.warnings
-
-    extension_refs = {a.ref for a in artifacts if a.target == "fhir-extension"}
-    assert "clinical.PatientProfile@1.internalRiskTier" in extension_refs
 
 
 def test_materialized_projection_chain_fixture_carries_lineage_through_materialized_hops():

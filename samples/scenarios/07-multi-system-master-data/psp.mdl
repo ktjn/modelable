@@ -5,7 +5,7 @@ domain psp {
 
   entity PaymentMethod @ 2 (additive) {
     @key             paymentMethodId:      uuid
-                     customerId:           ref<crm.Customer>
+                     customerId:           ref<crm.CustomerReply>
     @pii             cardLast4?:           string    // tokenised; only last 4 digits stored
     @pii             cardHolderName?:      string
                      methodType:           enum(card_credit, card_debit, bank_transfer, wallet_paypal, wallet_apple_pay, wallet_google_pay, invoice_net30, invoice_net60)
@@ -23,7 +23,7 @@ domain psp {
   event PaymentTransaction @ 2 (additive) {
                      transactionId:        uuid
                      orderId:              uuid      // loose ref to orders system
-                     customerId:           ref<crm.Customer>
+                     customerId:           ref<crm.CustomerReply>
                      paymentMethodId:      ref<psp.PaymentMethod>
                      amountCents:          int
                      currencyCode:         string    // format: iso4217
@@ -43,10 +43,10 @@ domain psp {
                      originalTransactionId: ref<psp.PaymentTransaction>
                      refundTransactionId:  ref<psp.PaymentTransaction>
                      orderId:              uuid
-                     customerId:           ref<crm.Customer>
+                     customerId:           ref<crm.CustomerReply>
                      refundAmountCents:    int
                      reason:               enum(customer_request, fraud, damaged_goods, not_as_described, duplicate_charge)
-                     initiatedByUserId:    ref<iam.InternalUser>
+                     initiatedByUserId:    ref<iam.InternalUserReply>
                      occurredAt:           timestamp
   }
 
@@ -54,11 +54,11 @@ domain psp {
                      eventId:              uuid
                      transactionId:        ref<psp.PaymentTransaction>
                      orderId:              uuid
-                     customerId:           ref<crm.Customer>
+                     customerId:           ref<crm.CustomerReply>
                      chargebackAmountCents: int
                      reason:               string
                      deadlineAt:           timestamp  // response window from issuer
-                     assignedToUserId?:    ref<iam.InternalUser>
+                     assignedToUserId?:    ref<iam.InternalUserReply>
                      occurredAt:           timestamp
   }
 }

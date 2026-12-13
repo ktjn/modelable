@@ -11,7 +11,7 @@
 binding analytics-customer-order-summary-clickhouse {
   model:   analytics.CustomerOrderSummary @ 1
   adapter: clickhouse
-  table:   customer_order_summary
+  table:   "customer_order_summary"
   fields: {
     customerId          -> customer_id
     email               -> email
@@ -37,7 +37,7 @@ binding analytics-customer-order-summary-clickhouse {
 binding analytics-daily-metrics-clickhouse {
   model:   analytics.DailyOrderMetrics @ 1
   adapter: clickhouse
-  table:   daily_order_metrics
+  table:   "daily_order_metrics"
   fields: {
     metricDate         -> metric_date
     countryCode        -> country_code
@@ -62,7 +62,7 @@ binding analytics-daily-metrics-kafka {
 binding analytics-fulfilment-view-postgres {
   model:   analytics.OrderFulfilmentView @ 1
   adapter: postgres
-  table:   order_fulfilment_view
+  table:   "order_fulfilment_view"
   fields: {
     orderId             -> order_id
     customerId          -> customer_id
