@@ -247,7 +247,9 @@ domain payments {
 """,
     )
     out = tmp_path / "out"
-    result = CliRunner().invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     generated = (out / "payments" / "payments_payment_v1.rs").read_text(encoding="utf-8")
@@ -306,7 +308,9 @@ domain payments {
     assert "Card(PaymentsCardOnFileV1)," in planned.content
 
     out = tmp_path / "cli-out"
-    result = CliRunner().invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
     assert result.exit_code == 0, result.output
     cli_proj = (out / "payments" / "payments_payment_view_v1.rs").read_text(encoding="utf-8")
     assert '#[serde(tag = "kind")]' in cli_proj

@@ -76,7 +76,9 @@ domain clinical {
     )
 
     out = tmp_path / "dist" / "fhir"
-    compile_result = CliRunner().invoke(cli, ["compile", str(source), "--target", "fhir-profile", "--out", str(out)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        compile_result = runner.invoke(cli, ["compile", str(source), "--target", "fhir-profile", "--out", str(out)])
 
     assert compile_result.exit_code == 0, compile_result.output
 

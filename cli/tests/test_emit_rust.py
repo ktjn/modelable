@@ -2814,7 +2814,9 @@ def test_cli_compile_rust_honours_workspace_temporal_setting(tmp_path):
     (tmp_path / "modelable.toml").write_text('[[target]]\nname = "rust"\ntemporal = "jiff"\n', encoding="utf-8")
     out = tmp_path / "dist" / "rust"
 
-    result = CliRunner().invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     text = (out / "events" / "events_event_v1.rs").read_text(encoding="utf-8")
@@ -2826,7 +2828,9 @@ def test_cli_compile_rust_rejects_unknown_temporal_setting(tmp_path):
     (tmp_path / "events.mdl").write_text(_TEMPORAL_MDL, encoding="utf-8")
     (tmp_path / "modelable.toml").write_text('[[target]]\nname = "rust"\ntemporal = "speedy"\n', encoding="utf-8")
 
-    result = CliRunner().invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(tmp_path / "o")])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(tmp_path), "--target", "rust", "--out", str(tmp_path / "o")])
 
     assert result.exit_code != 0
     assert "unsupported Rust temporal backend 'speedy'" in result.output

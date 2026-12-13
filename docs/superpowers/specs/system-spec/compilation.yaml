@@ -275,15 +275,15 @@ evidence:
     subject_version: '1.0'
     subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: &id001
-      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-characterization.txt: c79b6db7e008871735c6b1a2bdb6de53d9ea4b7f1ae924771a4bf9117bebe509
-      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-characterization.xml: 11b9495f9b118125efd3ba0aa2777856576cc77fd122c6acf0b6b6bba25a7745
-      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-environment.json: d340f68b45ea171cbafb1ea4f2b5f1630109ac35ba395d24ad10df71016e9b85
+      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-characterization.txt: a83d89d07d0a97356f5cf1a5796ab234d6581a423f266fc17edf2b3c126bb7d9
+      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-characterization.xml: be0a0619d4661a7228d0fa011ca0bf44b3bb5c949d8e3f8e10a715a3a4678567
+      docs/superpowers/specs/system-spec/evidence/refresh-1.16.0-environment.json: a8b068d969a77689c70cca8df2fab3c0928e70e2d310c6ecd5f985dda726d4c5
       cli/tests/support/lsp_compilation_fault_server.py: aec77bd1cc1e689f22e4db901aa53c60a981e896e981e326a66838099d417427
       cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
       cli/tests/test_capabilities.py: 7dc24cb0335860aa26862254281a6ddee381b97cdd8de8c52259a718ab52cff3
       cli/tests/test_cli.py: 80b65aab4f40fd087d0b24ba92ad06865baae6558d454b44afdcd525231c3f18
       cli/tests/test_cli_compilation_errors.py: f50ac380689c416c54999bd5b106fa3e8dbc42056a5f44c39b718531b1d3e820
-      cli/tests/test_cli_compile.py: 04aefea755a761d3b26ec451c8243045b25e7c4b16844b13b9fef0edd9b50967
+      cli/tests/test_cli_compile.py: 11b236749181b78cd6080000b92ac8816526c267a34e6a1fc3135a522b08b8d1
       cli/tests/test_compilation_cleanup_outcome.py: 863139fcf35b724cc43829237a90f94ddaf955c04578f43b9b4d7b3191730534
       cli/tests/test_compilation_service.py: d43d0b0ca8a350a3176143c0290eea0c00b1e768515978b90bb9730e453dcae6
       cli/tests/test_conversation.py: 082d22811ede92d07b910f3543d1c3d2db79d7badadadbe7ef138796fc03460c
