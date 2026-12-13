@@ -1984,10 +1984,10 @@ def test_projection_rebuild_reports_expression_only_change_as_migration_required
     changes = compare_projection_versions(mdl, old, new)
     report = compare_projection_rebuild("orders", "OrderView", changes)
 
-    assert report.severity == "migration_required"
+    assert report.severity == "breaking"
     finding = next(f for f in report.findings if f.code == "expression_changed")
     assert finding.axis == "projection_rebuild"
-    assert finding.severity == "migration_required"
+    assert finding.severity == "breaking"
 
 
 def test_projection_rebuild_reports_breaking_storage_change_as_breaking():

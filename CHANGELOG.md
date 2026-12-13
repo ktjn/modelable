@@ -36,6 +36,7 @@ releases could contain breaking changes when called out explicitly.
 - `LocalRegistry.push`/`pull` and `build_registry` now write via sibling temp files + `os.replace`, and `RegistryIdLock` verifies ownership tokens before reclaiming stale lock files.
 - Playground workspace persistence now flushes pending debounced edits on unmount, and Vite PWA updates use `registerType: 'prompt'` so updates never reload over unsaved edits.
 - Guarded the Python 3.14 `pygls` `asyncio.iscoroutinefunction` compatibility shim in `modelable.lsp.server` so the CLI and LSP import cleanly under `pygls 3.0+` as well as `pygls 2.x`.
+- Fixed compatibility analysis false negatives and false positives (`F-010`, `F-011`, `F-012`): classified tightened constraints, default changes, implicit field reordering, projection `source_remapped`/`expression_changed`/`mapping_kind_changed`, API added required request fields, and breaking `ref<>` target version bumps as breaking while allowing lossless integer/decimal/fixed-binary widenings, optional/defaulted additions, and PII/classification loosening; added native `forward` and `full` direction analysis in `validate-compat` and `compat/targets.py`; and enabled transitive BFS dependency and impact propagation in `find_dependents` and `analyze_impact`.
 
 ## [1.16.0] - 2026-11-17
 

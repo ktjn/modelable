@@ -330,7 +330,7 @@ def test_remapped_source_field_is_visible_but_not_breaking():
 
     changes = _compare_lineage(old, new)
 
-    assert any(c.kind == "source_remapped" and not c.breaking and c.field_name == "status" for c in changes)
+    assert any(c.kind == "source_remapped" and c.breaking and c.field_name == "status" for c in changes)
 
 
 def test_expression_text_changed_is_visible_but_not_breaking():
@@ -365,7 +365,7 @@ def test_expression_text_changed_is_visible_but_not_breaking():
 
     changes = _compare_lineage(old, new)
 
-    assert any(c.kind == "expression_changed" and not c.breaking and c.field_name == "isShipped" for c in changes)
+    assert any(c.kind == "expression_changed" and c.breaking and c.field_name == "isShipped" for c in changes)
 
 
 def test_unchanged_lineage_produces_no_changes():
@@ -1044,7 +1044,7 @@ def test_mapping_kind_changed_direct_to_computed_is_visible_but_not_breaking():
 
     changes = _compare_lineage(old, new)
 
-    assert any(c.kind == "mapping_kind_changed" and not c.breaking and c.field_name == "note" for c in changes)
+    assert any(c.kind == "mapping_kind_changed" and c.breaking and c.field_name == "note" for c in changes)
 
 
 def test_compare_projection_versions_combines_all_dimensions():

@@ -364,38 +364,51 @@ def find_dependents(
     domain_name: str,
     model_name: str,
     version: int,
+    *,
+    transitive: bool = True,
 ) -> list[tuple[str, str, int]]:
     """Return list of (domain, projection, version) depending on the source model version."""
     dependents: list[tuple[str, str, int]] = []
-    source_ref = f"{domain_name}.{model_name}"
+    seen_dependents: set[tuple[str, str, int]] = set()
+    visited_sources: set[tuple[str, int]] = set()
+    queue: list[tuple[str, int]] = [(f"{domain_name}.{model_name}", version)]
 
-    for domain in mdl.domains:
-        for proj_name, proj_versions in domain.projections.items():
-            for pv in proj_versions:
-                # Check primary source
-                is_dependent = False
-                if pv.source.model == source_ref:
-                    try:
-                        resolved = resolve_model_ref(mdl, pv.source.model, pv.source.version)
-                        if resolved.version.version == version:
-                            is_dependent = True
-                    except LookupError:
-                        pass
+    while queue:
+        current_ref, current_ver = queue.pop(0)
+        if (current_ref, current_ver) in visited_sources:
+            continue
+        visited_sources.add((current_ref, current_ver))
 
-                # Check joins if not already found
-                if not is_dependent:
-                    for join in pv.joins:
-                        if join.model == source_ref:
-                            try:
-                                resolved = resolve_model_ref(mdl, join.model, join.version)
-                                if resolved.version.version == version:
-                                    is_dependent = True
-                                    break
-                            except LookupError:
-                                pass
+        for domain in mdl.domains:
+            for proj_name, proj_versions in domain.projections.items():
+                for pv in proj_versions:
+                    is_dependent = False
+                    if pv.source.model == current_ref:
+                        try:
+                            resolved = resolve_model_ref(mdl, pv.source.model, pv.source.version)
+                            if resolved.version.version == current_ver:
+                                is_dependent = True
+                        except LookupError:
+                            pass
 
-                if is_dependent:
-                    dependents.append((domain.name, proj_name, pv.version))
+                    if not is_dependent:
+                        for join in pv.joins:
+                            if join.model == current_ref:
+                                try:
+                                    resolved = resolve_model_ref(mdl, join.model, join.version)
+                                    if resolved.version.version == current_ver:
+                                        is_dependent = True
+                                        break
+                                except LookupError:
+                                    pass
+
+                    if is_dependent:
+                        dep = (domain.name, proj_name, pv.version)
+                        if dep not in seen_dependents:
+                            seen_dependents.add(dep)
+                            dependents.append(dep)
+                            if transitive:
+                                queue.append((f"{domain.name}.{proj_name}", pv.version))
 
     return dependents
 

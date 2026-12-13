@@ -2765,18 +2765,18 @@ domain orders {
     rebuild_consequences = [
         consequence
         for consequence in snapshot_diff.usage["consequences"]
-        if consequence["action"] == "projection_rebuild"
+        if str(consequence["subject"]).startswith("projection-rebuild:")
     ]
     assert rebuild_consequences == [
         {
-            "action": "projection_rebuild",
+            "action": "breaking",
             "causal_path": [
                 "orders.OrderView@1",
                 "orders.OrderView@2",
                 "projection-rebuild:orders.OrderView:expression_changed",
             ],
             "reason": "field 'isShipped' computed expression changed",
-            "status": "migration_required",
+            "status": "breaking",
             "subject": "projection-rebuild:orders.OrderView:expression_changed",
         }
     ]
