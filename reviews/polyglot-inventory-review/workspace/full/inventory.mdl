@@ -1,0 +1,129 @@
+domain inventory {
+  owner: "inventory-core"
+  contact: "inv-core@inventory.internal"
+  description: "Authoritative physical stock positions, lots, serial numbers, and UoM conversions."
+
+  semantic TenantId @ 1 (additive): uuid { registry: true }
+  semantic LotStatus @ 1 (additive): enum(quarantine, released, blocked, expired, recalled)
+  semantic SerialStatus @ 1 (additive): enum(in_stock, reserved, picked, shipped, returned, scrapped)
+
+  entity StockPosition @ 1 (additive) {
+    @key tenantId: TenantId
+    @key warehouseId: ref<warehouse_management.Warehouse @ 1>
+    @key skuId: ref<product_catalog.Sku @ 1>
+    @key lotId: string
+    @key binId: ref<warehouse_management.StorageBin @ 1>
+    physicalOnHand: decimal(18, 6) constraint { min: 0 }
+    reservedQty: decimal(18, 6) constraint { min: 0 }
+    allocatedQty: decimal(18, 6) constraint { min: 0 }
+    availableQty: decimal(18, 6)
+    uomCode: product_catalog.UomCode
+    @server updatedAt: timestamp
+  }
+
+  entity StockPosition @ 2 (additive) evolves @ 1 {
+    add damagedQty?: decimal(18, 6)
+    add inTransitQty?: decimal(18, 6)
+  }
+
+  index StockPosition @ 1 {
+    primary tenantId, warehouseId, skuId, lotId, binId
+    secondary byWarehouseSku {
+      key: [warehouseId, skuId]
+    }
+  }
+
+  entity InventoryLot @ 1 (additive) {
+    @key lotId: uuid(7)
+    skuId: ref<product_catalog.Sku @ 1>
+    lotNumber: string
+    status: LotStatus @ 1
+    manufacturedDate?: date
+    expirationDate?: date?
+    @latestOnly supplierBatchRef?: string
+    @classification("internal") qualityNotes?: string
+  }
+
+  entity SerializedUnit @ 1 (additive) {
+    @key serialId: uuid(7)
+    skuId: ref<product_catalog.Sku @ 1>
+    serialNumber: string
+    lotId?: ref<inventory.InventoryLot @ 1>
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    status: SerialStatus @ 1
+  }
+
+  entity UnitConversion @ 1 (additive) {
+    @key skuId: ref<product_catalog.Sku @ 1>
+    @key fromUom: product_catalog.UomCode
+    @key toUom: product_catalog.UomCode
+    multiplier: decimal(18, 8) constraint { min: 0.00000001 }
+  }
+
+  entity LotTraceabilityLink @ 1 (additive) {
+    @key linkId: uuid(7)
+    parentLotId: ref<inventory.InventoryLot @ 1>
+    childLotId: ref<inventory.InventoryLot @ 1>
+    transformationRef: string
+  }
+
+  value CycleCountPolicy @ 1 (additive) {
+    abcClass: enum(A, B, C)
+    frequencyDays: u16
+    tolerancePct: decimal(5, 2)
+  }
+
+  event StockSnapshot @ 1 (additive) {
+    snapshotId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    capturedAt: timestamp
+    onHandQty: decimal(18, 6)
+    availableQty: decimal(18, 6)
+  }
+
+  value InventoryNote @ 1 (additive) {
+    authorRole: string
+    message: string
+    recordedAt: timestamp
+  }
+
+  entity InventoryPolicy @ 1 (additive) {
+    @key policyId: uuid
+    allowNegativeStock: bool = false
+    fefoEnabled: bool = true
+  }
+
+  entity InventoryPolicy @ 2 (additive) evolves @ 1 {
+    add quarantineOnReceipt?: bool = false
+  }
+
+  entity InventoryPolicy @ 3 (breaking) evolves @ 2 {
+    remove quarantineOnReceipt
+    add inspectionMode?: enum(none, sample, full)
+  }
+
+  auto projections StockPosition @ 1 { db reply event }
+  auto projections StockPosition @ 2 { db reply event }
+  auto projections InventoryLot @ 1 { db request reply event }
+  auto projections SerializedUnit @ 1 { db request reply event }
+  auto projections InventoryPolicy @ 1 { db request reply event }
+
+  projection AvailableToPromise @ 1
+    from inventory.StockPosition @ 2 as sp
+    join product_catalog.Sku @ 1 as s on sp.skuId == s.skuId
+    cardinality: one
+    join warehouse_management.Warehouse @ 1 as w on sp.warehouseId == w.warehouseId
+    cardinality: one
+  {
+    tenantId <- sp.tenantId
+    warehouseId <- sp.warehouseId
+    warehouseCode <- w.warehouseCode
+    skuId <- sp.skuId
+    skuCode <- s.skuCode
+    physicalOnHand <- sp.physicalOnHand
+    reservedQty <- sp.reservedQty
+    allocatedQty <- sp.allocatedQty
+    netAvailable = sp.physicalOnHand - sp.reservedQty - sp.allocatedQty
+  }
+}

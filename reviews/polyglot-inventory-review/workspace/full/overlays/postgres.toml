@@ -1,0 +1,8 @@
+target = "sql-postgres"
+version = 1
+
+[models."inventory.StockPosition@1"]
+table = "inv_stock_positions"
+
+[fields."inventory.StockPosition@1#physicalOnHand"]
+column = "physical_on_hand"

@@ -1,0 +1,442 @@
+{
+  "full_metrics": {
+    "load_workspace_s": 5.355,
+    "domains": 16,
+    "unique_models": 117,
+    "model_versions": 129,
+    "model_kind_versions": {
+      "entity": 86,
+      "value": 26,
+      "event": 11,
+      "aggregate": 6
+    },
+    "unique_projections": 305,
+    "projection_versions": 361,
+    "semantic_types": 17,
+    "enum_projections": 1,
+    "apis": 1,
+    "indexes": 5,
+    "errors": [],
+    "warnings": [
+      "Diagnostic(code='ENUMREF', message=\"inventory.StockPosition@1.uomCode: semantic enum reference 'product_catalog.UomCode' resolves to product_catalog.product_catalog.UomCode@2; declare an exact version ('product_catalog.UomCode @ 2') before publishing\", severity='warning', path='<workspace>', line=None, column=None, end_line=None, end_column=None)",
+      "Diagnostic(code='ENUMREF', message=\"inventory.StockPosition@2.uomCode: semantic enum reference 'product_catalog.UomCode' resolves to product_catalog.product_catalog.UomCode@2; declare an exact version ('product_catalog.UomCode @ 2') before publishing\", severity='warning', path='<workspace>', line=None, column=None, end_line=None, end_column=None)",
+      "Diagnostic(code='ENUMREF', message=\"inventory.UnitConversion@1.fromUom: semantic enum reference 'product_catalog.UomCode' resolves to product_catalog.product_catalog.UomCode@2; declare an exact version ('product_catalog.UomCode @ 2') before publishing\", severity='warning', path='<workspace>', line=None, column=None, end_line=None, end_column=None)",
+      "Diagnostic(code='ENUMREF', message=\"inventory.UnitConversion@1.toUom: semantic enum reference 'product_catalog.UomCode' resolves to product_catalog.product_catalog.UomCode@2; declare an exact version ('product_catalog.UomCode @ 2') before publishing\", severity='warning', path='<workspace>', line=None, column=None, end_line=None, end_column=None)",
+      "Diagnostic(code='ENUMREF', message=\"stock_movements.StockMovement@1.uomCode: semantic enum reference 'product_catalog.UomCode' resolves to product_catalog.product_catalog.UomCode@2; declare an exact version ('product_catalog.UomCode @ 2') before publishing\", severity='warning', path='<workspace>', line=None, column=None, end_line=None, end_column=None)"
+    ]
+  },
+  "probe_metrics": {
+    "load_workspace_s": 0.162,
+    "domains": 2,
+    "unique_models": 4,
+    "model_versions": 4,
+    "model_kind_versions": {
+      "entity": 3,
+      "value": 1
+    },
+    "unique_projections": 13,
+    "projection_versions": 13,
+    "semantic_types": 3,
+    "enum_projections": 1,
+    "apis": 1,
+    "indexes": 1,
+    "errors": [],
+    "warnings": []
+  },
+  "full_profile": {
+    "normalize_workspace_facets_once_s": 0.92,
+    "normalized_facet_count": 8,
+    "sample_5_projection_build_plan_s": [
+      24.139,
+      12.691,
+      14.027,
+      13.105,
+      9.769
+    ],
+    "total_5_plans_s": 73.731,
+    "all_projections_lineage_count": 361,
+    "all_projections_lineage_s": 0.751
+  },
+  "full_compile": [
+    {
+      "target": "json-schema",
+      "returncode": -9,
+      "timed_out": true,
+      "elapsed_s": 45.159,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "target": "markdown",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 7.175,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.markdown' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "typescript",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.84,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.typescript' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "csharp",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.775,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.csharp' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "java",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 6.026,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.java' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "python",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 6.105,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.python' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "rust",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 6.015,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.rust' does not support required capabilities: composite-keys, constraints\n"
+    },
+    {
+      "target": "go",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.744,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.go' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "sql-postgres",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.761,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.sql-postgres' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "sql-clickhouse",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.851,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.sql-clickhouse' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "dbt-yaml",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.685,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.dbt-yaml' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "fhir-profile",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.721,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.fhir-profile' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "openmetadata",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.661,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.openmetadata' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "openlineage",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.713,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.openlineage' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "odcs",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.482,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.odcs' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "protobuf",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.751,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.protobuf' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "grpc",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 6.027,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.grpc' does not support required capabilities: constraints, unions\n"
+    },
+    {
+      "target": "openapi",
+      "returncode": -9,
+      "timed_out": true,
+      "elapsed_s": 45.136,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "target": "avro",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.698,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.avro' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "registry",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.604,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.registry' does not support required capabilities: composite-keys, constraints, unions\n"
+    },
+    {
+      "target": "event-sink",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 5.623,
+      "emitted_file_count": 0,
+      "stdout": "",
+      "stderr": "Error: target 'modelable.target.event-sink' does not support required capabilities: composite-keys, constraints, unions\n"
+    }
+  ],
+  "probe_compile": [
+    {
+      "target": "json-schema",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.874,
+      "emitted_file_count": 18,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\json-schema\\inventory.Warehou\nse.v1.json 0b277f7376f1d075bfa2dfbacd2f8bee4b169a92627430b9a97e16078dad8c46\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\json-schema\\inventory.StockMo\nvement.v1.json 2066eabb73c5151feaddf0e804e54dee5235815d974da04954443ab9e38de784\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\json-schema\\inventory.StockMo\nvementSummary.v1.json \n4f080ad82a46ddc2c5f919b98b483e6e5732e681074945545233d714b7148fad\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\json-schema\\inventory.Warehou\nseDb.v1.json c50c91adffe3a6808f3d0307c913215f02f971991a0c1237e9737cfc1909f072\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\json-",
+      "stderr": ""
+    },
+    {
+      "target": "markdown",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.503,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'markdown' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "typescript",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.801,
+      "emitted_file_count": 21,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\typescript\\inventory.Warehous\ne.v1.ts 2b6fda0e4cce410154c5445dc5055263c4af68208c95f65c54e4a4e02941f570\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\typescript\\inventory.StockMov\nement.v1.ts 65bc82fd0985d92541bb4e80644585231d487edad397d91e11ca49049fdbc8af\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\typescript\\inventory.StockMov\nementSummary.v1.ts \n29c2a5d1da8e87f3220e96ecd99774b852d81a5227363fcdc0d7fba1da9e979f\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\typescript\\inventory.Warehous\neDb.v1.ts af849374e81109e0a047f3956c16a73f391eb1c1a522cb9cc3f7ebe8f6c290c3\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e9",
+      "stderr": ""
+    },
+    {
+      "target": "csharp",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.946,
+      "emitted_file_count": 21,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\csharp\\inventory.Warehouse.v1\n.cs b4e82920a85d325091c23c730dfd0c9d5d160e9a8748c7117e9e6b96c6282d61\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\csharp\\inventory.StockMovemen\nt.v1.cs 9d110a66b8ea668207c12ebea9ae04d47d8bc06236757c9ae1f06d64388abfb3\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\csharp\\inventory.StockMovemen\ntSummary.v1.cs decac053e4e525e2e7728a06b84280f330731ab9d4865f4ed11bdf715d8ae9f0\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\csharp\\inventory.WarehouseDb.\nv1.cs 76fa76587cce78a3df9e35d6e1560fd31c9a4591389009057084fa9ba6130482\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8",
+      "stderr": ""
+    },
+    {
+      "target": "java",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 7.097,
+      "emitted_file_count": 21,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\java\\inventory\\WarehouseV1.ja\nva 9968155b92a7489c280d8337b4f52fada6126fe438c9f9871fcc3bade917118c\nWARN [EMIT002] Type 'StockMovementV1.smallCount' cannot be represented without \nloss\nWARN [EMIT002] Type 'StockMovementV1.hugeCounter' cannot be represented without\nloss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\java\\inventory\\StockMovementV\n1.java 7fb46734f539eb4e8f94b74115174a1009441a9e836ee2766ccba9540e880bb8\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\java\\inventory\\StockMovementS\nummaryV1.java 421eaed5231795ff569986760d3c319c284ce5152293b00364aff049ecb58b1e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\ja",
+      "stderr": ""
+    },
+    {
+      "target": "python",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 7.059,
+      "emitted_file_count": 21,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\python\\inventory\\inventory_wa\nrehouse_v1.py 0156a1d51a1f97114a09f79f184f605dc92c6cda6741589398b6d1fc8efc1e9f\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\python\\inventory\\inventory_st\nock_movement_v1.py \n2d9687ae7c57d5211362428d3c5f24620943dd28b5170f6782fbab26df7c87b0\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\python\\inventory\\inventory_st\nock_movement_summary_v1.py \nf3643a6aecc01a1a9198782c56ba205e82d187fc0c78cf77de62001f0f275762\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\python\\inventory\\inventory_wa\nrehouse_db_v1.py \n472dc958727cec406cdb32820219d15bc33e9128eff0d5a6ffc524c21af9a5a1\nOK \nC:\\Users\\ktjn\\.ge",
+      "stderr": ""
+    },
+    {
+      "target": "rust",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.721,
+      "emitted_file_count": 22,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\rust\\inventory\\inventory_ware\nhouse_v1.rs f083fe383466c6484ab5ee93c6cd1e771c48af465437668304f5e044ab18e21d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\rust\\inventory\\inventory_stoc\nk_movement_v1.rs \ne41e0f5a00fe881bbd22a0169296b2b548807507fb0272ae527c6011bc0cd7ef\nWARN [EMIT002] Type 'inventory.StockMovementSummary.warehouseCode' cannot be \nrepresented without loss\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\rust\\inventory\\inventory_stoc\nk_movement_summary_v1.rs \n621d4838553c994a5be54d8f7c6f03e50b24b0bac17df165a5f7171f243bf974\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\rust\\inventory\\inventory_ware\nhouse_d",
+      "stderr": ""
+    },
+    {
+      "target": "go",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.855,
+      "emitted_file_count": 22,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\go\\go.mod \nd3c45c964fc22d84a4ac383f8c940edfa487cc833fe136bcfe647d186ab3c8dc\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\go\\inventory\\inventory_wareho\nuse_v1.go 1af088f142d8ac48f5457ddb3bd89902672dd24e0957ed51556753ef965e27c6\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\go\\inventory\\inventory_stock_\nmovement_v1.go dfaa7e156f27c17f6fa2171c0656560b10d8b34422663393e188b3411daa2481\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\go\\inventory\\inventory_stock_\nmovement_summary_v1.go \n6511a1db39cd15b86df3fdb75ae59a65b7d426bf5a797093c091386df7e7582e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2",
+      "stderr": ""
+    },
+    {
+      "target": "sql-postgres",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.452,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'sql-postgres' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "sql-clickhouse",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.45,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'sql-clickhouse' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "dbt-yaml",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.451,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'dbt-yaml' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "fhir-profile",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.484,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'fhir-profile' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "openmetadata",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.437,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'openmetadata' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "openlineage",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.449,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'openlineage' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "odcs",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.441,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'odcs' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "protobuf",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.444,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'protobuf' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "grpc",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.449,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'grpc' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "openapi",
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 6.762,
+      "emitted_file_count": 2,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\openapi\\openapi.json \nafa26f053ef6018ea42e6788481cf39fcb1f6836875cf5ff8debf49af682cb83\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe\\openapi\\modelable-artifact-ma\nnifest.json\n",
+      "stderr": ""
+    },
+    {
+      "target": "avro",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.446,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'avro' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "registry",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.515,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'registry' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    },
+    {
+      "target": "event-sink",
+      "returncode": 1,
+      "timed_out": false,
+      "elapsed_s": 1.512,
+      "emitted_file_count": 0,
+      "stdout": "ERROR EMIT007: <workspace>: product_catalog.Sku@1.state: target 'event-sink' does not support enum-projection-typed fields ('product_catalog.PublicItemState@1')\n",
+      "stderr": ""
+    }
+  ]
+}

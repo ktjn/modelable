@@ -1,0 +1,63 @@
+domain reconciliation {
+  owner: "inventory-control"
+  description: "Cycle count sessions, physical variances, adjustment approvals, and shrinkage events."
+
+  entity CycleCountPlan @ 1 (additive) {
+    @key planId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    scheduledDate: date
+    scopeFilter: string
+  }
+
+  entity PhysicalCountSession @ 1 (additive) {
+    @key sessionId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    startedAt: timestamp
+    completedAt?: timestamp
+    status: enum(open, counting, reviewing, posted, cancelled)
+  }
+
+  entity CountSheetLine @ 1 (additive) {
+    @key sessionId: ref<reconciliation.PhysicalCountSession @ 1>
+    @key lineNo: u32
+    binId: ref<warehouse_management.StorageBin @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    expectedQty: decimal(18, 6)
+    countedQty: decimal(18, 6)
+  }
+
+  entity InventoryVariance @ 1 (additive) {
+    @key varianceId: uuid(7)
+    sessionId: ref<reconciliation.PhysicalCountSession @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    varianceQty: decimal(18, 6)
+    varianceValue: decimal(18, 4)
+  }
+
+  entity AdjustmentApproval @ 1 (additive) {
+    @key approvalId: uuid(7)
+    varianceId: ref<reconciliation.InventoryVariance @ 1>
+    approvedByRole: string
+    approvedAt: timestamp
+  }
+
+  entity ReconciliationCase @ 1 (additive) {
+    @key caseId: uuid(7)
+    varianceId: ref<reconciliation.InventoryVariance @ 1>
+    caseStatus: enum(investigating, resolved, escalated)
+    notes?: string
+  }
+
+  event ShrinkageEvent @ 1 (additive) {
+    eventId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    lossQty: decimal(18, 6)
+    lossValue: decimal(18, 4)
+    detectedAt: timestamp
+  }
+
+  auto projections PhysicalCountSession @ 1 { db request reply event }
+  auto projections InventoryVariance @ 1 { db request reply event }
+  auto projections ReconciliationCase @ 1 { db request reply event }
+}

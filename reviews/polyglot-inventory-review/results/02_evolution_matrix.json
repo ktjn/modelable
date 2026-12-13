@@ -1,0 +1,769 @@
+{
+  "1a_add_optional": {
+    "case": "1a_add_optional",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [
+      {
+        "kind": "added_field",
+        "field_name": "note",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": true,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": null,
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- added_field note",
+      "stderr": ""
+    }
+  },
+  "1b_add_required_no_default": {
+    "case": "1b_add_required_no_default",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "added_field",
+        "field_name": "note",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": false,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": null,
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- added_field note",
+      "stderr": ""
+    }
+  },
+  "1c_add_required_with_default": {
+    "case": "1c_add_required_with_default",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: added required field note', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\1c_add_required_with_default\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "added_field",
+        "field_name": "note",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": false,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": null,
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": "\"none\"",
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- added_field note",
+      "stderr": ""
+    }
+  },
+  "2_remove_field_proto": {
+    "case": "2_remove_field_proto",
+    "targets": {
+      "protobuf": {
+        "rc": 0,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": []\n  },\n  \"consequences\": [],\n  \"findings\": [],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"compatible\",\n  \"status\": \"wire_compatible\",\n  \"target\": \"protobuf\"\n}",
+        "stderr": ""
+      },
+      "json-schema": {
+        "rc": 0,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": []\n  },\n  \"consequences\": [],\n  \"findings\": [],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"compatible\",\n  \"status\": \"read_compatible\",\n  \"target\": \"json-schema\"\n}",
+        "stderr": ""
+      },
+      "avro": {
+        "rc": 0,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": []\n  },\n  \"consequences\": [],\n  \"findings\": [],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"compatible\",\n  \"status\": \"read_compatible\",\n  \"target\": \"avro\"\n}",
+        "stderr": ""
+      }
+    }
+  },
+  "3a_rename_evolves": {
+    "status": "breaking",
+    "changes": [
+      {
+        "kind": "renamed_field",
+        "field_name": "oldName",
+        "previous_name": "oldName",
+        "replacement": "newName",
+        "from_optional": false,
+        "to_optional": false,
+        "from_nullable": false,
+        "to_nullable": false,
+        "from_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "declared via evolves rename",
+        "consequences": []
+      }
+    ]
+  },
+  "3b_rename_unannotated": {
+    "case": "3b_rename_unannotated",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "removed_field",
+        "field_name": "oldName",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": false,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_type": null,
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      },
+      {
+        "kind": "added_field",
+        "field_name": "newName",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": false,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": null,
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- removed_field oldName\n- added_field newName",
+      "stderr": ""
+    }
+  },
+  "4_move_entity_migration": {
+    "rc": 1,
+    "stdout": "ERROR migration plan requires refs from the same model",
+    "stderr": ""
+  },
+  "5a_type_widen_i32_i64": {
+    "case": "5a_type_widen",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: type_changed cnt', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\5a_type_widen\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "cnt",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"i32\", \"version\": 4}",
+        "to_type": "{\"kind\": \"i64\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed cnt",
+      "stderr": ""
+    }
+  },
+  "5b_binary_fixed_to_var": {
+    "case": "5b_binary_fixed_to_var",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: type_changed digest', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\5b_binary_fixed_to_var\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "digest",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"fixed_binary\", \"length\": 16}",
+        "to_type": "{\"kind\": \"binary\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed digest",
+      "stderr": ""
+    }
+  },
+  "6a_decimal_widen": {
+    "case": "6a_decimal_widen",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: type_changed qty', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\6a_decimal_widen\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "qty",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"decimal\", \"precision\": 10, \"scale\": 2}",
+        "to_type": "{\"kind\": \"decimal\", \"precision\": 12, \"scale\": 2}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed qty",
+      "stderr": ""
+    }
+  },
+  "6b_decimal_narrow": {
+    "case": "6b_decimal_narrow",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "qty",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"decimal\", \"precision\": 12, \"scale\": 2}",
+        "to_type": "{\"kind\": \"decimal\", \"precision\": 8, \"scale\": 2}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed qty",
+      "stderr": ""
+    }
+  },
+  "7a_nonnull_to_nullable": {
+    "case": "7a_nonnull_to_nullable",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [
+      {
+        "kind": "nullability_changed",
+        "field_name": "note",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": false,
+        "to_nullable": true,
+        "from_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- nullability_changed note: non-null -> nullable",
+      "stderr": ""
+    }
+  },
+  "7b_nullable_to_nonnull": {
+    "case": "7b_nullable_to_nonnull",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "nullability_changed",
+        "field_name": "note",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": true,
+        "to_nullable": false,
+        "from_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- nullability_changed note: nullable -> non-null",
+      "stderr": ""
+    }
+  },
+  "8_default_changed": {
+    "case": "8_default_changed",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- no changes",
+      "stderr": ""
+    }
+  },
+  "9a_inline_enum_add": {
+    "case": "9a_inline_enum_add",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: enum_changed kind', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\9a_inline_enum_add\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "enum_changed",
+        "field_name": "kind",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"enum\", \"values\": [\"a\", \"b\"]}",
+        "to_type": "{\"kind\": \"enum\", \"values\": [\"a\", \"b\", \"c\"]}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- enum_changed kind",
+      "stderr": ""
+    }
+  },
+  "9b_semantic_enum_add": {
+    "case": "9b_semantic_enum_add",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: enum_version_changed st', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\9b_semantic_enum_add\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [
+      {
+        "kind": "enum_version_changed",
+        "field_name": "st",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "Status @ 1",
+        "to_type": "Status @ 2",
+        "to_default": null,
+        "breaking_override": false,
+        "note": "Status@2: adds member 'archived' (exhaustive consumers must extend their handling)",
+        "consequences": [
+          "exhaustive_match"
+        ]
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- enum_version_changed st: Status @ 1 -> Status @ 2 (Status@2: adds member \n'archived' (exhaustive consumers must extend their handling))",
+      "stderr": ""
+    }
+  },
+  "9c_nested_array_semantic_enum_add": {
+    "case": "9c_nested_array_semantic_enum_add",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: type_changed statuses', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\9c_nested_array_semantic_enum_add\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "statuses",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"item\": {\"kind\": \"enum_ref\", \"name\": \"Status\", \"version\": 1}, \"kind\": \"array\"}",
+        "to_type": "{\"item\": {\"kind\": \"enum_ref\", \"name\": \"Status\", \"version\": 2}, \"kind\": \"array\"}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed statuses",
+      "stderr": ""
+    }
+  },
+  "10_key_reordered": {
+    "case": "10_key_reordered",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "identity_order_changed",
+        "field_name": "primary",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "[\"a\", \"b\"]",
+        "to_type": "[\"b\", \"a\"]",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "ordered @key components were reordered",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- identity_order_changed primary",
+      "stderr": ""
+    }
+  },
+  "12_ref_to_breaking_target": {
+    "case": "12_ref_to_breaking_target",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- no changes",
+      "stderr": ""
+    }
+  },
+  "13_cardinality_scalar_to_array": {
+    "case": "13_cardinality_scalar_to_array",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "type_changed",
+        "field_name": "tag",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "{\"kind\": \"string\", \"version\": 4}",
+        "to_type": "{\"item\": {\"kind\": \"string\", \"version\": 4}, \"kind\": \"array\"}",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- type_changed tag",
+      "stderr": ""
+    }
+  },
+  "14a_constraint_tightened": {
+    "case": "14a_constraint_tightened",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- no changes",
+      "stderr": ""
+    }
+  },
+  "14b_protobuf_field_reorder": {
+    "case": "14b_protobuf_field_reorder",
+    "workspace_errors": [],
+    "workspace_warnings": [],
+    "compat_status": "compatible",
+    "changes": [],
+    "validate_rc": 0,
+    "diff_cli": {
+      "rc": 0,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: compatible\n- no changes",
+      "stderr": ""
+    }
+  },
+  "14b_protobuf_field_reorder_target": {
+    "case": "14b_proto_reorder_dirs",
+    "targets": {
+      "protobuf": {
+        "rc": 1,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [\n      {\n        \"kind\": \"causes\",\n        \"source\": \"protobuf:from\",\n        \"target\": \"protobuf:to\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"protobuf:to\",\n        \"target\": \"protobuf:inv.Item@1:field_number_reused\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"protobuf:inv.Item@1:field_number_reused\",\n        \"target\": \"action:breaking:protobuf:inv.Item@1:field_number_reused\"\n      }\n    ],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": [\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:protobuf:inv.Item@1:field_number_reused\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"protobuf:inv.Item@1:field_number_reused\"\n      },\n      {\n        \"id\": \"protobuf:from\",\n        \"kind\": \"reference\",\n        \"label\": \"protobuf:from\"\n      },\n      {\n        \"id\": \"protobuf:inv.Item@1:field_number_reused\",\n        \"kind\": \"reference\",\n        \"label\": \"protobuf:inv.Item@1:field_number_reused\"\n      },\n      {\n        \"id\": \"protobuf:to\",\n        \"kind\": \"reference\",\n        \"label\": \"protobuf:to\"\n      }\n    ]\n  },\n  \"consequences\": [\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"protobuf:from\",\n        \"protobuf:to\",\n        \"protobuf:inv.Item@1:field_number_reused\"\n      ],\n      \"reason\": \"protobuf number 2 changed from warehouse_code to sku_code\",\n      \"status\": \"breaking\",\n      \"subject\": \"protobuf:inv.Item@1:field_number_reused\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"protobuf:from\",\n        \"protobuf:to\",\n        \"protobuf:inv.Item@1:field_number_reused\"\n      ],\n      \"reason\": \"protobuf number 3 changed from sku_code to warehouse_code\",\n      \"status\": \"breaking\",\n      \"subject\": \"protobuf:inv.Item@1:field_number_reused\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"protobuf:from\",\n        \"protobuf:to\",\n        \"protobuf:inv.Item@1:field_number_reused\"\n      ],\n      \"reason\": \"field warehouse_code moved from protobuf number 2 to 3\",\n      \"status\": \"breaking\",\n      \"subject\": \"protobuf:inv.Item@1:field_number_reused\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"protobuf:from\",\n        \"protobuf:to\",\n        \"protobuf:inv.Item@1:field_number_reused\"\n      ],\n      \"reason\": \"field sku_code moved from protobuf number 3 to 2\",\n      \"status\": \"breaking\",\n      \"subject\": \"protobuf:inv.Item@1:field_number_reused\"\n    }\n  ],\n  \"findings\": [\n    {\n      \"axis\": \"wire_compatibility\",\n      \"code\": \"field_number_reused\",\n      \"field\": \"warehouse_code\",\n      \"index\": null,\n      \"message\": \"protobuf number 2 changed from warehouse_code to sku_code\",\n      \"ref\": \"inv.Item@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"wire_compatibility\",\n      \"code\": \"field_number_reused\",\n      \"field\": \"sku_code\",\n      \"index\": null,\n      \"message\": \"protobuf number 3 changed from sku_code to warehouse_code\",\n      \"ref\": \"inv.Item@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"wire_compatibility\",\n      \"code\": \"field_number_reused\",\n      \"field\": \"warehouse_code\",\n      \"index\": null,\n      \"message\": \"field warehouse_code moved from protobuf number 2 to 3\",\n      \"ref\": \"inv.Item@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"wire_compatibility\",\n      \"code\": \"field_number_reused\",\n      \"field\": \"sku_code\",\n      \"index\": null,\n      \"message\": \"field sku_code moved from protobuf number 3 to 2\",\n      \"ref\": \"inv.Item@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    }\n  ],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"breaking\",\n  \"status\": \"breaking\",\n  \"target\": \"protobuf\"\n}",
+        "stderr": ""
+      }
+    }
+  },
+  "14c_projection_semantic_and_api_request": {
+    "order_view_compat": {
+      "status": "compatible",
+      "changes": [
+        {
+          "dimension": "lineage",
+          "kind": "source_remapped",
+          "breaking": false,
+          "field_name": "amount",
+          "message": "field 'amount' source remapped: o.grossTotal -> o.netTotal"
+        },
+        {
+          "dimension": "lineage",
+          "kind": "expression_changed",
+          "breaking": false,
+          "field_name": "metric",
+          "message": "field 'metric' computed expression changed"
+        }
+      ]
+    },
+    "create_req_compat": {
+      "status": "compatible",
+      "changes": [
+        {
+          "dimension": "shape",
+          "kind": "field_added",
+          "breaking": false,
+          "field_name": "netTotal",
+          "message": "field 'netTotal' was added"
+        }
+      ]
+    },
+    "api_compat": {
+      "status": "compatible",
+      "changes": [
+        {
+          "kind": "request_changed",
+          "subject": "createOrder",
+          "breaking": false,
+          "message": "operation 'createOrder' request projection changed (compatible)"
+        },
+        {
+          "kind": "response_changed",
+          "subject": "createOrder",
+          "breaking": false,
+          "message": "operation 'createOrder' response 200 changed (compatible)"
+        }
+      ]
+    }
+  },
+  "15_profiles_additive_optional": {
+    "case": "15_profiles_additive_optional",
+    "targets": {
+      "json-schema": {
+        "rc": 1,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [\n      {\n        \"kind\": \"causes\",\n        \"source\": \"json-schema:from\",\n        \"target\": \"json-schema:to\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"json-schema:to\",\n        \"target\": \"json-schema:inv.ItemEvent@1:required_property_added\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"json-schema:to\",\n        \"target\": \"json-schema:inv.ItemReply@1:required_property_added\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"json-schema:to\",\n        \"target\": \"json-schema:inv.ItemRequest@1:required_property_added\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"json-schema:inv.ItemEvent@1:required_property_added\",\n        \"target\": \"action:breaking:json-schema:inv.ItemEvent@1:required_property_added\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"json-schema:inv.ItemReply@1:required_property_added\",\n        \"target\": \"action:breaking:json-schema:inv.ItemReply@1:required_property_added\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"json-schema:inv.ItemRequest@1:required_property_added\",\n        \"target\": \"action:breaking:json-schema:inv.ItemRequest@1:required_property_added\"\n      }\n    ],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": [\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:json-schema:inv.ItemEvent@1:required_property_added\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"json-schema:inv.ItemEvent@1:required_property_added\"\n      },\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:json-schema:inv.ItemReply@1:required_property_added\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"json-schema:inv.ItemReply@1:required_property_added\"\n      },\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:json-schema:inv.ItemRequest@1:required_property_added\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"json-schema:inv.ItemRequest@1:required_property_added\"\n      },\n      {\n        \"id\": \"json-schema:from\",\n        \"kind\": \"reference\",\n        \"label\": \"json-schema:from\"\n      },\n      {\n        \"id\": \"json-schema:inv.ItemEvent@1:required_property_added\",\n        \"kind\": \"reference\",\n        \"label\": \"json-schema:inv.ItemEvent@1:required_property_added\"\n      },\n      {\n        \"id\": \"json-schema:inv.ItemReply@1:required_property_added\",\n        \"kind\": \"reference\",\n        \"label\": \"json-schema:inv.ItemReply@1:required_property_added\"\n      },\n      {\n        \"id\": \"json-schema:inv.ItemRequest@1:required_property_added\",\n        \"kind\": \"reference\",\n        \"label\": \"json-schema:inv.ItemRequest@1:required_property_added\"\n      },\n      {\n        \"id\": \"json-schema:to\",\n        \"kind\": \"reference\",\n        \"label\": \"json-schema:to\"\n      }\n    ]\n  },\n  \"consequences\": [\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"json-schema:from\",\n        \"json-schema:to\",\n        \"json-schema:inv.ItemEvent@1:required_property_added\"\n      ],\n      \"reason\": \"JSON Schema required property 'note' was added\",\n      \"status\": \"breaking\",\n      \"subject\": \"json-schema:inv.ItemEvent@1:required_property_added\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"json-schema:from\",\n        \"json-schema:to\",\n        \"json-schema:inv.ItemReply@1:required_property_added\"\n      ],\n      \"reason\": \"JSON Schema required property 'note' was added\",\n      \"status\": \"breaking\",\n      \"subject\": \"json-schema:inv.ItemReply@1:required_property_added\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"json-schema:from\",\n        \"json-schema:to\",\n        \"json-schema:inv.ItemRequest@1:required_property_added\"\n      ],\n      \"reason\": \"JSON Schema required property 'note' was added\",\n      \"status\": \"breaking\",\n      \"subject\": \"json-schema:inv.ItemRequest@1:required_property_added\"\n    }\n  ],\n  \"findings\": [\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"required_property_added\",\n      \"field\": \"note\",\n      \"index\": null,\n      \"message\": \"JSON Schema required property 'note' was added\",\n      \"ref\": \"inv.ItemEvent@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"required_property_added\",\n      \"field\": \"note\",\n      \"index\": null,\n      \"message\": \"JSON Schema required property 'note' was added\",\n      \"ref\": \"inv.ItemReply@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"required_property_added\",\n      \"field\": \"note\",\n      \"index\": null,\n      \"message\": \"JSON Schema required property 'note' was added\",\n      \"ref\": \"inv.ItemRequest@1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    }\n  ],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"breaking\",\n  \"status\": \"breaking\",\n  \"target\": \"json-schema\"\n}",
+        "stderr": ""
+      },
+      "protobuf": {
+        "rc": 0,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": []\n  },\n  \"consequences\": [],\n  \"findings\": [],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"compatible\",\n  \"status\": \"wire_compatible\",\n  \"target\": \"protobuf\"\n}",
+        "stderr": ""
+      },
+      "avro": {
+        "rc": 0,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": []\n  },\n  \"consequences\": [],\n  \"findings\": [],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"compatible\",\n  \"status\": \"read_compatible\",\n  \"target\": \"avro\"\n}",
+        "stderr": ""
+      },
+      "openapi": {
+        "rc": 1,
+        "stdout": "{\n  \"consequence_graph\": {\n    \"$schema\": \"modelable.consequence/v0\",\n    \"edges\": [\n      {\n        \"kind\": \"causes\",\n        \"source\": \"openapi:from\",\n        \"target\": \"openapi:to\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"openapi:to\",\n        \"target\": \"openapi:inv.ItemEvent.v1:schema_changed\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"openapi:to\",\n        \"target\": \"openapi:inv.ItemReply.v1:schema_changed\"\n      },\n      {\n        \"kind\": \"causes\",\n        \"source\": \"openapi:to\",\n        \"target\": \"openapi:inv.ItemRequest.v1:schema_changed\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"openapi:inv.ItemEvent.v1:schema_changed\",\n        \"target\": \"action:breaking:openapi:inv.ItemEvent.v1:schema_changed\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"openapi:inv.ItemReply.v1:schema_changed\",\n        \"target\": \"action:breaking:openapi:inv.ItemReply.v1:schema_changed\"\n      },\n      {\n        \"kind\": \"requires\",\n        \"source\": \"openapi:inv.ItemRequest.v1:schema_changed\",\n        \"target\": \"action:breaking:openapi:inv.ItemRequest.v1:schema_changed\"\n      }\n    ],\n    \"kind\": \"consequence_graph\",\n    \"nodes\": [\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:openapi:inv.ItemEvent.v1:schema_changed\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"openapi:inv.ItemEvent.v1:schema_changed\"\n      },\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:openapi:inv.ItemReply.v1:schema_changed\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"openapi:inv.ItemReply.v1:schema_changed\"\n      },\n      {\n        \"action\": \"breaking\",\n        \"id\": \"action:breaking:openapi:inv.ItemRequest.v1:schema_changed\",\n        \"kind\": \"action\",\n        \"label\": \"breaking\",\n        \"status\": \"breaking\",\n        \"subject\": \"openapi:inv.ItemRequest.v1:schema_changed\"\n      },\n      {\n        \"id\": \"openapi:from\",\n        \"kind\": \"reference\",\n        \"label\": \"openapi:from\"\n      },\n      {\n        \"id\": \"openapi:inv.ItemEvent.v1:schema_changed\",\n        \"kind\": \"reference\",\n        \"label\": \"openapi:inv.ItemEvent.v1:schema_changed\"\n      },\n      {\n        \"id\": \"openapi:inv.ItemReply.v1:schema_changed\",\n        \"kind\": \"reference\",\n        \"label\": \"openapi:inv.ItemReply.v1:schema_changed\"\n      },\n      {\n        \"id\": \"openapi:inv.ItemRequest.v1:schema_changed\",\n        \"kind\": \"reference\",\n        \"label\": \"openapi:inv.ItemRequest.v1:schema_changed\"\n      },\n      {\n        \"id\": \"openapi:to\",\n        \"kind\": \"reference\",\n        \"label\": \"openapi:to\"\n      }\n    ]\n  },\n  \"consequences\": [\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"openapi:from\",\n        \"openapi:to\",\n        \"openapi:inv.ItemEvent.v1:schema_changed\"\n      ],\n      \"reason\": \"OpenAPI component schema changed\",\n      \"status\": \"breaking\",\n      \"subject\": \"openapi:inv.ItemEvent.v1:schema_changed\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"openapi:from\",\n        \"openapi:to\",\n        \"openapi:inv.ItemReply.v1:schema_changed\"\n      ],\n      \"reason\": \"OpenAPI component schema changed\",\n      \"status\": \"breaking\",\n      \"subject\": \"openapi:inv.ItemReply.v1:schema_changed\"\n    },\n    {\n      \"action\": \"breaking\",\n      \"causal_path\": [\n        \"openapi:from\",\n        \"openapi:to\",\n        \"openapi:inv.ItemRequest.v1:schema_changed\"\n      ],\n      \"reason\": \"OpenAPI component schema changed\",\n      \"status\": \"breaking\",\n      \"subject\": \"openapi:inv.ItemRequest.v1:schema_changed\"\n    }\n  ],\n  \"findings\": [\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"schema_changed\",\n      \"field\": null,\n      \"index\": null,\n      \"message\": \"OpenAPI component schema changed\",\n      \"ref\": \"inv.ItemEvent.v1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"schema_changed\",\n      \"field\": null,\n      \"index\": null,\n      \"message\": \"OpenAPI component schema changed\",\n      \"ref\": \"inv.ItemReply.v1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    },\n    {\n      \"axis\": \"source_compatibility\",\n      \"code\": \"schema_changed\",\n      \"field\": null,\n      \"index\": null,\n      \"message\": \"OpenAPI component schema changed\",\n      \"ref\": \"inv.ItemRequest.v1\",\n      \"severity\": \"breaking\",\n      \"status\": \"breaking\"\n    }\n  ],\n  \"kind\": \"target_consequence_report\",\n  \"severity\": \"breaking\",\n  \"status\": \"breaking\",\n  \"target\": \"openapi\"\n}",
+        "stderr": ""
+      }
+    }
+  },
+  "15_profile_forward": {
+    "rc": 2,
+    "stdout": "",
+    "stderr": "Usage: modelable validate-compat [OPTIONS]\nTry 'modelable validate-compat --help' for help.\n\nError: Missing option '--target'. Choose from:\n\tjson-schema,\n\tsql-postgres,\n\tsql-clickhouse,\n\tfhir-profile,\n\todcs,\n\tprotobuf,\n\tgrpc,\n\topenapi,\n\tavro"
+  },
+  "15_profile_full": {
+    "rc": 2,
+    "stdout": "",
+    "stderr": "Usage: modelable validate-compat [OPTIONS]\nTry 'modelable validate-compat --help' for help.\n\nError: Missing option '--target'. Choose from:\n\tjson-schema,\n\tsql-postgres,\n\tsql-clickhouse,\n\tfhir-profile,\n\todcs,\n\tprotobuf,\n\tgrpc,\n\topenapi,\n\tavro"
+  },
+  "16a_model_pii_removed": {
+    "case": "16a_model_pii_removed",
+    "workspace_errors": [
+      "Diagnostic(code='COMPAT', message='inv.Item@2: additive declaration includes incompatible changes: pii_changed contact', severity='error', path='C:\\\\Users\\\\ktjn\\\\.gemini\\\\antigravity-cli\\\\brain\\\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\\\scratch\\\\inventory-eval\\\\tmp\\\\evo\\\\16a_model_pii_removed\\\\inv.mdl', line=None, column=None, end_line=None, end_column=None)"
+    ],
+    "workspace_warnings": [],
+    "compat_status": "breaking",
+    "changes": [
+      {
+        "kind": "pii_changed",
+        "field_name": "contact",
+        "previous_name": null,
+        "replacement": null,
+        "from_optional": null,
+        "to_optional": null,
+        "from_nullable": null,
+        "to_nullable": null,
+        "from_type": "true",
+        "to_type": "false",
+        "to_default": null,
+        "breaking_override": null,
+        "note": "",
+        "consequences": []
+      }
+    ],
+    "validate_rc": 1,
+    "diff_cli": {
+      "rc": 1,
+      "stdout": "inv.Item@1 -> inv.Item@2\nstatus: breaking\n- pii_changed contact (governance): true -> false",
+      "stderr": ""
+    }
+  },
+  "17_impact_transitive": {
+    "model_compat": {
+      "status": "breaking",
+      "changes": [
+        {
+          "kind": "presence_changed",
+          "field_name": "title",
+          "previous_name": null,
+          "replacement": null,
+          "from_optional": false,
+          "to_optional": true,
+          "from_nullable": null,
+          "to_nullable": null,
+          "from_type": "{\"kind\": \"string\", \"version\": 4}",
+          "to_type": "{\"kind\": \"string\", \"version\": 4}",
+          "to_default": null,
+          "breaking_override": null,
+          "note": "",
+          "consequences": []
+        },
+        {
+          "kind": "pii_changed",
+          "field_name": "email",
+          "previous_name": null,
+          "replacement": null,
+          "from_optional": null,
+          "to_optional": null,
+          "from_nullable": null,
+          "to_nullable": null,
+          "from_type": "true",
+          "to_type": "false",
+          "to_default": null,
+          "breaking_override": null,
+          "note": "",
+          "consequences": []
+        }
+      ]
+    },
+    "find_dependents": [
+      [
+        "inv",
+        "Hop1",
+        1
+      ]
+    ],
+    "impact_hop1": {
+      "domain_name": "inv",
+      "projection_name": "Hop1",
+      "version": 1,
+      "status": "affected",
+      "reason": "source inv.Item is marked breaking"
+    },
+    "impact_hop2": {
+      "domain_name": "inv",
+      "projection_name": "Hop2",
+      "version": 1,
+      "status": "affected",
+      "reason": "source inv.Item is marked breaking"
+    }
+  }
+}

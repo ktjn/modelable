@@ -1,0 +1,121 @@
+{
+  "scenarios": [
+    {
+      "scenario": "small",
+      "definition": {
+        "domains": 5,
+        "models_per_domain": 10,
+        "versions_per_model": 2,
+        "model_declarations": 100,
+        "projections": 20
+      },
+      "generate_s": 0.002,
+      "worker_timed_out": false,
+      "worker_rc": 0,
+      "worker_wall_s": 50.621,
+      "worker_metrics": {
+        "file_count": 5,
+        "total_mdl_bytes": 12235,
+        "peak_python_heap_mb": 27.58,
+        "peak_rss_mb": 0.0,
+        "parse_s": 2.8009,
+        "load_validate_s": 2.8034,
+        "errors_count": 0,
+        "resolve_all_models_s": 0.0281,
+        "resolved_model_count": 50,
+        "compat_all_pairs_s": 0.0113,
+        "compat_pairs_count": 50,
+        "lineage_all_s": 0.0228,
+        "lineage_count": 20,
+        "single_model_impact_s": 0.0026,
+        "normalize_facets_once_s": 0.0358,
+        "lsp_initial_sync_s": 2.8016,
+        "lsp_single_edit_sync_s": 2.8874,
+        "build_plan_documents_s": 6.8113,
+        "emit_json_schema_s": 6.8498,
+        "emit_typescript_s": 6.2084,
+        "emit_rust_s": 6.4636,
+        "emit_protobuf_s": 6.2164,
+        "emit_sql_postgres_s": 6.1949
+      },
+      "worker_stderr": "",
+      "cli_validate": {
+        "rc": 0,
+        "wall_s": 2.016,
+        "stdout": "OK 5 files valid."
+      }
+    },
+    {
+      "scenario": "medium",
+      "definition": {
+        "domains": 20,
+        "models_per_domain": 10,
+        "versions_per_model": 5,
+        "model_declarations": 1000,
+        "projections": 100
+      },
+      "generate_s": 0.008,
+      "worker_timed_out": false,
+      "worker_rc": 0,
+      "worker_wall_s": 91.056,
+      "worker_metrics": {
+        "file_count": 20,
+        "total_mdl_bytes": 95460,
+        "peak_python_heap_mb": 63.6,
+        "peak_rss_mb": 0.0,
+        "parse_s": 17.4537,
+        "load_validate_s": 22.7172,
+        "errors_count": 0,
+        "resolve_all_models_s": 0.8932,
+        "resolved_model_count": 200,
+        "compat_all_pairs_s": 0.221,
+        "compat_pairs_count": 800,
+        "lineage_all_s": 0.8917,
+        "lineage_count": 100,
+        "single_model_impact_s": 0.0234,
+        "normalize_facets_once_s": 0.7378,
+        "lsp_initial_sync_s": 23.1515,
+        "lsp_single_edit_sync_s": 24.3142
+      },
+      "worker_stderr": "",
+      "cli_validate": {
+        "rc": 0,
+        "wall_s": 7.353,
+        "stdout": "OK 20 files valid."
+      }
+    },
+    {
+      "scenario": "probe_2500",
+      "definition": {
+        "domains": 25,
+        "models_per_domain": 10,
+        "versions_per_model": 10,
+        "model_declarations": 2500,
+        "projections": 200
+      },
+      "generate_s": 0.01,
+      "worker_timed_out": true,
+      "worker_rc": -9,
+      "worker_wall_s": 120.142,
+      "worker_metrics": {
+        "file_count": 25,
+        "total_mdl_bytes": 220275,
+        "peak_python_heap_mb": 69.48,
+        "peak_rss_mb": 0.0,
+        "parse_s": 41.2449,
+        "load_validate_s": 66.2864,
+        "errors_count": 0,
+        "resolve_all_models_s": 2.9174,
+        "resolved_model_count": 250,
+        "compat_all_pairs_s": 0.8778,
+        "compat_pairs_count": 2250,
+        "lineage_all_s": 4.8118,
+        "lineage_count": 200,
+        "single_model_impact_s": 0.1096,
+        "normalize_facets_once_s": 3.191
+      },
+      "worker_stderr": "",
+      "cli_validate": null
+    }
+  ]
+}

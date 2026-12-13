@@ -1,0 +1,85 @@
+domain warehouse_management {
+  owner: "wms-team"
+  description: "Physical facilities, bin topology hierarchies, handling units, and putaway rules."
+
+  semantic BinKind @ 1 (additive): enum(receiving, bulk, pick_face, cold_storage, quarantine, staging, shipping)
+
+  entity Warehouse @ 1 (additive) {
+    @key warehouseId: uuid(7)
+    warehouseCode: string constraint { min_length: 2, max_length: 16 }
+    countryCode: string
+    timezoneName: string
+    isActive: bool = true
+  }
+
+  entity Zone @ 1 (additive) {
+    @key zoneId: uuid
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    zoneCode: string
+    minTempCelsius?: decimal(5, 2)
+    maxTempCelsius?: decimal(5, 2)
+  }
+
+  entity Aisle @ 1 (additive) {
+    @key aisleId: uuid
+    zoneId: ref<warehouse_management.Zone @ 1>
+    aisleNumber: string
+  }
+
+  entity Rack @ 1 (additive) {
+    @key rackId: uuid
+    aisleId: ref<warehouse_management.Aisle @ 1>
+    levels: u8
+  }
+
+  entity StorageBin @ 1 (additive) {
+    @key binId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    parentBinId?: ref<warehouse_management.StorageBin @ 1>?
+    binCode: string
+    kind: BinKind @ 1
+    maxWeightKg: decimal(10, 2)
+    isPickable: bool = true
+  }
+
+  entity HandlingUnit @ 1 (additive) {
+    @key huId: uuid(7)
+    parentHuId?: ref<warehouse_management.HandlingUnit @ 1>?
+    sscc18: string
+    huType: enum(pallet, case, inner_pack, tote)
+    binId?: ref<warehouse_management.StorageBin @ 1>
+    nestedItems: array<object {
+      skuId: ref<product_catalog.Sku @ 1>
+      qty: decimal(14, 4)
+    }>
+  }
+
+  entity DockDoor @ 1 (additive) {
+    @key dockDoorId: uuid
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    doorCode: string
+    supportsInbound: bool = true
+    supportsOutbound: bool = true
+  }
+
+  entity CrossDockTask @ 1 (additive) {
+    @key crossDockId: uuid(7)
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    inboundDoorId: ref<warehouse_management.DockDoor @ 1>
+    outboundDoorId: ref<warehouse_management.DockDoor @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    qty: decimal(14, 4)
+  }
+
+  value PutawayRule @ 1 (additive) {
+    ruleName: string
+    targetZoneKind: BinKind @ 1
+    priority: u16
+  }
+
+  auto projections Warehouse @ 1 { db request reply event }
+  auto projections Zone @ 1 { db request reply event }
+  auto projections StorageBin @ 1 { db request reply event }
+  auto projections HandlingUnit @ 1 { db request reply event }
+  auto projections DockDoor @ 1 { db request reply event }
+}

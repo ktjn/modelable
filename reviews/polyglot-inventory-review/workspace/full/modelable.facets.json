@@ -1,0 +1,51 @@
+{
+  "$schema": "modelable.facets/v1",
+  "schemas": [
+    {
+      "identity": "enterprise.inventory/retention@1",
+      "value_schema": {
+        "type": "string",
+        "enum": [
+          "transient",
+          "7_years",
+          "10_years_sox"
+        ]
+      },
+      "allowed_subjects": [
+        "declaration",
+        "field",
+        "projection",
+        "projection_field"
+      ],
+      "propagation": "project"
+    },
+    {
+      "identity": "enterprise.inventory/residency@1",
+      "value_schema": {
+        "type": "string",
+        "pattern": "^(EU|US|GLOBAL)$"
+      },
+      "allowed_subjects": [
+        "declaration",
+        "field",
+        "projection",
+        "projection_field"
+      ],
+      "propagation": "inherit"
+    }
+  ],
+  "facets": [
+    {
+      "identity": "enterprise.inventory/retention@1",
+      "value": "10_years_sox",
+      "subject": "declaration:inventory_valuation.CostLayer@1",
+      "propagation": "project"
+    },
+    {
+      "identity": "enterprise.inventory/residency@1",
+      "value": "EU",
+      "subject": "declaration:suppliers.SupplierContact@1",
+      "propagation": "inherit"
+    }
+  ]
+}

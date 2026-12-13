@@ -1,0 +1,5 @@
+target = "sql-clickhouse"
+version = 1
+
+[models."reporting_analytics.DailyStockSummary@1"]
+table = "ch_daily_stock_summary"

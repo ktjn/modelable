@@ -1,0 +1,874 @@
+domain reporting_analytics {
+  owner: "data-platform"
+  description: "Analytical read models, stock velocity, fill rates, and margin aggregates."
+
+  entity DailyStockSummary @ 1 (additive) {
+    @key summaryDate: date
+    @key warehouseId: ref<warehouse_management.Warehouse @ 1>
+    @key skuId: ref<product_catalog.Sku @ 1>
+    openingQty: decimal(18, 6)
+    closingQty: decimal(18, 6)
+    totalValue: decimal(20, 4)
+  }
+
+  entity SkuVelocityMetric @ 1 (additive) {
+    @key skuId: ref<product_catalog.Sku @ 1>
+    @key windowDays: u16
+    unitsSold: decimal(18, 4)
+    turnoverRatio: decimal(10, 4)
+  }
+
+  entity WarehouseUtilization @ 1 (additive) {
+    @key warehouseId: ref<warehouse_management.Warehouse @ 1>
+    @key measuredAt: timestamp
+    occupiedBins: u32
+    totalBins: u32
+  }
+
+  value FillRateKpi @ 1 (additive) {
+    periodStart: date
+    periodEnd: date
+    fillRatePct: decimal(5, 2)
+  }
+
+  entity AgingInventoryBucket @ 1 (additive) {
+    @key bucketId: uuid
+    warehouseId: ref<warehouse_management.Warehouse @ 1>
+    skuId: ref<product_catalog.Sku @ 1>
+    bucketLabel: enum(0_30, 31_60, 61_90, 91_180, over_180)
+    qty: decimal(18, 6)
+  }
+
+  value MarginByCategory @ 1 (additive) {
+    categoryId: ref<product_classification.Category @ 1>
+    grossMarginPct: decimal(6, 2)
+  }
+
+  auto projections DailyStockSummary @ 1 { db reply }
+  auto projections WarehouseUtilization @ 1 { db reply }
+
+  projection WarehouseStockRollup @ 1
+    from inventory.StockPosition @ 2 as sp
+    join warehouse_management.Warehouse @ 1 as w on sp.warehouseId == w.warehouseId
+    cardinality: one
+    group by sp.warehouseId, w.warehouseCode
+  {
+    warehouseId <- sp.warehouseId
+    warehouseCode <- w.warehouseCode
+    totalPhysicalOnHand = sum(sp.physicalOnHand)
+    totalReserved = sum(sp.reservedQty)
+    distinctPositions = count(sp.skuId)
+  }
+
+  projection AnalyticalStockRollupCopy @ 1
+    from reporting_analytics.WarehouseStockRollup @ 1 as r
+    pick(r.warehouseId, r.warehouseCode, r.totalPhysicalOnHand)
+  {
+  }
+
+
+  projection IntegrationFeed1 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    recordId <- p.productId
+    label <- p.sku
+  }
+
+
+  projection IntegrationFeed2 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    recordId <- s.skuId
+    label <- s.skuCode
+  }
+
+
+  projection IntegrationFeed3 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    recordId <- sup.supplierId
+    label <- sup.legalName
+  }
+
+
+  projection IntegrationFeed4 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    recordId <- po.poId
+    label <- po.poNumber
+  }
+
+
+  projection IntegrationFeed5 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    recordId <- l.lotId
+    label <- l.lotNumber
+  }
+
+
+  projection IntegrationFeed6 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    recordId <- su.serialId
+    label <- su.serialNumber
+  }
+
+
+  projection IntegrationFeed7 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    recordId <- sr.reservationId
+    label <- sr.status
+  }
+
+
+  projection IntegrationFeed8 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    recordId <- w.warehouseId
+    label <- w.warehouseCode
+  }
+
+
+  projection IntegrationFeed9 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    recordId <- b.binId
+    label <- b.binCode
+  }
+
+
+  projection IntegrationFeed10 @ 1
+    from order_management.SalesOrder @ 2 as so
+  {
+    recordId <- so.orderId
+    label <- so.orderNumber
+  }
+
+
+  projection IntegrationFeed11 @ 1
+    from fulfilment.Shipment @ 1 as sh
+  {
+    recordId <- sh.shipmentId
+    label <- sh.status
+  }
+
+
+  projection IntegrationFeed12 @ 1
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    recordId <- ra.rmaId
+    label <- ra.status
+  }
+
+
+  projection IntegrationFeed13 @ 1
+    from pricing.PriceList @ 1 as pl
+  {
+    recordId <- pl.priceListId
+    label <- pl.currency
+  }
+
+
+  projection IntegrationFeed14 @ 1
+    from inventory_valuation.CostLayer @ 1 as cl
+  {
+    recordId <- cl.layerId
+    label <- cl.currency
+  }
+
+
+  projection IntegrationFeed15 @ 1
+    from reconciliation.PhysicalCountSession @ 1 as pc
+  {
+    recordId <- pc.sessionId
+    label <- pc.status
+  }
+
+
+  projection IntegrationFeed16 @ 1
+    from audit_compliance.RecallNotice @ 1 as rn
+  {
+    recordId <- rn.recallId
+    label <- rn.severity
+  }
+
+
+  projection IntegrationFeed17 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    recordId <- p.productId
+    label <- p.sku
+  }
+
+
+  projection IntegrationFeed18 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    recordId <- s.skuId
+    label <- s.skuCode
+  }
+
+
+  projection IntegrationFeed19 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    recordId <- sup.supplierId
+    label <- sup.legalName
+  }
+
+
+  projection IntegrationFeed20 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    recordId <- po.poId
+    label <- po.poNumber
+  }
+
+
+  projection IntegrationFeed21 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    recordId <- l.lotId
+    label <- l.lotNumber
+  }
+
+
+  projection IntegrationFeed22 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    recordId <- su.serialId
+    label <- su.serialNumber
+  }
+
+
+  projection IntegrationFeed23 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    recordId <- sr.reservationId
+    label <- sr.status
+  }
+
+
+  projection IntegrationFeed24 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    recordId <- w.warehouseId
+    label <- w.warehouseCode
+  }
+
+
+  projection IntegrationFeed25 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    recordId <- b.binId
+    label <- b.binCode
+  }
+
+
+  projection IntegrationFeed26 @ 1
+    from order_management.SalesOrder @ 2 as so
+  {
+    recordId <- so.orderId
+    label <- so.orderNumber
+  }
+
+
+  projection IntegrationFeed27 @ 1
+    from fulfilment.Shipment @ 1 as sh
+  {
+    recordId <- sh.shipmentId
+    label <- sh.status
+  }
+
+
+  projection IntegrationFeed28 @ 1
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    recordId <- ra.rmaId
+    label <- ra.status
+  }
+
+
+  projection IntegrationFeed29 @ 1
+    from pricing.PriceList @ 1 as pl
+  {
+    recordId <- pl.priceListId
+    label <- pl.currency
+  }
+
+
+  projection IntegrationFeed30 @ 1
+    from inventory_valuation.CostLayer @ 1 as cl
+  {
+    recordId <- cl.layerId
+    label <- cl.currency
+  }
+
+
+  projection IntegrationFeed31 @ 1
+    from reconciliation.PhysicalCountSession @ 1 as pc
+  {
+    recordId <- pc.sessionId
+    label <- pc.status
+  }
+
+
+  projection IntegrationFeed32 @ 1
+    from audit_compliance.RecallNotice @ 1 as rn
+  {
+    recordId <- rn.recallId
+    label <- rn.severity
+  }
+
+
+  projection IntegrationFeed33 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    recordId <- p.productId
+    label <- p.sku
+  }
+
+
+  projection IntegrationFeed34 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    recordId <- s.skuId
+    label <- s.skuCode
+  }
+
+
+  projection IntegrationFeed35 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    recordId <- sup.supplierId
+    label <- sup.legalName
+  }
+
+
+  projection IntegrationFeed36 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    recordId <- po.poId
+    label <- po.poNumber
+  }
+
+
+  projection IntegrationFeed37 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    recordId <- l.lotId
+    label <- l.lotNumber
+  }
+
+
+  projection IntegrationFeed38 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    recordId <- su.serialId
+    label <- su.serialNumber
+  }
+
+
+  projection IntegrationFeed39 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    recordId <- sr.reservationId
+    label <- sr.status
+  }
+
+
+  projection IntegrationFeed40 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    recordId <- w.warehouseId
+    label <- w.warehouseCode
+  }
+
+
+  projection IntegrationFeed41 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    recordId <- b.binId
+    label <- b.binCode
+  }
+
+
+  projection IntegrationFeed42 @ 1
+    from order_management.SalesOrder @ 2 as so
+  {
+    recordId <- so.orderId
+    label <- so.orderNumber
+  }
+
+
+  projection IntegrationFeed43 @ 1
+    from fulfilment.Shipment @ 1 as sh
+  {
+    recordId <- sh.shipmentId
+    label <- sh.status
+  }
+
+
+  projection IntegrationFeed44 @ 1
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    recordId <- ra.rmaId
+    label <- ra.status
+  }
+
+
+  projection IntegrationFeed45 @ 1
+    from pricing.PriceList @ 1 as pl
+  {
+    recordId <- pl.priceListId
+    label <- pl.currency
+  }
+
+
+  projection IntegrationFeed46 @ 1
+    from inventory_valuation.CostLayer @ 1 as cl
+  {
+    recordId <- cl.layerId
+    label <- cl.currency
+  }
+
+
+  projection IntegrationFeed47 @ 1
+    from reconciliation.PhysicalCountSession @ 1 as pc
+  {
+    recordId <- pc.sessionId
+    label <- pc.status
+  }
+
+
+  projection IntegrationFeed48 @ 1
+    from audit_compliance.RecallNotice @ 1 as rn
+  {
+    recordId <- rn.recallId
+    label <- rn.severity
+  }
+
+
+  projection IntegrationFeed49 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    recordId <- p.productId
+    label <- p.sku
+  }
+
+
+  projection IntegrationFeed50 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    recordId <- s.skuId
+    label <- s.skuCode
+  }
+
+
+  projection IntegrationFeed51 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    recordId <- sup.supplierId
+    label <- sup.legalName
+  }
+
+
+  projection IntegrationFeed52 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    recordId <- po.poId
+    label <- po.poNumber
+  }
+
+
+  projection IntegrationFeed53 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    recordId <- l.lotId
+    label <- l.lotNumber
+  }
+
+
+  projection IntegrationFeed54 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    recordId <- su.serialId
+    label <- su.serialNumber
+  }
+
+
+  projection IntegrationFeed55 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    recordId <- sr.reservationId
+    label <- sr.status
+  }
+
+
+  projection IntegrationFeed56 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    recordId <- w.warehouseId
+    label <- w.warehouseCode
+  }
+
+
+  projection IntegrationFeed57 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    recordId <- b.binId
+    label <- b.binCode
+  }
+
+
+  projection IntegrationFeed58 @ 1
+    from order_management.SalesOrder @ 2 as so
+  {
+    recordId <- so.orderId
+    label <- so.orderNumber
+  }
+
+
+  projection IntegrationFeed59 @ 1
+    from fulfilment.Shipment @ 1 as sh
+  {
+    recordId <- sh.shipmentId
+    label <- sh.status
+  }
+
+
+  projection IntegrationFeed60 @ 1
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    recordId <- ra.rmaId
+    label <- ra.status
+  }
+
+
+  projection ExternalSnapshot1 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    id <- p.productId
+  }
+  projection ExternalSnapshot1 @ 2
+    from product_catalog.Product @ 2 as p
+  {
+    id <- p.productId
+    code <- p.sku
+  }
+
+
+  projection ExternalSnapshot2 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    id <- s.skuId
+  }
+  projection ExternalSnapshot2 @ 2
+    from product_catalog.Sku @ 1 as s
+  {
+    id <- s.skuId
+    code <- s.skuCode
+  }
+
+
+  projection ExternalSnapshot3 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    id <- sup.supplierId
+  }
+  projection ExternalSnapshot3 @ 2
+    from suppliers.Supplier @ 2 as sup
+  {
+    id <- sup.supplierId
+    code <- sup.legalName
+  }
+
+
+  projection ExternalSnapshot4 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    id <- po.poId
+  }
+  projection ExternalSnapshot4 @ 2
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    id <- po.poId
+    code <- po.poNumber
+  }
+
+
+  projection ExternalSnapshot5 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    id <- l.lotId
+  }
+  projection ExternalSnapshot5 @ 2
+    from inventory.InventoryLot @ 1 as l
+  {
+    id <- l.lotId
+    code <- l.lotNumber
+  }
+
+
+  projection ExternalSnapshot6 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    id <- su.serialId
+  }
+  projection ExternalSnapshot6 @ 2
+    from inventory.SerializedUnit @ 1 as su
+  {
+    id <- su.serialId
+    code <- su.serialNumber
+  }
+
+
+  projection ExternalSnapshot7 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    id <- sr.reservationId
+  }
+  projection ExternalSnapshot7 @ 2
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    id <- sr.reservationId
+    code <- sr.status
+  }
+
+
+  projection ExternalSnapshot8 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    id <- w.warehouseId
+  }
+  projection ExternalSnapshot8 @ 2
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    id <- w.warehouseId
+    code <- w.warehouseCode
+  }
+
+
+  projection ExternalSnapshot9 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    id <- b.binId
+  }
+  projection ExternalSnapshot9 @ 2
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    id <- b.binId
+    code <- b.binCode
+  }
+
+
+  projection ExternalSnapshot10 @ 1
+    from order_management.SalesOrder @ 2 as so
+  {
+    id <- so.orderId
+  }
+  projection ExternalSnapshot10 @ 2
+    from order_management.SalesOrder @ 2 as so
+  {
+    id <- so.orderId
+    code <- so.orderNumber
+  }
+
+
+  projection ExternalSnapshot11 @ 1
+    from fulfilment.Shipment @ 1 as sh
+  {
+    id <- sh.shipmentId
+  }
+  projection ExternalSnapshot11 @ 2
+    from fulfilment.Shipment @ 1 as sh
+  {
+    id <- sh.shipmentId
+    code <- sh.status
+  }
+
+
+  projection ExternalSnapshot12 @ 1
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    id <- ra.rmaId
+  }
+  projection ExternalSnapshot12 @ 2
+    from returns.ReturnAuthorization @ 1 as ra
+  {
+    id <- ra.rmaId
+    code <- ra.status
+  }
+
+
+  projection ExternalSnapshot13 @ 1
+    from pricing.PriceList @ 1 as pl
+  {
+    id <- pl.priceListId
+  }
+  projection ExternalSnapshot13 @ 2
+    from pricing.PriceList @ 1 as pl
+  {
+    id <- pl.priceListId
+    code <- pl.currency
+  }
+
+
+  projection ExternalSnapshot14 @ 1
+    from inventory_valuation.CostLayer @ 1 as cl
+  {
+    id <- cl.layerId
+  }
+  projection ExternalSnapshot14 @ 2
+    from inventory_valuation.CostLayer @ 1 as cl
+  {
+    id <- cl.layerId
+    code <- cl.currency
+  }
+
+
+  projection ExternalSnapshot15 @ 1
+    from reconciliation.PhysicalCountSession @ 1 as pc
+  {
+    id <- pc.sessionId
+  }
+  projection ExternalSnapshot15 @ 2
+    from reconciliation.PhysicalCountSession @ 1 as pc
+  {
+    id <- pc.sessionId
+    code <- pc.status
+  }
+
+
+  projection ExternalSnapshot16 @ 1
+    from audit_compliance.RecallNotice @ 1 as rn
+  {
+    id <- rn.recallId
+  }
+  projection ExternalSnapshot16 @ 2
+    from audit_compliance.RecallNotice @ 1 as rn
+  {
+    id <- rn.recallId
+    code <- rn.severity
+  }
+
+
+  projection ExternalSnapshot17 @ 1
+    from product_catalog.Product @ 2 as p
+  {
+    id <- p.productId
+  }
+  projection ExternalSnapshot17 @ 2
+    from product_catalog.Product @ 2 as p
+  {
+    id <- p.productId
+    code <- p.sku
+  }
+
+
+  projection ExternalSnapshot18 @ 1
+    from product_catalog.Sku @ 1 as s
+  {
+    id <- s.skuId
+  }
+  projection ExternalSnapshot18 @ 2
+    from product_catalog.Sku @ 1 as s
+  {
+    id <- s.skuId
+    code <- s.skuCode
+  }
+
+
+  projection ExternalSnapshot19 @ 1
+    from suppliers.Supplier @ 2 as sup
+  {
+    id <- sup.supplierId
+  }
+  projection ExternalSnapshot19 @ 2
+    from suppliers.Supplier @ 2 as sup
+  {
+    id <- sup.supplierId
+    code <- sup.legalName
+  }
+
+
+  projection ExternalSnapshot20 @ 1
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    id <- po.poId
+  }
+  projection ExternalSnapshot20 @ 2
+    from procurement.PurchaseOrder @ 2 as po
+  {
+    id <- po.poId
+    code <- po.poNumber
+  }
+
+
+  projection ExternalSnapshot21 @ 1
+    from inventory.InventoryLot @ 1 as l
+  {
+    id <- l.lotId
+  }
+  projection ExternalSnapshot21 @ 2
+    from inventory.InventoryLot @ 1 as l
+  {
+    id <- l.lotId
+    code <- l.lotNumber
+  }
+
+
+  projection ExternalSnapshot22 @ 1
+    from inventory.SerializedUnit @ 1 as su
+  {
+    id <- su.serialId
+  }
+  projection ExternalSnapshot22 @ 2
+    from inventory.SerializedUnit @ 1 as su
+  {
+    id <- su.serialId
+    code <- su.serialNumber
+  }
+
+
+  projection ExternalSnapshot23 @ 1
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    id <- sr.reservationId
+  }
+  projection ExternalSnapshot23 @ 2
+    from stock_reservations.StockReservation @ 2 as sr
+  {
+    id <- sr.reservationId
+    code <- sr.status
+  }
+
+
+  projection ExternalSnapshot24 @ 1
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    id <- w.warehouseId
+  }
+  projection ExternalSnapshot24 @ 2
+    from warehouse_management.Warehouse @ 1 as w
+  {
+    id <- w.warehouseId
+    code <- w.warehouseCode
+  }
+
+
+  projection ExternalSnapshot25 @ 1
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    id <- b.binId
+  }
+  projection ExternalSnapshot25 @ 2
+    from warehouse_management.StorageBin @ 1 as b
+  {
+    id <- b.binId
+    code <- b.binCode
+  }
+
+}

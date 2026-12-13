@@ -1,0 +1,3 @@
+workspace "keyword_edge" {
+  name: "keyword_edge"
+}

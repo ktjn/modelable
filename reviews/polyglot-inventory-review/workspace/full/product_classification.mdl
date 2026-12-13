@@ -1,0 +1,69 @@
+domain product_classification {
+  owner: "merchandising-team"
+  description: "Hierarchical category trees, hazard classes, and customs tariffs."
+
+  semantic HazardSeverity @ 1 (additive): enum(none, flammable, corrosive, toxic, biohazard, explosive)
+
+  entity Category @ 1 (additive) {
+    @key categoryId: uuid(7)
+    parentCategoryId?: ref<product_classification.Category @ 1>?
+    slug: string constraint { pattern: "^[a-z0-9-]+$" }
+    displayName: string
+    depth: u8 = 0
+  }
+
+  entity TaxonomyNode @ 1 (additive) {
+    @key nodeId: uuid
+    parentNodeId?: ref<product_classification.TaxonomyNode @ 1>
+    pathSegments: array<string>
+    isLeaf: bool = false
+  }
+
+  entity HazardClass @ 1 (additive) {
+    @key hazardCode: string
+    severity: HazardSeverity @ 1
+    unNumber?: string
+    requiresTemperatureControl: bool = false
+  }
+
+  entity CustomsTariff @ 1 (additive) {
+    @key hsCode: string
+    countryCode: string constraint { min_length: 2, max_length: 2 }
+    dutyRatePct: decimal(6, 3)
+    effectiveDate: date
+  }
+
+  entity ProductCategoryAssignment @ 1 (additive) {
+    @key productId: ref<product_catalog.Product @ 2>
+    @key categoryId: ref<product_classification.Category @ 1>
+    isPrimary: bool = false
+    @server assignedAt: timestamp
+  }
+
+  index ProductCategoryAssignment @ 1 {
+    primary productId, categoryId
+  }
+
+  value TariffExemption @ 1 (additive) {
+    exemptionCode: string
+    hsCode: ref<product_classification.CustomsTariff @ 1>
+    validUntil: date
+  }
+
+  value ClassificationRule @ 1 (additive) {
+    ruleId: uuid
+    priority: i16
+    criteria: map<string, array<string>>
+  }
+
+  auto projections Category @ 1 { db request reply event }
+  auto projections HazardClass @ 1 { db request reply event }
+  auto projections CustomsTariff @ 1 { db request reply event }
+  auto projections ProductCategoryAssignment @ 1 { db request reply event }
+
+  projection CategorySummary @ 1
+    from product_classification.Category @ 1 as c
+    pick(c.categoryId, c.parentCategoryId, c.slug, c.displayName)
+  {
+  }
+}

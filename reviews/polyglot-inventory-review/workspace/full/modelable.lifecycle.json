@@ -1,0 +1,22 @@
+{
+  "$schema": "modelable.lifecycle/v1",
+  "entries": [
+    {
+      "identity": "product_catalog.Product@1",
+      "state": "deprecated",
+      "replacement": "product_catalog.Product@2"
+    },
+    {
+      "identity": "product_catalog.Product@2",
+      "state": "published"
+    },
+    {
+      "identity": "inventory.StockPosition@1",
+      "state": "published"
+    },
+    {
+      "identity": "order_management.SalesOrder@1",
+      "state": "published"
+    }
+  ]
+}

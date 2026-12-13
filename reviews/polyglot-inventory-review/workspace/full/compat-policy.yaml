@@ -1,0 +1,11 @@
+compatibility:
+  default_threshold: review_required
+profiles:
+  inventory-backward:
+    targets: [json-schema, openapi, protobuf, avro, sql-postgres]
+    requirement: backward
+    thresholds:
+      protobuf: migration_required
+  inventory-full:
+    targets: [json-schema, avro]
+    requirement: full

@@ -1,0 +1,389 @@
+{
+  "wire_probe_compile": {
+    "protobuf": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\product_catalog\n\\semantic-types.proto \n07a1d81616e7e7725bfde6e319ad238b42360c7c0ae62966b55489620fcc3d93\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouse.v1\\Warehouse.v1.proto \n3b91180d2ae166e8e97dacf784b7f25bd962fff98c711b72bf0e9096da53adb2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouse.v1\\schema-manifest.json \ne3e7a4646c124a4604d5a252978703f699d93118b9e8251ab615b11083474823\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Stock\nMovement.v1\\StockMovement.v1.proto \nb4de5baf3ad4758ba90aa910ee1e310729176133569abd5a2499256f1b2d27a1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Stock\nMovement.v1\\schema-manifest.json \na5475a631e03cca120aa3c6debf0bedef952b740f74e50dd7b9a121728060067\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Stock\nMovementSummary.v1\\StockMovementSummary.v1.proto \n2f076cd245766bdf8ab319f5f1a2236328944f972ecca40ad1a52fe8bf63d6ce\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Stock\nMovementSummary.v1\\schema-manifest.json \n2fb14a47f41e26c08c22f2e013f5e8b2a518442a7c0fd7cb2e901de46fd14cd2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouseDb.v1\\WarehouseDb.v1.proto \nbb5e522d6d0e96f008fb089a46426ca78e835c3dda3d6b92dd6fec5d40cd59df\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouseDb.v1\\schema-manifest.json \n04520f86de8088402422edb552cb46f36bc932acd31c57b0ff2edc80719cbd54\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouseRequest.v1\\WarehouseRequest.v1.proto \n86c205b0dca640a7434605d689100a2fa894babc031365e83baebde698749404\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouseRequest.v1\\schema-manifest.json \ne4eb21d78628bad59ee64a104c2fe7439114374245fef49e25ee89ba63aac67d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\protobuf\\inventory\\Wareh\nouseReply.v1\\WarehouseReply.v1.proto \na550bc22bbd",
+      "stderr": ""
+    },
+    "grpc": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\product_catalog\\sem\nantic-types.proto \n07a1d81616e7e7725bfde6e319ad238b42360c7c0ae62966b55489620fcc3d93\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\n.v1\\Warehouse.v1.proto \n3b91180d2ae166e8e97dacf784b7f25bd962fff98c711b72bf0e9096da53adb2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\n.v1\\schema-manifest.json \ne3e7a4646c124a4604d5a252978703f699d93118b9e8251ab615b11083474823\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\StockMove\nment.v1\\StockMovement.v1.proto \nb4de5baf3ad4758ba90aa910ee1e310729176133569abd5a2499256f1b2d27a1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\StockMove\nment.v1\\schema-manifest.json \na5475a631e03cca120aa3c6debf0bedef952b740f74e50dd7b9a121728060067\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\StockMove\nmentSummary.v1\\StockMovementSummary.v1.proto \n2f076cd245766bdf8ab319f5f1a2236328944f972ecca40ad1a52fe8bf63d6ce\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\StockMove\nmentSummary.v1\\schema-manifest.json \n2fb14a47f41e26c08c22f2e013f5e8b2a518442a7c0fd7cb2e901de46fd14cd2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\nDb.v1\\WarehouseDb.v1.proto \nbb5e522d6d0e96f008fb089a46426ca78e835c3dda3d6b92dd6fec5d40cd59df\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\nDb.v1\\schema-manifest.json \n04520f86de8088402422edb552cb46f36bc932acd31c57b0ff2edc80719cbd54\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\nRequest.v1\\WarehouseRequest.v1.proto \n86c205b0dca640a7434605d689100a2fa894babc031365e83baebde698749404\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\nRequest.v1\\schema-manifest.json \ne4eb21d78628bad59ee64a104c2fe7439114374245fef49e25ee89ba63aac67d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\grpc\\inventory\\Warehouse\nReply.v1\\WarehouseReply.v1.proto \na550bc22bbd9b9bf1456301c5047b84b8baa7003d47d1eee6ab02a2aaa5",
+      "stderr": ""
+    },
+    "avro": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nWARN [EMIT002] Type 'Avro map key at StockMovement.bucketMap; Avro requires \nstring keys' cannot be represented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\inventory\\StockMove\nment.v1.avsc 0616568e19e650a68bb564a11bf06e4d10019a92ac2e3335a58f4b2b9774e9bb\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\inventory\\Warehouse\n.v1.avsc f4e587e1d54381d1898d698a1c40f6359e002e8165ffadab7c16e540a1107535\nWARN [EMIT002] Type 'Avro map key at StockMovementEvent.bucketMap; Avro \nrequires string keys' cannot be represented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\inventory\\StockMove\nmentEvent.v1.avsc \nee68c5a261e0ddd0c15fce7908e7602f857722526f5ebc542aa0d149e5d7c5f1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\inventory\\Warehouse\nEvent.v1.avsc 661fa331ee1ebedf996e43971f08ec2d1a8e5982c86e351e2565a540a3cec371\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\product_catalog\\Dim\nensions.v1.avsc \na5d6522abc2d60b55e005bce6b1473c314145de17c633195324d56fe05d911c9\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\product_catalog\\Sku\n.v1.avsc cb213055b44e63b35d715234be1b6af0898a57cfafad9cd540cb6e247af33894\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\product_catalog\\Sku\nEvent.v1.avsc ab25e2df73e650c1c6f9c463e542f1409de0fe223f50e197d88f2690d4b29017\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\avro\\modelable-artifact-\nmanifest.json",
+      "stderr": ""
+    },
+    "sql-postgres": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nWARN [EMIT002] Type 'secondary index 'byWarehouseSku': field 'warehouseId' is \nnot projected' cannot be represented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.S\ntockMovementSummary.v1.sql \n98666ad2bbb9dc6778db0adc5a426f7243697fa113647f9e52c03308a9fb4fb6\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.W\narehouseDb.v1.sql \nb2c3b9956e57d45e2b6be1d4a0a205474ec0eb3a0b7491aa282bc6f0c3e8b192\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.W\narehouseRequest.v1.sql \n62f98fafa7a70388dee42447a3bd60a81d6e6ebab1bfde4ec5aee7b23918cf8e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.W\narehouseReply.v1.sql \nfe65abaad5bf3748efe77126e65d3e0cc519cdac7abfa705241d29ff1723ddbb\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.W\narehouseEvent.v1.sql \n195eb75b2d40568e78cdcf75f1f3ee20f3b6ca33a64c92f133d87ae774d64c63\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.S\ntockMovementDb.v1.sql \nc6d6164b46910c561dfce3b16e9af7b187bc620353c2f86586ce3db1829faa0b\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.S\ntockMovementRequest.v1.sql \n9a4f8cc64ec0a3c05c19a2f7670a3ab04b698406eeeaf0dccc0d02941bd38d88\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.S\ntockMovementReply.v1.sql \n200eb023ddadb32fb4feff5efd5afe934de5b444df58ba4baf883909df629a4c\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\inventory.S\ntockMovementEvent.v1.sql \n8a305af2c183f04b79ca3925b4685fcb48e10d65e4d9c9253470d10ca01bf8b3\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\product_cat\nalog.SkuDb.v1.sql \n4e19fc98d5003f6407597e52c35d0dc2222cb73aacce8602159f4f5162133869\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-postgres\\product_cat\nalog.SkuRequest.v1.sql \n72b51c41fc51b2fd36ea5c24ac6b96f1678a55980b6fee6f2dd694914e8c6a06\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval",
+      "stderr": ""
+    },
+    "sql-clickhouse": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nWARN [EMIT002] Type 'inventory.StockMovementSummary.isPositive' cannot be \nrepresented without loss\nWARN [EMIT002] Type 'secondary index 'byWarehouseSku': field 'warehouseId' is \nnot projected' cannot be represented without loss\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.StockMovementSummary.v1.sql \n5303bffc3352178dc0c264c7534ec2f16cc5f052f4c801860e7c1b25363a434e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.WarehouseDb.v1.sql \n13a6fd83dbb57861d46cc76d456a46065e73434efcfac408150e0bc75a2d35ea\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.WarehouseRequest.v1.sql \n95fb8da7cc9d38ad7d768b0e85f11746933cd2f07cce49c075697109d0f0e381\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.WarehouseReply.v1.sql \n9d1b23f1e8817eb7b5c5121d2862a9074a1af2920b077748deb4235d957f6f63\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.WarehouseEvent.v1.sql \nbe1cd7a6df9ba660fed8c871176f9669a76425e0beab700b6991329866803c1d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.StockMovementDb.v1.sql \n9fbfe6984ee5050d08825083f987088b857b0fdf44d3e6dd6995d5702009c25b\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.StockMovementRequest.v1.sql \n3bd452afde3d89f539abbd55131a0de5d46a812d841a380ba98651298604ca72\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.StockMovementReply.v1.sql \n3ba2b26f85601cc21f61751b5e837fe768250f466e3b70b3c5f630dfe455fd20\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\inventory\n.StockMovementEvent.v1.sql \n5c7189252da3b026ca7264e00b638885ac8f66f1b8ea148e1f5b2f49a4f086b8\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\product_c\natalog.SkuDb.v1.sql \n88dad81e962ef1f7b3e7c8b18062ac4a814e750aaba1819c5e4e7c4de6a3f860\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\sql-clickhouse\\product_c\natalog.SkuRequest.v1.sql \nb6e53e6d339b84761ea4869827057c2235464460f0bcac36a26d2edf9fc5fcc1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\",
+      "stderr": ""
+    },
+    "odcs": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.Warehouse\n.v1.odcs.yaml c3fc3a23a470a68ea2cb43977989f1e0ea13f900856ff3439a2a2603c134b916\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nment.v1.odcs.yaml \nd7a9a08a65e8f6ecff97e42f7ac3b315dbde3b2c0668fa5995993fa3e87b1ee2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nmentSummary.v1.odcs.yaml \n8342a7c20b15b16bbda22839929ea403ee77d0a82caf368f4febdb0dd200c86a\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.Warehouse\nDb.v1.odcs.yaml \n79f454b34ec1bf64bb26a0304b5d9f894e44f76066881cd094ee2cb6d0212eaf\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.Warehouse\nRequest.v1.odcs.yaml \n4a6e37fb224b72aaadd34f724ee5dc0894f6424948cf36f6689e4cab3cb0f975\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.Warehouse\nReply.v1.odcs.yaml \nd52d6c08cc1306b57d9a8495c0b8cd324cf69820b5be5dd4d09bdff668bb80f8\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.Warehouse\nEvent.v1.odcs.yaml \nae6039d58fdc530b7e1551d1281b5dd9352f85785ead5481440171c870845f8e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nmentDb.v1.odcs.yaml \n71561829c9b0ab4ac5b3fd76633333074090e60b21c21c5d9638e6dc52d4c83d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nmentRequest.v1.odcs.yaml \n812204a4048ffe8fcdc8e37f4bb8a70c2629fcafdefeda387bc0f1d9b9454e75\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nmentReply.v1.odcs.yaml \naa8379e22e6cde5deeadd1482d360f3d463b8e067791d973e35f37adc49a3925\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\inventory.StockMove\nmentEvent.v1.odcs.yaml \n629b680d78659019c05afbd4cfb538f5823ab1e619a977d75f2cf3f86894aafd\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\odcs\\product_catalog.Dim\nensions.v1.odcs.yaml \n2bcfa7e083ef9384eec0fc62245236fb30c952a65bbd3ac08068f15b7e9cc11c\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\gener",
+      "stderr": ""
+    },
+    "dbt-yaml": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Wareh\nouse.v1.yml 5501e00998a81601371043287ce91e087ddaae61b7a3d43ec015b0b691315b00\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovement.v1.yml \naaf474f35fbdd45fa1717e35be52acbfd1b8b4ec3a230c1c495748aa281cddb7\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovementSummary.v1.yml \nf5db98e6408648ded406c5d7f4a17c274b541bbc2e59fb8b71a849e4bc95c7a7\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Wareh\nouseDb.v1.yml d0fde720b9c6a69593868b281959036e5c1dfe29d1e53c38605cbc9aee2d696e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Wareh\nouseRequest.v1.yml \nb84d225777c929084b4e997dbff836b223e0c3c4a9d0c14bd186d1552ebe072d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Wareh\nouseReply.v1.yml \nf3bed3e9c1fade71646a2293b87e441a157185ec48e05bde201a2d64eacea09b\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Wareh\nouseEvent.v1.yml \n2bad8c45c79e721faf4ef47f4fba8db0b5acd9b9adfd955400d9f0136211f7d2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovementDb.v1.yml \n26bc909b138865ee7264758c5da54da8797e97d30e725dc372f8c6385c2cb6e3\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovementRequest.v1.yml \nb80cbcba838b09963253d4daece37b04c2929c1418c89c3f861b23613d2c2690\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovementReply.v1.yml \nb9f0496f101a6f135b303c9835c59298fefdf62109b5307bd9172da013f8239e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\inventory.Stock\nMovementEvent.v1.yml \nea9874dbd06afc270195a3c3a1665a4e07e384a9e5e8035a333241c45c49e6d1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\dbt-yaml\\product_catalog\n.Dimensions.v1.yml \nec8f4cb17afe4837014fb8d7d30af1bcf9808d68e8b5c84d394a4e78afa4fb74\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\",
+      "stderr": ""
+    },
+    "openlineage": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.Wa\nrehouse.v1.openlineage.json \n69dad2cc2196c3a2b11233df437a2c53695774744d7e5ff40ad4daf661d5c1e1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovement.v1.openlineage.json \n22de4f293f9f4ca5f96120915626443ffaf2dbbb757f816c6da812cbfbd10ac2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovementSummary.v1.openlineage.json \n9fee3bd3d4facb73361ba9999aa758c3f71588bb65e570bfe752bf958dfe6dd7\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.Wa\nrehouseDb.v1.openlineage.json \n467b6698482520ce8b935a1a0b63725a89eafa4e9757b372481b1381ee97c58b\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.Wa\nrehouseRequest.v1.openlineage.json \n245b2a0ef1aec9eaf5ae84bb528862fe2335d80a59b8c8d7dd90c202a4aebd5e\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.Wa\nrehouseReply.v1.openlineage.json \n410f9673ef75628accccbcbdc37ac7d63c5533c23973950d995f2da5b362da91\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.Wa\nrehouseEvent.v1.openlineage.json \nb91436b49de7ac396b6cd96d98a59d512eb1fe569f992bad3c733fb63a1ab962\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovementDb.v1.openlineage.json \n7406feea55a7236853e6bc644bd9dbb348c08b1801cac307505afe0b1cb8c4d6\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovementRequest.v1.openlineage.json \ncfc406453f318e4fc5a3d98e63bb3a582721b8c8a4d9da35328be393deba96ab\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovementReply.v1.openlineage.json \nfae7abfe895434a51d331a9026a518748f0ae874651820291796e2fcb271bb60\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\inventory.St\nockMovementEvent.v1.openlineage.json \nfd0616ee1f881681f172fd24747c3897c516c32cb2966c5fcd37b270c8930bc2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openlineage\\product_cata\nlog.Dimensions.v1.openlineage.json \n187efbe7ff",
+      "stderr": ""
+    },
+    "openmetadata": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\inventory.StockMovementDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementRequest.v1.plan.json\nOK wrote .modelable\\plans\\inventory.StockMovementSummary.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseDb.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseEvent.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseReply.v1.plan.json\nOK wrote .modelable\\plans\\inventory.WarehouseRequest.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuDb.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuEvent.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuReply.v1.plan.json\nOK wrote .modelable\\plans\\product_catalog.SkuRequest.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openmetadata\\inventory.o\npenmetadata.json \n405986342a23d395401b79094698644dc7adeeac34dabb248d063a8b3abe191d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openmetadata\\product_cat\nalog.openmetadata.json \n48ec3d1aa32a9c4b059832de515fa5a3ade70d3afe018aaa7ed28289116910b7\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\polyglot-probe-wire\\openmetadata\\modelable-a\nrtifact-manifest.json",
+      "stderr": ""
+    }
+  },
+  "probe_compile": {
+    "typescript_tsc": {
+      "rc": 1,
+      "stdout": "inventory.StockMovement.v1.ts(10,42): error TS2307: Cannot find module './product.CatalogSku.v1' or its corresponding type declarations.\ninventory.StockMovementDb.v1.ts(10,42): error TS2307: Cannot find module './product.CatalogSku.v1' or its corresponding type declarations.\ninventory.StockMovementEvent.v1.ts(10,42): error TS2307: Cannot find module './product.CatalogSku.v1' or its corresponding type declarations.\ninventory.StockMovementReply.v1.ts(10,42): error TS2307: Cannot find module './product.CatalogSku.v1' or its corresponding type declarations.\ninventory.StockMovementRequest.v1.ts(10,42): error TS2307: Cannot find module './product.CatalogSku.v1' or its corresponding type declarations.",
+      "stderr": ""
+    },
+    "csharp_dotnet_build": {
+      "rc": 0,
+      "stdout": "Determining projects to restore...\n  Restored C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\cs_build\\Probe.csproj (in 51 ms).\n  Probe -> C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\cs_build\\bin\\Debug\\net11.0\\Probe.dll\n\nBuild succeeded.\n    0 Warning(s)\n    0 Error(s)\n\nTime Elapsed 00:00:01.58",
+      "stderr": ""
+    },
+    "java_javac": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "python_import": {
+      "rc": 0,
+      "stdout": "LOADED: 20 ERRORS: []",
+      "stderr": ""
+    },
+    "go_build": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "protobuf_protoc": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "protobuf_delete_middle_field_with_reservation": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "Error: inv.Item@2: field b uses reserved protobuf field number 2"
+    },
+    "rust_package_flag_compile": {
+      "rc": 2,
+      "stdout": "",
+      "stderr": "Usage: modelable compile [OPTIONS] SOURCE\nTry 'modelable compile --help' for help.\n\nError: Got unexpected extra argument (C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\rust_pkg)"
+    },
+    "rust_cargo_check_offline": {
+      "rc": 101,
+      "stdout": "",
+      "stderr": "Locking 44 packages to highest compatible versions\n   Compiling proc-macro2 v1.0.107\n   Compiling serde_core v1.0.230\n   Compiling unicode-ident v1.0.27\n   Compiling quote v1.0.47\n   Compiling autocfg v1.5.1\n   Compiling serde v1.0.230\n   Compiling zmij v1.0.23\n   Compiling serde_json v1.0.157\n    Checking memchr v2.8.4\n    Checking itoa v1.0.19\n    Checking windows-link v0.2.1\n   Compiling num-traits v0.2.19\n   Compiling syn v3.0.10\n    Checking uuid v1.29.3\n   Compiling serde_derive v1.0.230\n    Checking chrono v0.4.46\n    Checking probe v0.1.0 (C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\rust_standalone)\nerror[E0277]: the trait bound `InventoryStockMovementDbV1Metadata: Default` is not satisfied\n  --> src\\inventory_stock_movement_db_v1.rs:66:23\n   |\n66 |             metadata: Default::default(), // nested struct \u2014 provide manual impl\n   |                       ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `InventoryStockMovementDbV1Metadata`\n   |\nhelp: consider annotating `InventoryStockMovementDbV1Metadata` with `#[derive(Default)]`\n   |\n44 + #[derive(Default)]\n45 | pub struct InventoryStockMovementDbV1Metadata {\n   |\n\nerror[E0277]: the trait bound `InventoryStockMovementEventV1Metadata: Default` is not satisfied\n  --> src\\inventory_stock_movement_event_v1.rs:66:23\n   |\n66 |             metadata: Default::default(), // nested struct \u2014 provide manual impl\n   |                       ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `InventoryStockMovementEventV1Metadata`\n   |\nhelp: consider annotating `InventoryStockMovementEventV1Metadata` with `#[derive(Default)]`\n   |\n44 + #[derive(Default)]\n45 | pub struct InventoryStockMovementEventV1Metadata {\n   |\n\nerror[E0277]: the trait bound `InventoryStockMovementReplyV1Metadata: Default` is not satisfied\n  --> src\\inventory_stock_movement_reply_v1.rs:66:23\n   |\n66 |             metadata: Default::default(), // nested struct \u2014 provide manual impl\n   |                       ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `InventoryStockMovementReplyV1Metadata`\n   |\nhelp: consider annotating `InventoryStockMovementReplyV1Metadata` with `#[derive(Default)]`\n   |\n44 + #[derive(Default)]\n45 | pub struct InventoryStockMovementReplyV1Metadata {\n   |\n\nerror[E0277]: the trait bound `InventoryStockMovementRequestV1Metadata: Default` is not satisfied\n  --> src\\inventory_stock_movement_request_v1.rs:66:23\n   |\n66 |             metadata: Default::default(), // nested struct \u2014 provide manual impl\n   |                       ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `InventoryStockMovementRequestV1Metadata`\n   |\nhelp: consider annotating `InventoryStockMovementRequestV1Metadata` with `#[derive(Default)]`\n   |\n44 + #[derive(Default)]\n45 | pub struct InventoryStockMovementRequestV1Metadata {\n   |\n\nFor more information about this error, try `rustc --explain E0277`.\nerror: could not compile `probe` (lib) due to 4 previous errors"
+    },
+    "rust_file_count": 21,
+    "json_schema": {
+      "checked_count": 17,
+      "schema_errors": [],
+      "stock_movement_ref_validation_crash": "_WrappedReferencingError: PointerToNowhere: '/$defs/inventory.Warehouse.v1' does not exist within {'$schema': 'https://json-schema.org/draft/2020-12/schema', '$id': 'inventory.StockMovement.v1', 'type': 'object', 'title': 'StockMovement', 'x-modelable': {'domain': 'inventory', 'name': 'StockMovement', 'kind': 'entity', 'version': 1, 'changeKind': 'additive', 'owner': 'inventory-core'}, 'x-modelable-por': {'model': 'inventory.StockMovement.v1', 'issuer': 'modelable-registry.local', 'issuedAt': '1970-01-01T00:00:00Z'}, 'properties': {'movementId': {'type': 'string', 'format': 'uuid', 'x-modelable-uuid-version': 7, 'x-modelable-field': {'key': True}}, 'warehouseId': {'$ref': '#/$defs/inventory.Warehouse.v1'}, 'skuId': {'$ref': '#/$defs/product_catalog.Sku.v1'}, 'quantity': {'type': 'string', 'pattern': '^-?\\\\d+(\\\\.\\\\d+)?$', 'x-modelable-field': {'decimalPrecision': 18, 'decimalScale': 4}}, 'sequenceNo': {'type': 'integer', 'minimum': -9223372036854775808, 'maximum': 9223372036854775807}, 'smallCount': {'type': 'integer', 'minimum': 0, 'maximum': 4294967295}, 'hugeCounter': {'type': 'integer', 'minimum': 0, 'maximum': 18446744073709551615}, 'unitCost': {'type': 'number'}, 'note': {'type': ['string', 'null']}, 'occurredAt': {'type': 'string', 'format': 'date-time'}, 'metadata': {'$ref': '#/$defs/Metadata'}, 'bucketMap': {'type': 'object', 'additionalProperties': {'type': 'string'}}}, 'required': ['movementId', 'warehouseId', 'skuId', 'quantity', 'sequenceNo', 'smallCount', 'hugeCounter', 'unitCost', 'occurredAt', 'metadata', 'bucketMap'], '$defs': {'Metadata': {'title': 'Metadata', 'type': 'object', 'properties': {'operatorId': {'type': 'string'}, 'sourceSystem': {'type': 'string'}}, 'required': ['operatorId', 'sourceSystem']}}}",
+      "decimal_12_4_accepts_20_9_digits": true,
+      "decimal_over_errors": []
+    },
+    "avro": {
+      "sku_v1_fields": [
+        {
+          "name": "skuId",
+          "type": {
+            "type": "string",
+            "logicalType": "uuid"
+          }
+        },
+        {
+          "name": "skuCode",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "uom",
+          "type": {
+            "type": "enum",
+            "name": "UomCode",
+            "namespace": "product_catalog",
+            "symbols": [
+              "EA",
+              "CASE",
+              "PALLET",
+              "KG"
+            ]
+          }
+        },
+        {
+          "name": "state",
+          "type": {
+            "type": "enum",
+            "name": "ItemState",
+            "namespace": "product_catalog",
+            "symbols": [
+              "draft",
+              "active",
+              "discontinued"
+            ]
+          }
+        },
+        {
+          "name": "inlineStatus",
+          "type": {
+            "type": "enum",
+            "name": "SkuinlineStatusEnum",
+            "symbols": [
+              "ok",
+              "hold"
+            ]
+          }
+        },
+        {
+          "name": "dimensions",
+          "type": [
+            "null",
+            {
+              "type": "record",
+              "name": "Skudimensions",
+              "fields": [
+                {
+                  "name": "weightKg",
+                  "type": {
+                    "type": "bytes",
+                    "logicalType": "decimal",
+                    "precision": 12,
+                    "scale": 4
+                  }
+                },
+                {
+                  "name": "volumeLiters",
+                  "type": {
+                    "type": "bytes",
+                    "logicalType": "decimal",
+                    "precision": 10,
+                    "scale": 3
+                  }
+                }
+              ]
+            }
+          ],
+          "default": null
+        },
+        {
+          "name": "imageDigest",
+          "type": [
+            "null",
+            {
+              "type": "fixed",
+              "name": "SkuimageDigestFixed",
+              "size": 32
+            }
+          ],
+          "default": null
+        },
+        {
+          "name": "tags",
+          "type": {
+            "type": "array",
+            "items": "string"
+          }
+        },
+        {
+          "name": "attributes",
+          "type": {
+            "type": "map",
+            "values": "string"
+          }
+        },
+        {
+          "name": "createdAt",
+          "type": {
+            "type": "long",
+            "logicalType": "timestamp-millis"
+          }
+        },
+        {
+          "name": "effectiveDate",
+          "type": {
+            "type": "int",
+            "logicalType": "date"
+          }
+        },
+        {
+          "name": "cutoffTime",
+          "type": {
+            "type": "int",
+            "logicalType": "time-millis"
+          }
+        },
+        {
+          "name": "leadDuration",
+          "type": {
+            "type": "fixed",
+            "name": "ModelableDuration",
+            "size": 12,
+            "logicalType": "duration"
+          }
+        },
+        {
+          "name": "extraJson",
+          "type": [
+            "null",
+            "string"
+          ],
+          "default": null
+        }
+      ],
+      "timers_v1_fields": [
+        {
+          "name": "id",
+          "type": {
+            "type": "string",
+            "logicalType": "uuid"
+          }
+        },
+        {
+          "name": "a",
+          "type": {
+            "type": "fixed",
+            "name": "ModelableDuration",
+            "size": 12,
+            "logicalType": "duration"
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "type": "fixed",
+            "name": "ModelableDuration",
+            "size": 12,
+            "logicalType": "duration"
+          }
+        },
+        {
+          "name": "optInt",
+          "type": [
+            "null",
+            "int"
+          ],
+          "default": 5
+        }
+      ]
+    },
+    "sql": {
+      "postgres_stock_movement": "-- @generated by Modelable\n-- inventory.StockMovementDb v1\nCREATE TABLE IF NOT EXISTS stock_movement_db (\n    movement_id UUID NOT NULL PRIMARY KEY,\n    warehouse_id TEXT NOT NULL,\n    sku_id TEXT NOT NULL,\n    quantity NUMERIC(18, 4) NOT NULL,\n    sequence_no BIGINT NOT NULL,\n    small_count BIGINT NOT NULL,\n    huge_counter NUMERIC(20, 0) NOT NULL,\n    unit_cost DOUBLE PRECISION NOT NULL,\n    note TEXT,\n    occurred_at TIMESTAMPTZ NOT NULL,\n    metadata JSONB NOT NULL,\n    bucket_map JSONB NOT NULL,\n    CHECK (small_count >= 0),\n    CHECK (huge_counter >= 0),\n    FOREIGN KEY (warehouse_id) REFERENCES warehouse_db (warehouse_id),\n    FOREIGN KEY (sku_id) REFERENCES sku_db (sku_id)\n);\nCREATE INDEX IF NOT EXISTS stock_movement_db_by_warehouse_sku ON stock_movement_db (warehouse_id, sku_id);\n",
+      "clickhouse_stock_movement": "-- @generated by Modelable\n-- inventory.StockMovementDb v1\nCREATE TABLE IF NOT EXISTS stock_movement_db\n(\n    movement_id UUID,\n    warehouse_id String,\n    sku_id String,\n    quantity Decimal(18, 4),\n    sequence_no Int64,\n    small_count UInt32,\n    huge_counter UInt64,\n    unit_cost Float64,\n    note Nullable(String),\n    occurred_at DateTime64(9),\n    metadata String,\n    bucket_map Map(Int32, String),\n    INDEX idx_by_warehouse_sku (warehouse_id, sku_id) TYPE bloom_filter GRANULARITY 1\n) ENGINE = MergeTree()\nORDER BY tuple();\n"
+    }
+  },
+  "keyword_edge": {
+    "compile_typescript": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\typescript\\edge_cases.KeywordEn\ntity.v1.ts d03db6a6d60e694590373386a56cc10a2611b118b18cc7493f3b40008cb1f89d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\typescript\\edge_cases.KeywordEn\ntityDb.v1.ts 6b2ceb858f75b65163cf8256d88b0571174b542b8455d9fc7ce44b8a96d26b2f\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\typescript\\edge_cases.KeywordEn\ntityReply.v1.ts \ne7b73b53ef479ec0b6dbe6b794794f21dcc494e95875207faed4b476eabbc871\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\typescript\\modelable-artifact-m\nanifest.json",
+      "stderr": ""
+    },
+    "compile_csharp": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\csharp\\edge_cases.KeywordEntity\n.v1.cs 6b8d28939610755d3878bd6380aca616d40207868b7e7dc95ecef83f077dee4c\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\csharp\\edge_cases.KeywordEntity\nDb.v1.cs 03a037997a124844f39e72a6641bba1444e80d236b0bc2a6fea927c3d8eb8a1c\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\csharp\\edge_cases.KeywordEntity\nReply.v1.cs c7b940c6ec86fbfa77c9a012549a7227f811645bc23c03c6db79e27fb14ec2d3\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\csharp\\modelable-artifact-manif\nest.json",
+      "stderr": ""
+    },
+    "compile_java": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityV1\n.java 74041536956f03cc50c7303ef86e5201627c6b098ec5985fed9944a861b75800\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityDb\nV1.java 54b0c6a1c8f17cbe9ee754e4bd8a735e8166fdec1ad1e486c05630d4368cd48d\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityRe\nplyV1.java 5dda3440f98319d08c3216c513147571869cba8f6f38052e467bd3df85653967\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\modelable-artifact-manifes\nt.json",
+      "stderr": ""
+    },
+    "compile_python": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\python\\edge\\cases\\edge_cases_ke\nyword_entity_v1.py \n7d2a4b36f4fe81886d2e7968cb3625346666c53da23715679b59c86c8cd6ebba\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\python\\edge\\cases\\edge_cases_ke\nyword_entity_db_v1.py \naf94b201b9a16b18f781d2423189442b24ee36c22a9cbf859fde17c5e73ea5f1\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\python\\edge\\cases\\edge_cases_ke\nyword_entity_reply_v1.py \n6a2967bb3e209ca5781b55feb73ccd55819adb5e90f9f364f2a1d7232286ec47\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\python\\modelable-artifact-manif\nest.json",
+      "stderr": ""
+    },
+    "compile_rust": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nWARN [EMIT006] rust enum 'EdgeCasesKeywordEntityV1.status' member collision: \n'standard_ship', 'standardShip' all generate identifier 'StandardShip'\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\rust\\edge\\cases\\edge_cases_keyw\nord_entity_v1.rs \n0e6340631449328c8afb1978fca09e458f66da3c8260898ee7f85b91578f019e\nWARN [EMIT006] rust enum 'EdgeCasesKeywordEntityDbV1.status' member collision: \n'standard_ship', 'standardShip' all generate identifier 'StandardShip'\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\rust\\edge\\cases\\edge_cases_keyw\nord_entity_db_v1.rs \n323125f41b58dda8dc9bb46d255b2375e9c7365b163520d78e6d08da73633ec5\nWARN [EMIT006] rust enum 'EdgeCasesKeywordEntityReplyV1.status' member \ncollision: 'standard_ship', 'standardShip' all generate identifier \n'StandardShip'\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\rust\\edge\\cases\\edge_cases_keyw\nord_entity_reply_v1.rs \n9466ed7899ce10f3c72bb6b760111288fa9c6d938ec45b593eace814ba7f1093\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\rust\\modelable-artifact-manifes\nt.json",
+      "stderr": ""
+    },
+    "compile_go": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\go\\go.mod \nc14d9acc4a87b8aec2c580b18d9adc6468faa0b976aa7aaa981e203d0811b8d2\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\go\\edge_cases\\edge_cases_keywor\nd_entity_v1.go 62de8a0ba3c8ecd9d525754e97250673b685e0ad54110213f8ea05dd3f4e870a\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\go\\edge_cases\\edge_cases_keywor\nd_entity_db_v1.go \n84b9cf12fc71c808c565146890cfaa830ca41c8ff1addbe545148d56fdfb1698\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\go\\edge_cases\\edge_cases_keywor\nd_entity_reply_v1.go \neff65158c3df6dd30b7a08134bf354cd51d2a54efae6fae401a4cf3fbbc19cd6\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\go\\modelable-artifact-manifest.\njson",
+      "stderr": ""
+    },
+    "compile_protobuf": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "Error: modelable.edge_cases.v1.KeywordEntity: protobuf enum 'KeywordEntityStatus' member collision: 'standard_ship', 'standardShip' all generate identifier 'KEYWORD_ENTITY_STATUS_STANDARD_SHIP'"
+    },
+    "compile_sql-postgres": {
+      "rc": 0,
+      "stdout": "OK wrote .modelable/registry.db\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityDb.v1.plan.json\nOK wrote .modelable\\plans\\edge_cases.KeywordEntityReply.v1.plan.json\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\sql-postgres\\edge_cases.Keyword\nEntityDb.v1.sql \nc76b8629923e12cc606494e6031d7c39b6a74945ed0d0ac8e5ac49116773df64\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\sql-postgres\\edge_cases.Keyword\nEntityReply.v1.sql \n1411ce431d23326c37ab8271053ce72ffa38fc7f1f5fd1676181ece2cd31e997\nOK \nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e729071\n3\\scratch\\inventory-eval\\generated\\keyword-edge\\sql-postgres\\modelable-artifact\n-manifest.json",
+      "stderr": ""
+    },
+    "tsc_keyword_edge": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "dotnet_keyword_edge": {
+      "rc": 0,
+      "stdout": "Determining projects to restore...\n  Restored C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\kw_cs\\Kw.csproj (in 2 ms).\n  Kw -> C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\tmp\\poly\\kw_cs\\bin\\Debug\\net11.0\\Kw.dll\n\nBuild succeeded.\n    0 Warning(s)\n    0 Error(s)\n\nTime Elapsed 00:00:00.30",
+      "stderr": ""
+    },
+    "javac_keyword_edge": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityDbV1.java:16: error: <identifier> expected\n    String class,\n          ^\nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityDbV1.java:16: error: <identifier> expected\n    String class,\n                ^\nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityReplyV1.java:16: error: <identifier> expected\n    String class,\n          ^\nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityReplyV1.java:16: error: <identifier> expected\n    String class,\n                ^\nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityV1.java:16: error: <identifier> expected\n    String class,\n          ^\nC:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\java\\edge\\cases\\KeywordEntityV1.java:16: error: <identifier> expected\n    String class,\n                ^\n6 errors"
+    },
+    "python_syntax_keyword_edge": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "File \"C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\python\\edge\\cases\\edge_cases_keyword_entity_db_v1.py\", line 12\n    class: str\n         ^\nSyntaxError: invalid syntax"
+    },
+    "go_build_keyword_edge": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "protoc_keyword_edge": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "C:\\Users\\ktjn\\.gemini\\antigravity-cli\\brain\\9e944e3a-69a4-4d54-8dd2-a421e7290713\\scratch\\inventory-eval\\generated\\keyword-edge\\protobuf: warning: directory does not exist.\nMissing input file."
+    }
+  },
+  "cross_language_roundtrips": {
+    "node_json_roundtrip": {
+      "rc": 0,
+      "stdout": "{\"parsedHugeCounter\":9007199254740996,\"exactMatch\":false,\"bigintFail\":\"Do not know how to serialize a BigInt\"}",
+      "stderr": ""
+    },
+    "csharp_stj_roundtrip": {
+      "rc": 0,
+      "stdout": "DESER_FAIL:JsonException:JSON deserialization for type 'Modelable.Inventory.InventoryStockMovementV1' was missing required properties including: 'MovementId', 'WarehouseId', 'SkuId', 'Quantity', 'SequenceNo'.",
+      "stderr": ""
+    },
+    "go_encoding_json_roundtrip": {
+      "rc": 0,
+      "stdout": "GO_OUT: {\"movementId\":\"01936a4a-0000-7000-8000-000000000001\",\"warehouseId\":\"01936a4a-0000-7000-8000-000000000002\",\"skuId\":\"01936a4a-0000-7000-8000-000000000003\",\"quantity\":\"12345.6789\",\"sequenceNo\":5000000000,\"smallCount\":42,\"hugeCounter\":9007199254740995,\"unitCost\":19.75,\"occurredAt\":\"2026-12-13T10:15:30.123456Z\",\"metadata\":{\"operatorId\":\"op-7\",\"sourceSystem\":\"wms\"},\"bucketMap\":{\"1\":\"bin-a\"}}",
+      "stderr": ""
+    },
+    "python_dataclass_json_roundtrip": {
+      "rc": 0,
+      "stdout": "PY_JSON_FAIL: TypeError Object of type UUID is not JSON serializable",
+      "stderr": ""
+    }
+  }
+}

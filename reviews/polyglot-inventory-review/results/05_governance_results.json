@@ -1,0 +1,1354 @@
+{
+  "workspace_errors": [],
+  "workspace_warnings": [],
+  "governance_findings": {
+    "partner_api.Hop1Omitted@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1 has no documented read grant"
+      },
+      {
+        "code": "missing_derivation_policy",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1.maskedTax uses source field suppliers.Supplier@1.taxId without documented derivation policy"
+      },
+      {
+        "code": "missing_pii_metadata",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1.taxId projects suppliers.Supplier@1.taxId without preserving @pii metadata"
+      },
+      {
+        "code": "missing_classification_metadata",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1.taxId projects suppliers.Supplier@1.taxId without preserving classification metadata"
+      },
+      {
+        "code": "missing_pii_metadata",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1.maskedTax projects suppliers.Supplier@1.taxId without preserving @pii metadata"
+      },
+      {
+        "code": "missing_classification_metadata",
+        "subject": "partner_api.Hop1Omitted@1",
+        "message": "partner_api.Hop1Omitted@1.maskedTax projects suppliers.Supplier@1.taxId without preserving classification metadata"
+      }
+    ],
+    "partner_api.Hop2Public@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "partner_api.Hop2Public@1",
+        "message": "partner_api.Hop2Public@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "partner_api.Hop2Public@1",
+        "message": "partner_api.Hop2Public@1 has no documented read grant"
+      }
+    ],
+    "partner_api.DowngradedView@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "partner_api.DowngradedView@1",
+        "message": "partner_api.DowngradedView@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "partner_api.DowngradedView@1",
+        "message": "partner_api.DowngradedView@1 has no documented read grant"
+      },
+      {
+        "code": "missing_pii_metadata",
+        "subject": "partner_api.DowngradedView@1",
+        "message": "partner_api.DowngradedView@1.taxId projects suppliers.Supplier@1.taxId without preserving @pii metadata"
+      },
+      {
+        "code": "lowered_classification",
+        "subject": "partner_api.DowngradedView@1",
+        "message": "partner_api.DowngradedView@1.taxId lowers classification from secret to open"
+      }
+    ],
+    "partner_api.SecretFiltered@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "partner_api.SecretFiltered@1",
+        "message": "partner_api.SecretFiltered@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "partner_api.SecretFiltered@1",
+        "message": "partner_api.SecretFiltered@1 has no documented read grant"
+      }
+    ],
+    "suppliers.SupplierReply@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "suppliers.SupplierReply@1",
+        "message": "suppliers.SupplierReply@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "suppliers.SupplierReply@1",
+        "message": "suppliers.SupplierReply@1 has no documented read grant"
+      }
+    ],
+    "suppliers.SupplierEvent@1": [
+      {
+        "code": "missing_project_grant",
+        "subject": "suppliers.SupplierEvent@1",
+        "message": "suppliers.SupplierEvent@1 has no documented project grant"
+      },
+      {
+        "code": "missing_read_grant",
+        "subject": "suppliers.SupplierEvent@1",
+        "message": "suppliers.SupplierEvent@1 has no documented read grant"
+      }
+    ]
+  },
+  "plans_fields": {
+    "Hop1Omitted": [
+      {
+        "name": "supplierId",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "supplierId",
+        "type": {
+          "kind": "uuid",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ],
+        "facets": []
+      },
+      {
+        "name": "taxId",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "taxId",
+        "type": {
+          "kind": "string",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": true,
+        "classification": "secret",
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ],
+        "facets": [
+          {
+            "identity": "enterprise.sec/audit-tier@1",
+            "value": "strict-pii",
+            "subject": "projection_field:partner_api.Hop1Omitted@1#taxId",
+            "propagation": "project",
+            "source": {
+              "subject": "field:suppliers.Supplier@1#taxId"
+            },
+            "interpretation": "known"
+          }
+        ]
+      },
+      {
+        "name": "maskedTax",
+        "kind": "computed",
+        "expression": "slice(s.taxId, 0, 4)",
+        "type": null,
+        "optional": null,
+        "nullable": null,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ],
+        "facets": [
+          {
+            "identity": "enterprise.sec/audit-tier@1",
+            "value": "strict-pii",
+            "subject": "projection_field:partner_api.Hop1Omitted@1#maskedTax",
+            "propagation": "project",
+            "source": {
+              "subject": "field:suppliers.Supplier@1#taxId"
+            },
+            "interpretation": "known"
+          }
+        ]
+      }
+    ],
+    "Hop2Public": [
+      {
+        "name": "supplierId",
+        "kind": "direct",
+        "source_alias": "h",
+        "source_field": "supplierId",
+        "type": {
+          "kind": "uuid",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ],
+        "facets": []
+      },
+      {
+        "name": "taxId",
+        "kind": "direct",
+        "source_alias": "h",
+        "source_field": "taxId",
+        "type": {
+          "kind": "string",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ],
+        "facets": [
+          {
+            "identity": "enterprise.sec/audit-tier@1",
+            "value": "strict-pii",
+            "subject": "projection_field:partner_api.Hop2Public@1#taxId",
+            "propagation": "project",
+            "source": {
+              "subject": "projection_field:partner_api.Hop1Omitted@1#taxId"
+            },
+            "interpretation": "known"
+          }
+        ]
+      },
+      {
+        "name": "maskedTax",
+        "kind": "direct",
+        "source_alias": "h",
+        "source_field": "maskedTax",
+        "type": null,
+        "optional": null,
+        "nullable": null,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ],
+        "facets": [
+          {
+            "identity": "enterprise.sec/audit-tier@1",
+            "value": "strict-pii",
+            "subject": "projection_field:partner_api.Hop2Public@1#maskedTax",
+            "propagation": "project",
+            "source": {
+              "subject": "projection_field:partner_api.Hop1Omitted@1#maskedTax"
+            },
+            "interpretation": "known"
+          }
+        ]
+      }
+    ],
+    "DowngradedView": [
+      {
+        "name": "supplierId",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "supplierId",
+        "type": {
+          "kind": "uuid",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ],
+        "facets": []
+      },
+      {
+        "name": "taxId",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "taxId",
+        "type": {
+          "kind": "string",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": true,
+        "classification": "open",
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ],
+        "facets": [
+          {
+            "identity": "enterprise.sec/audit-tier@1",
+            "value": "strict-pii",
+            "subject": "projection_field:partner_api.DowngradedView@1#taxId",
+            "propagation": "project",
+            "source": {
+              "subject": "field:suppliers.Supplier@1#taxId"
+            },
+            "interpretation": "known"
+          }
+        ],
+        "annotations": [
+          {
+            "kind": "classification",
+            "level": "open"
+          }
+        ]
+      }
+    ],
+    "SecretFiltered": [
+      {
+        "name": "supplierId",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "supplierId",
+        "type": {
+          "kind": "uuid",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ],
+        "facets": []
+      },
+      {
+        "name": "legalName",
+        "kind": "direct",
+        "source_alias": "s",
+        "source_field": "legalName",
+        "type": {
+          "kind": "string",
+          "version": 4
+        },
+        "optional": false,
+        "nullable": false,
+        "constraints": [],
+        "pii": false,
+        "classification": null,
+        "owner": null,
+        "lineage": [
+          "suppliers.Supplier@1#legalName"
+        ],
+        "facets": []
+      }
+    ]
+  },
+  "lineage": {
+    "partner_api.Hop1Omitted@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "taxId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      },
+      {
+        "field": "maskedTax",
+        "kind": "computed",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      }
+    ],
+    "partner_api.Hop2Public@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "taxId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      },
+      {
+        "field": "maskedTax",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      }
+    ],
+    "partner_api.DowngradedView@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "taxId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      }
+    ],
+    "partner_api.SecretFiltered@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "legalName",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#legalName"
+        ]
+      }
+    ],
+    "suppliers.SupplierReply@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "legalName",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#legalName"
+        ]
+      },
+      {
+        "field": "taxId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      },
+      {
+        "field": "contactEmail",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#contactEmail"
+        ]
+      },
+      {
+        "field": "bankAccount",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#bankAccount"
+        ]
+      }
+    ],
+    "suppliers.SupplierEvent@1": [
+      {
+        "field": "supplierId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#supplierId"
+        ]
+      },
+      {
+        "field": "legalName",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#legalName"
+        ]
+      },
+      {
+        "field": "taxId",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#taxId"
+        ]
+      },
+      {
+        "field": "contactEmail",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#contactEmail"
+        ]
+      },
+      {
+        "field": "bankAccount",
+        "kind": "direct",
+        "lineage": [
+          "suppliers.Supplier@1#bankAccount"
+        ]
+      }
+    ]
+  },
+  "facets": {
+    "Hop2Public.taxId": [
+      {
+        "identity": "enterprise.sec/audit-tier@1",
+        "value": "strict-pii",
+        "subject": "projection_field:partner_api.Hop2Public@1#taxId"
+      }
+    ],
+    "SecretFiltered.legalName": []
+  },
+  "json_schema": {
+    "Supplier@1_por": {
+      "model": "suppliers.Supplier.v1",
+      "issuer": "modelable-registry.local",
+      "issuedAt": "1970-01-01T00:00:00Z"
+    },
+    "Hop1Omitted@1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "partner_api.Hop1Omitted.v1",
+      "type": "object",
+      "title": "Hop1Omitted",
+      "x-modelable": {
+        "domain": "partner_api",
+        "name": "Hop1Omitted",
+        "kind": "projection",
+        "version": 1,
+        "source": {
+          "model": "suppliers.Supplier",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "s"
+        },
+        "autoGenerated": false,
+        "owner": "partner-team"
+      },
+      "x-modelable-por": {
+        "model": "partner_api.Hop1Omitted.v1",
+        "issuer": "modelable-registry.local",
+        "issuedAt": "1970-01-01T00:00:00Z"
+      },
+      "properties": {
+        "supplierId": {
+          "type": "string",
+          "format": "uuid",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "s.supplierId",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "taxId": {
+          "type": "string",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "s.taxId",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "maskedTax": {
+          "x-modelable-lineage": {
+            "kind": "computed",
+            "expression": "slice(s.taxId, 0, 4)"
+          }
+        }
+      },
+      "required": [
+        "supplierId",
+        "taxId",
+        "maskedTax"
+      ]
+    },
+    "Hop2Public@1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "partner_api.Hop2Public.v1",
+      "type": "object",
+      "title": "Hop2Public",
+      "x-modelable": {
+        "domain": "partner_api",
+        "name": "Hop2Public",
+        "kind": "projection",
+        "version": 1,
+        "source": {
+          "model": "partner_api.Hop1Omitted",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "h"
+        },
+        "autoGenerated": false,
+        "owner": "partner-team"
+      },
+      "x-modelable-por": {
+        "model": "partner_api.Hop2Public.v1",
+        "issuer": "modelable-registry.local",
+        "issuedAt": "1970-01-01T00:00:00Z"
+      },
+      "properties": {
+        "supplierId": {
+          "type": "string",
+          "format": "uuid",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "h.supplierId",
+            "sourceModel": "partner_api.Hop1Omitted"
+          }
+        },
+        "taxId": {
+          "type": "string",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "h.taxId",
+            "sourceModel": "partner_api.Hop1Omitted"
+          }
+        },
+        "maskedTax": {
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "h.maskedTax",
+            "sourceModel": "partner_api.Hop1Omitted"
+          }
+        }
+      },
+      "required": [
+        "supplierId",
+        "taxId",
+        "maskedTax"
+      ]
+    },
+    "SupplierReply@1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "suppliers.SupplierReply.v1",
+      "type": "object",
+      "title": "SupplierReply",
+      "x-modelable": {
+        "domain": "suppliers",
+        "name": "SupplierReply",
+        "kind": "projection",
+        "version": 1,
+        "source": {
+          "model": "suppliers.Supplier",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "supplier"
+        },
+        "autoGenerated": true,
+        "owner": "vendor-ops"
+      },
+      "x-modelable-por": {
+        "model": "suppliers.SupplierReply.v1",
+        "issuer": "modelable-registry.local",
+        "issuedAt": "1970-01-01T00:00:00Z"
+      },
+      "properties": {
+        "supplierId": {
+          "type": "string",
+          "format": "uuid",
+          "x-modelable-field": {
+            "key": true
+          },
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "supplier.supplierId",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "legalName": {
+          "type": "string",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "supplier.legalName",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "taxId": {
+          "type": "string",
+          "x-modelable-field": {
+            "pii": true
+          },
+          "x-modelable-classification": "secret",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "supplier.taxId",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "contactEmail": {
+          "type": "string",
+          "x-modelable-field": {
+            "pii": true
+          },
+          "x-modelable-classification": "restricted",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "supplier.contactEmail",
+            "sourceModel": "suppliers.Supplier"
+          }
+        },
+        "bankAccount": {
+          "type": "string",
+          "x-modelable-classification": "confidential",
+          "x-modelable-lineage": {
+            "kind": "direct",
+            "source": "supplier.bankAccount",
+            "sourceModel": "suppliers.Supplier"
+          }
+        }
+      },
+      "required": [
+        "supplierId",
+        "legalName",
+        "taxId",
+        "contactEmail",
+        "bankAccount"
+      ]
+    }
+  },
+  "openapi_keys": [
+    "workspace"
+  ],
+  "openapi_first": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Modelable API",
+      "version": "1.0.0"
+    },
+    "components": {
+      "schemas": {
+        "partner_api.DowngradedView.v1": {
+          "type": "object",
+          "title": "DowngradedView",
+          "x-modelable": {
+            "domain": "partner_api",
+            "name": "DowngradedView",
+            "kind": "projection",
+            "sourceEntity": "suppliers.Supplier@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "partner_api.DowngradedView.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "taxId": {
+              "type": "string",
+              "x-modelable-classification": "open"
+            }
+          },
+          "required": [
+            "supplierId",
+            "taxId"
+          ]
+        },
+        "partner_api.Hop1Omitted.v1": {
+          "type": "object",
+          "title": "Hop1Omitted",
+          "x-modelable": {
+            "domain": "partner_api",
+            "name": "Hop1Omitted",
+            "kind": "projection",
+            "sourceEntity": "suppliers.Supplier@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "partner_api.Hop1Omitted.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "taxId": {
+              "type": "string"
+            },
+            "maskedTax": {}
+          },
+          "required": [
+            "supplierId",
+            "taxId",
+            "maskedTax"
+          ]
+        },
+        "partner_api.Hop2Public.v1": {
+          "type": "object",
+          "title": "Hop2Public",
+          "x-modelable": {
+            "domain": "partner_api",
+            "name": "Hop2Public",
+            "kind": "projection",
+            "sourceEntity": "partner_api.Hop1Omitted@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "partner_api.Hop2Public.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "taxId": {
+              "type": "string"
+            },
+            "maskedTax": {}
+          },
+          "required": [
+            "supplierId",
+            "taxId",
+            "maskedTax"
+          ]
+        },
+        "partner_api.SecretFiltered.v1": {
+          "type": "object",
+          "title": "SecretFiltered",
+          "x-modelable": {
+            "domain": "partner_api",
+            "name": "SecretFiltered",
+            "kind": "projection",
+            "sourceEntity": "suppliers.Supplier@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "partner_api.SecretFiltered.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "legalName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "supplierId",
+            "legalName"
+          ]
+        },
+        "suppliers.SupplierEvent.v1": {
+          "type": "object",
+          "title": "SupplierEvent",
+          "x-modelable": {
+            "domain": "suppliers",
+            "name": "SupplierEvent",
+            "kind": "event",
+            "sourceEntity": "suppliers.Supplier@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "suppliers.SupplierEvent.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid",
+              "x-modelable-field": {
+                "key": true
+              }
+            },
+            "legalName": {
+              "type": "string"
+            },
+            "taxId": {
+              "type": "string",
+              "x-modelable-field": {
+                "pii": true
+              },
+              "x-modelable-classification": "secret"
+            },
+            "contactEmail": {
+              "type": "string",
+              "x-modelable-field": {
+                "pii": true
+              },
+              "x-modelable-classification": "restricted"
+            },
+            "bankAccount": {
+              "type": "string",
+              "x-modelable-classification": "confidential"
+            }
+          },
+          "required": [
+            "supplierId",
+            "legalName",
+            "taxId",
+            "contactEmail",
+            "bankAccount"
+          ]
+        },
+        "suppliers.SupplierReply.v1": {
+          "type": "object",
+          "title": "SupplierReply",
+          "x-modelable": {
+            "domain": "suppliers",
+            "name": "SupplierReply",
+            "kind": "reply",
+            "sourceEntity": "suppliers.Supplier@1",
+            "version": 1
+          },
+          "x-modelable-por": {
+            "model": "suppliers.SupplierReply.v1",
+            "issuer": "modelable-registry.local",
+            "issuedAt": "1970-01-01T00:00:00Z"
+          },
+          "properties": {
+            "supplierId": {
+              "type": "string",
+              "format": "uuid",
+              "x-modelable-field": {
+                "key": true
+              }
+            },
+            "legalName": {
+              "type": "string"
+            },
+            "taxId": {
+              "type": "string",
+              "x-modelable-field": {
+                "pii": true
+              },
+              "x-modelable-classification": "secret"
+            },
+            "contactEmail": {
+              "type": "string",
+              "x-modelable-field": {
+                "pii": true
+              },
+              "x-modelable-classification": "restricted"
+            },
+            "bankAccount": {
+              "type": "string",
+              "x-modelable-classification": "confidential"
+            }
+          },
+          "required": [
+            "supplierId",
+            "legalName",
+            "taxId",
+            "contactEmail",
+            "bankAccount"
+          ]
+        }
+      }
+    },
+    "paths": {
+      "/partners/suppliers/{supplierId}": {
+        "get": {
+          "operationId": "getPartnerSupplier",
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/partner_api.Hop2Public.v1"
+                  }
+                }
+              }
+            }
+          },
+          "x-modelable": {
+            "domain": "partner_api",
+            "api": "PartnerLink",
+            "apiVersion": 1,
+            "name": "getPartnerSupplier"
+          },
+          "parameters": [
+            {
+              "name": "supplierId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-modelable-field": {
+                  "key": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "odcs_DowngradedView": "# @generated by Modelable\napiVersion: v3.1.0\nkind: DataContract\nid: modelable://partner_api/DowngradedView/v1\nname: partner_api.DowngradedView.v1\nversion: '1'\ndomain: partner_api\nstatus: active\ndescription:\n  purpose: Modelable projection contract for partner_api.DowngradedView@1\nschema:\n- name: DowngradedView\n  logicalType: object\n  physicalName: DowngradedView\n  properties:\n  - name: supplierId\n    logicalType: string\n    required: true\n    customProperties:\n    - property: modelableType\n      value: uuid\n    - property: modelableMapping\n      value: direct\n    - property: modelableLineage\n      value:\n      - suppliers.Supplier@1#supplierId\n    logicalTypeOptions:\n      format: uuid\n  - name: taxId\n    logicalType: string\n    required: true\n    customProperties:\n    - property: modelableType\n      value: string\n    - property: modelablePii\n      value: true\n    - property: modelableMapping\n      value: direct\n    - property: modelableLineage\n      value:\n      - suppliers.Supplier@1#taxId\n    classification: open\n  customProperties:\n  - property: modelableKind\n    value: projection\n  - property: modelableSource\n    value: suppliers.Supplier@1\nauthoritativeDefinitions:\n- url: modelable:partner_api.DowngradedView@1\n  type: modelable\ncustomProperties:\n- property: modelableRef\n  value: partner_api.DowngradedView@1\n- property: modelableKind\n  value: projection\n- property: modelableOwner\n  value: partner-team\n- property: modelableSource\n  value: suppliers.Supplier@1\n",
+  "odcs_Hop1Omitted": "# @generated by Modelable\napiVersion: v3.1.0\nkind: DataContract\nid: modelable://partner_api/Hop1Omitted/v1\nname: partner_api.Hop1Omitted.v1\nversion: '1'\ndomain: partner_api\nstatus: active\ndescription:\n  purpose: Modelable projection contract for partner_api.Hop1Omitted@1\nschema:\n- name: Hop1Omitted\n  logicalType: object\n  physicalName: Hop1Omitted\n  properties:\n  - name: supplierId\n    logicalType: string\n    required: true\n    customProperties:\n    - property: modelableType\n      value: uuid\n    - property: modelableMapping\n      value: direct\n    - property: modelableLineage\n      value:\n      - suppliers.Supplier@1#supplierId\n    logicalTypeOptions:\n      format: uuid\n  - name: taxId\n    logicalType: string\n    required: true\n    customProperties:\n    - property: modelableType\n      value: string\n    - property: modelablePii\n      value: true\n    - property: modelableMapping\n      value: direct\n    - property: modelableLineage\n      value:\n      - suppliers.Supplier@1#taxId\n    classification: secret\n  - name: maskedTax\n    logicalType: string\n    required: true\n    customProperties:\n    - property: modelableType\n      value: unknown\n    - property: modelableMapping\n      value: computed\n    - property: modelableExpression\n      value: slice(s.taxId, 0, 4)\n  customProperties:\n  - property: modelableKind\n    value: projection\n  - property: modelableSource\n    value: suppliers.Supplier@1\nauthoritativeDefinitions:\n- url: modelable:partner_api.Hop1Omitted@1\n  type: modelable\ncustomProperties:\n- property: modelableRef\n  value: partner_api.Hop1Omitted@1\n- property: modelableKind\n  value: projection\n- property: modelableOwner\n  value: partner-team\n- property: modelableSource\n  value: suppliers.Supplier@1\n",
+  "openlineage_Hop1Omitted": {
+    "eventType": "COMPLETE",
+    "eventTime": "1970-01-01T00:00:00.000Z",
+    "run": {
+      "runId": "modelable-partner_api-Hop1Omitted-v1",
+      "facets": {}
+    },
+    "job": {
+      "namespace": "modelable://partner_api",
+      "name": "compile/partner_api.Hop1Omitted.v1"
+    },
+    "inputs": [
+      {
+        "namespace": "modelable://suppliers",
+        "name": "suppliers.Supplier.v1",
+        "facets": {
+          "schema": {
+            "_producer": "https://github.com/ktjn/modelable",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-1-1/SchemaDatasetFacet.json",
+            "fields": [
+              {
+                "name": "supplierId",
+                "type": "uuid"
+              },
+              {
+                "name": "legalName",
+                "type": "string"
+              },
+              {
+                "name": "taxId",
+                "type": "string",
+                "description": "classification=secret; pii=true"
+              },
+              {
+                "name": "contactEmail",
+                "type": "string",
+                "description": "classification=restricted; pii=true"
+              },
+              {
+                "name": "bankAccount",
+                "type": "string",
+                "description": "classification=confidential"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "modelable://partner_api",
+        "name": "partner_api.Hop1Omitted.v1",
+        "facets": {
+          "schema": {
+            "_producer": "https://github.com/ktjn/modelable",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-1-1/SchemaDatasetFacet.json",
+            "fields": [
+              {
+                "name": "supplierId",
+                "type": "uuid"
+              },
+              {
+                "name": "taxId",
+                "type": "string",
+                "description": "classification=secret; pii=true"
+              },
+              {
+                "name": "maskedTax",
+                "type": "string"
+              }
+            ]
+          },
+          "columnLineage": {
+            "_producer": "https://github.com/ktjn/modelable",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json",
+            "fields": {
+              "supplierId": {
+                "inputFields": [
+                  {
+                    "namespace": "modelable://suppliers",
+                    "name": "suppliers.Supplier.v1",
+                    "field": "supplierId"
+                  }
+                ]
+              },
+              "taxId": {
+                "inputFields": [
+                  {
+                    "namespace": "modelable://suppliers",
+                    "name": "suppliers.Supplier.v1",
+                    "field": "taxId"
+                  }
+                ]
+              },
+              "maskedTax": {
+                "inputFields": [
+                  {
+                    "namespace": "modelable://suppliers",
+                    "name": "suppliers.Supplier.v1",
+                    "field": "taxId"
+                  }
+                ],
+                "transformationDescription": "slice(s.taxId, 0, 4)",
+                "transformationType": "TRANSFORMATION"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "producer": "https://github.com/ktjn/modelable",
+    "schemaURL": "https://openlineage.io/spec/1-0-5/OpenLineage.json#/definitions/RunEvent"
+  },
+  "openmetadata_partner_api": {
+    "name": "partner_api",
+    "description": null,
+    "owner": "partner-team",
+    "assets": [
+      {
+        "name": "PartnerLink",
+        "kind": "entity",
+        "version": 1,
+        "changeKind": "additive",
+        "fullyQualifiedName": "modelable.partner_api.PartnerLink.v1",
+        "fields": [
+          {
+            "name": "supplierId",
+            "type": "uuid",
+            "required": true,
+            "key": true,
+            "pii": false,
+            "classification": null,
+            "owner": null
+          }
+        ]
+      },
+      {
+        "name": "DowngradedView",
+        "kind": "projection",
+        "version": 1,
+        "fullyQualifiedName": "modelable.partner_api.DowngradedView.v1",
+        "source": {
+          "model": "suppliers.Supplier",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "s"
+        },
+        "fields": [
+          {
+            "name": "supplierId",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.supplierId",
+            "pii": false,
+            "classification": null
+          },
+          {
+            "name": "taxId",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.taxId",
+            "pii": true,
+            "classification": "open"
+          }
+        ]
+      },
+      {
+        "name": "Hop1Omitted",
+        "kind": "projection",
+        "version": 1,
+        "fullyQualifiedName": "modelable.partner_api.Hop1Omitted.v1",
+        "source": {
+          "model": "suppliers.Supplier",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "s"
+        },
+        "fields": [
+          {
+            "name": "supplierId",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.supplierId",
+            "pii": false,
+            "classification": null
+          },
+          {
+            "name": "taxId",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.taxId",
+            "pii": true,
+            "classification": "secret"
+          },
+          {
+            "name": "maskedTax",
+            "mapping": "computed",
+            "expression": "slice(s.taxId, 0, 4)",
+            "pii": false,
+            "classification": null
+          }
+        ]
+      },
+      {
+        "name": "Hop2Public",
+        "kind": "projection",
+        "version": 1,
+        "fullyQualifiedName": "modelable.partner_api.Hop2Public.v1",
+        "source": {
+          "model": "partner_api.Hop1Omitted",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "h"
+        },
+        "fields": [
+          {
+            "name": "supplierId",
+            "mapping": "direct",
+            "source": "partner_api.Hop1Omitted@1.supplierId",
+            "pii": false,
+            "classification": null
+          },
+          {
+            "name": "taxId",
+            "mapping": "direct",
+            "source": "partner_api.Hop1Omitted@1.taxId",
+            "pii": true,
+            "classification": "secret"
+          },
+          {
+            "name": "maskedTax",
+            "mapping": "direct",
+            "source": "partner_api.Hop1Omitted@1.maskedTax",
+            "pii": false,
+            "classification": null
+          }
+        ]
+      },
+      {
+        "name": "SecretFiltered",
+        "kind": "projection",
+        "version": 1,
+        "fullyQualifiedName": "modelable.partner_api.SecretFiltered.v1",
+        "source": {
+          "model": "suppliers.Supplier",
+          "version": {
+            "kind": "exact",
+            "version": 1
+          },
+          "alias": "s"
+        },
+        "fields": [
+          {
+            "name": "supplierId",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.supplierId",
+            "pii": false,
+            "classification": null
+          },
+          {
+            "name": "legalName",
+            "mapping": "direct",
+            "source": "suppliers.Supplier@1.legalName",
+            "pii": false,
+            "classification": null
+          }
+        ],
+        "where": "s.taxId == \"US-999\""
+      }
+    ],
+    "lineage": [
+      {
+        "from": "modelable.suppliers.Supplier.v1.supplierId",
+        "to": "modelable.partner_api.DowngradedView.v1.supplierId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.suppliers.Supplier.v1.taxId",
+        "to": "modelable.partner_api.DowngradedView.v1.taxId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.suppliers.Supplier.v1.supplierId",
+        "to": "modelable.partner_api.Hop1Omitted.v1.supplierId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.suppliers.Supplier.v1.taxId",
+        "to": "modelable.partner_api.Hop1Omitted.v1.taxId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.partner_api.Hop1Omitted.v1.supplierId",
+        "to": "modelable.partner_api.Hop2Public.v1.supplierId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.partner_api.Hop1Omitted.v1.taxId",
+        "to": "modelable.partner_api.Hop2Public.v1.taxId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.partner_api.Hop1Omitted.v1.maskedTax",
+        "to": "modelable.partner_api.Hop2Public.v1.maskedTax",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.suppliers.Supplier.v1.supplierId",
+        "to": "modelable.partner_api.SecretFiltered.v1.supplierId",
+        "kind": "direct"
+      },
+      {
+        "from": "modelable.suppliers.Supplier.v1.legalName",
+        "to": "modelable.partner_api.SecretFiltered.v1.legalName",
+        "kind": "direct"
+      }
+    ]
+  }
+}
