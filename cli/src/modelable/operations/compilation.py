@@ -1498,6 +1498,7 @@ def _run_compilation(
             enum_numbers=enum_numbers,
             overlay=overlay,
             rust_temporal=_configured_rust_temporal(request, workspace_root),
+            typescript_legacy_numbers=load_config(workspace_root).typescript_legacy_numbers(),
         )
     except ValueError as exc:
         raise CompilationError(str(exc)) from exc
@@ -1713,13 +1714,14 @@ def _emit_target(
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
     overlay: OverlayDocument | None = None,
     rust_temporal: str | None = None,
+    typescript_legacy_numbers: bool = False,
 ) -> list[EmittedArtifact]:
     if target == "json-schema":
         return emit_json_schema(workspace, output)
     if target == "markdown":
         return emit_markdown(workspace, output)
     if target == "typescript":
-        return emit_typescript(workspace, output)
+        return emit_typescript(workspace, output, legacy_numeric_json=True if typescript_legacy_numbers else None)
     if target == "csharp":
         return emit_csharp(workspace, output)
     if target == "java":

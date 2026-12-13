@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from os import environ
 from pathlib import Path
@@ -9,6 +10,7 @@ from modelable.compat.diff import FieldChange, compare_model_versions
 from modelable.compiler.render import render_mdl, render_model_version, render_projection_version
 from modelable.compiler.workspace import Workspace, load_workspace
 from modelable.diagnostics.model import render_diagnostic
+from modelable.emitters.base import EmittedArtifact
 from modelable.emitters.csharp import emit_csharp
 from modelable.emitters.dbt_yaml import emit_dbt_yaml
 from modelable.emitters.go import emit_go
@@ -128,7 +130,7 @@ def transform_ref_to_target(path: Path, ref: str, target: str) -> AssistantResul
     if domain is None:
         raise ValueError(f"Unknown domain: {domain_name}")
 
-    emitters = {
+    emitters: dict[str, tuple[Callable[[Workspace, Path], list[EmittedArtifact]], Path, bool]] = {
         "typescript": (emit_typescript, Path(".modelable/types"), False),
         "json-schema": (emit_json_schema, Path(".modelable/jsonschema"), True),
         "markdown": (emit_markdown, Path(".modelable/docs"), False),

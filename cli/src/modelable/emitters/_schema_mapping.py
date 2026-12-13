@@ -50,8 +50,17 @@ _INTEGER_BOUNDS: dict[str, tuple[int, int]] = {
     "i128": (-(2**127), 2**127 - 1),
 }
 
+_STRING_WIRE_INTEGERS: dict[str, str] = {
+    "u64": r"^\d+$",
+    "u128": r"^\d+$",
+    "i64": r"^-?\d+$",
+    "i128": r"^-?\d+$",
+}
+
 
 def _primitive_to_json_schema(kind: str) -> dict[str, Any]:
+    if kind in _STRING_WIRE_INTEGERS:
+        return {"type": "string", "pattern": _STRING_WIRE_INTEGERS[kind], "x-modelable-integer": kind}
     if kind in _INTEGER_BOUNDS:
         low, high = _INTEGER_BOUNDS[kind]
         return {"type": "integer", "minimum": low, "maximum": high}
@@ -182,16 +191,27 @@ def _field_to_json_schema(
         elif constraint.kind in {"pattern", "format"}:
             prop[constraint.kind] = constraint.value
 
+    is_nullable = bool(getattr(field, "nullable", False))
     json_hint = wire_targets.get("json")
-    if (
+    if json_hint is not None and json_hint.encoding == "number":
+        if isinstance(field_type, PrimitiveType) and field_type.kind in _INTEGER_BOUNDS:
+            low, high = _INTEGER_BOUNDS[field_type.kind]
+            prop["type"] = ["integer", "null"] if is_nullable else "integer"
+            prop["minimum"] = low
+            prop["maximum"] = high
+            prop.pop("pattern", None)
+            prop.pop("x-modelable-integer", None)
+        elif isinstance(field_type, DecimalType):
+            prop["type"] = ["number", "null"] if is_nullable else "number"
+            prop.pop("pattern", None)
+    elif (
         json_hint is not None
         and json_hint.encoding == "string"
         and (
-            isinstance(field_type, (DecimalType,))
-            or (isinstance(field_type, PrimitiveType) and field_type.kind == "int")
+            isinstance(field_type, DecimalType) or (isinstance(field_type, PrimitiveType) and field_type.kind == "int")
         )
     ):
-        prop["type"] = "string"
+        prop["type"] = ["string", "null"] if is_nullable else "string"
         prop.pop("format", None)
 
     return prop

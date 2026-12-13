@@ -562,12 +562,12 @@ subject_bindings:
     artifacts:
       cli/src/modelable/registry/ids.py: 042ef31bd23d3ffba671230024bda53fdd3d756b4004cab5ae4b81d915bf59e8
       cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
-      cli/src/modelable/operations/compilation.py: e6f0f90f261b3c20a0304dc53136cd6b742eaf1c1b8f3ffbcc3fa642f15e9779
+      cli/src/modelable/operations/compilation.py: 457fe42e68e7d60ed45cbfd62e5ace877e181400942d69fa7ac93ced8721dac6
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/commands/compile.py: 3abb2bde882c61e6edf4630c8380160f41140d6ff22366cc743fe8d2362c37f6
+      cli/src/modelable/commands/compile.py: 80c11b85bc1a8a60adcee1e3342261dad880ab632acc83e6dd5d3d710c57eea7
   desktop-language-and-conversation:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb

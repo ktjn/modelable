@@ -13,12 +13,17 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- **2.0.0 precision-safe JSON wire defaults & polyglot serialization (`F-006`, `F-024`):**
+  - Default `i64`, `u64`, `i128`, `u128`, and `decimal` JSON wire encoding to precision-safe `string` across JSON Schema (`x-modelable-integer`, regex integer patterns), OpenAPI, TypeScript, C# (`[JsonNumberHandling]` + `ModelableDecimalJsonConverter`), Go (`json:"...,string"`), Python (`to_json_dict`/`from_json_dict`), and Rust (`modelable_json_str`).
+  - Added opt-in TypeScript legacy numeric mode via field-level `@wire(json: "number")`, `[targets.typescript] legacy_numbers = true` in `modelable.toml`, `emit_typescript(..., legacy_numeric_json=True)`, and `modelable compile --legacy-ts-numbers`.
+  - Emitted C# `[JsonPropertyName]` and `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` (omitting non-nullable optionals while preserving explicit `null` for nullable fields), fixed Go `,omitempty` omission on non-optional nullable fields, and emitted `| null` in TypeScript.
 - **2.0.0 fail-closed governance defaults (`F-005`):** `auto projections` `reply` and `event` targets now exclude `@pii` and `@classification("confidential"|"restricted"|"secret")` fields by default; workspace validation now blocks on `missing_pii_metadata`, `missing_classification_metadata`, `lowered_classification`, `sensitive_where_filter`, and explicit `access` grant principal mismatches (`GOV` errors); `x-modelable-por` and `PortableOwnershipRecord` now include `"verified": false` on unsigned records and provide `sign_por_record` / `verify_por_record` HMAC-SHA256 helpers; `_has_entity_permission` now verifies matching grant `principal`; and `_projection_governance_facts` propagates transitive multi-hop sensitivity into plans.
 - ClickHouse SQL DDL now orders `MergeTree` projections by projected `@key` columns (`ORDER BY (<keys>)`), falling back to `ORDER BY tuple();` when no key columns exist, without an inline `-- TODO:` comment (`F-009`).
 - Removed the undocumented experimental `modelable runtime bootstrap` command, `PostgresAdapter`, and required `psycopg[binary]` runtime dependency to match the documented non-runtime product boundary.
 
 ### Fixed
 
+- Fixed `TypeShape.from_field_type` and projection shape resolution dropping `field.nullable` across Go, C#, Python, Java, and Rust emitters (`F-024`).
 - Populated `$defs` targets for `ref<>` fields in JSON Schema 2020-12 output (with recursion guards) and bounded decimal regex patterns to exact `(precision - scale, scale)` limits; fixed duplicate fixed-type definitions (`ModelableDuration`, `ModelableI128`, `ModelableU128`) and Avro union default ordering (`[T, "null"]` when non-null defaulted) (`F-007`).
 - Fixed TypeScript `ref<>` import paths for multi-word snake_case domains, escaped language keywords safely across Python, Java, and Rust (`r#...`), and generated recursive `From` implementations for nested object fields in Rust projections instead of emitting failing `Default::default()` stubs (`F-008`).
 - Resolved Postgres and ClickHouse foreign-key `ref<>` column types to the target entity `@key` column type instead of `TEXT`/`String` (`F-009`).

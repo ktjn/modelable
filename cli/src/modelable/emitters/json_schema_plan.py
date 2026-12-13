@@ -24,6 +24,12 @@ _INTEGER_BOUNDS = {
     "i64": (-(2**63), 2**63 - 1),
     "i128": (-(2**127), 2**127 - 1),
 }
+_STRING_WIRE_INTEGERS = {
+    "u64": r"^\d+$",
+    "u128": r"^\d+$",
+    "i64": r"^-?\d+$",
+    "i128": r"^-?\d+$",
+}
 
 
 def emit_json_schema_plan(
@@ -185,14 +191,27 @@ def _field_schema(
             }.get(kind)
             if key is not None:
                 prop[key] = value
+    is_nullable = bool(field.get("nullable"))
     json_hint = wire_targets.get("json")
-    if (
+    if isinstance(json_hint, dict) and json_hint.get("encoding") == "number" and field_type is not None:
+        ft_kind = str(field_type.get("kind", ""))
+        if ft_kind in _INTEGER_BOUNDS:
+            low, high = _INTEGER_BOUNDS[ft_kind]
+            prop["type"] = ["integer", "null"] if is_nullable else "integer"
+            prop["minimum"] = low
+            prop["maximum"] = high
+            prop.pop("pattern", None)
+            prop.pop("x-modelable-integer", None)
+        elif ft_kind == "decimal":
+            prop["type"] = ["number", "null"] if is_nullable else "number"
+            prop.pop("pattern", None)
+    elif (
         isinstance(json_hint, dict)
         and json_hint.get("encoding") == "string"
         and field_type is not None
         and (field_type.get("kind") == "decimal" or field_type.get("kind") == "int")
     ):
-        prop["type"] = "string"
+        prop["type"] = ["string", "null"] if is_nullable else "string"
         prop.pop("format", None)
     return prop
 
@@ -215,6 +234,8 @@ def _type_schema(
     if field_type is None:
         return {}
     kind = field_type.get("kind")
+    if isinstance(kind, str) and kind in _STRING_WIRE_INTEGERS:
+        return {"type": "string", "pattern": _STRING_WIRE_INTEGERS[kind], "x-modelable-integer": kind}
     if kind in _INTEGER_BOUNDS:
         low, high = _INTEGER_BOUNDS[kind]
         return {"type": "integer", "minimum": low, "maximum": high}

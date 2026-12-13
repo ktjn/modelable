@@ -250,13 +250,13 @@ domain types {
     assert props["a"]["minimum"] == 0
     assert props["a"]["maximum"] == 255
 
-    assert props["e"]["type"] == "integer"
-    assert props["e"]["minimum"] == 0
-    assert props["e"]["maximum"] == 2**128 - 1
+    assert props["e"]["type"] == "string"
+    assert props["e"]["pattern"] == r"^\d+$"
+    assert props["e"]["x-modelable-integer"] == "u128"
 
-    assert props["j"]["type"] == "integer"
-    assert props["j"]["minimum"] == -(2**127)
-    assert props["j"]["maximum"] == 2**127 - 1
+    assert props["j"]["type"] == "string"
+    assert props["j"]["pattern"] == r"^-?\d+$"
+    assert props["j"]["x-modelable-integer"] == "i128"
 
     Draft202012Validator.check_schema(schema)
 

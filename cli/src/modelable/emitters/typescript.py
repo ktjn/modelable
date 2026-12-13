@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -49,35 +51,56 @@ from modelable.registry.resolver import (
     resolve_ref_type,
 )
 
+_LEGACY_NUMERIC_JSON: ContextVar[bool] = ContextVar("modelable_ts_legacy_numeric_json", default=False)
 
-def emit_typescript(workspace: Workspace, out_dir: Path) -> list[EmittedArtifact]:
-    artifacts: list[EmittedArtifact] = []
-    plans = {
-        (plan["domain"], plan["projection"], plan["version"]): plan
-        for plan in build_plan_documents(workspace, schema=PLAN_V1_SCHEMA)
-    }
-    for domain in workspace.mdl.domains:
-        for decl in latest_semantic_type_declarations(domain):
-            if isinstance(decl.underlying, EnumType):
-                artifacts.append(_emit_enum_type(domain, decl, out_dir))
-        for projection in domain.enum_projections:
-            artifacts.append(_emit_enum_projection(domain, projection, out_dir))
-        for model_name, versions in domain.models.items():
-            for version in versions:
-                artifacts.append(_emit_model(domain, model_name, version, out_dir, workspace.mdl))
-        for projection_name, projection_versions in domain.projections.items():
-            for projection_version in projection_versions:
-                artifacts.append(
-                    _emit_projection(
-                        domain,
-                        projection_name,
-                        projection_version,
-                        out_dir,
-                        workspace.mdl,
-                        plans[(domain.name, projection_name, projection_version.version)],
+
+@contextmanager
+def use_legacy_numeric_json(enabled: bool | None = None) -> Iterator[None]:
+    """Select whether TypeScript emits legacy numeric types for 64/128-bit integers."""
+    if enabled is None:
+        yield
+        return
+    token = _LEGACY_NUMERIC_JSON.set(bool(enabled))
+    try:
+        yield
+    finally:
+        _LEGACY_NUMERIC_JSON.reset(token)
+
+
+def emit_typescript(
+    workspace: Workspace,
+    out_dir: Path,
+    *,
+    legacy_numeric_json: bool | None = None,
+) -> list[EmittedArtifact]:
+    with use_legacy_numeric_json(legacy_numeric_json):
+        artifacts: list[EmittedArtifact] = []
+        plans = {
+            (plan["domain"], plan["projection"], plan["version"]): plan
+            for plan in build_plan_documents(workspace, schema=PLAN_V1_SCHEMA)
+        }
+        for domain in workspace.mdl.domains:
+            for decl in latest_semantic_type_declarations(domain):
+                if isinstance(decl.underlying, EnumType):
+                    artifacts.append(_emit_enum_type(domain, decl, out_dir))
+            for projection in domain.enum_projections:
+                artifacts.append(_emit_enum_projection(domain, projection, out_dir))
+            for model_name, versions in domain.models.items():
+                for version in versions:
+                    artifacts.append(_emit_model(domain, model_name, version, out_dir, workspace.mdl))
+            for projection_name, projection_versions in domain.projections.items():
+                for projection_version in projection_versions:
+                    artifacts.append(
+                        _emit_projection(
+                            domain,
+                            projection_name,
+                            projection_version,
+                            out_dir,
+                            workspace.mdl,
+                            plans[(domain.name, projection_name, projection_version.version)],
+                        )
                     )
-                )
-    return artifacts
+        return artifacts
 
 
 def _enum_member_name(value: str) -> str:
@@ -315,6 +338,8 @@ def _emit_model(
             named_types=named_types,
             named_enum_imports=named_enum_imports,
         )
+        if getattr(field, "nullable", False):
+            field_ts = f"{field_ts} | null"
         body_lines.append(f"  {field_name}{'?' if field.optional else ''}: {field_ts};")
     body_lines.append("}")
     body_lines.append(f"export type {model_name} = {interface_name};")
@@ -391,6 +416,7 @@ def _emit_projection(
         named_imports=named_import_names,
         named_enum_imports=named_enum_import_names,
         wire_by_field={field.name: field.wire_targets().get("json") for field in version.fields},
+        legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
     )
 
 
@@ -513,13 +539,13 @@ def _type_to_ts(
     json_wire = None
     if wire_targets is not None:
         json_wire = wire_targets.get("json")
+    json_encoding = getattr(json_wire, "encoding", None) if json_wire is not None else None
+    legacy_numeric = _LEGACY_NUMERIC_JSON.get()
     if isinstance(field_type, PrimitiveType):
-        if (
-            json_wire is not None
-            and getattr(json_wire, "encoding", None) == "string"
-            and field_type.kind in {"int", "float"}
-        ):
+        if json_encoding == "string" and field_type.kind in {"int", "float"}:
             return "string"
+        if field_type.kind in {"u64", "u128", "i64", "i128"}:
+            return "number" if (legacy_numeric or json_encoding == "number") else "string"
         mapping = {
             "string": "string",
             "int": "number",
@@ -535,17 +561,13 @@ def _type_to_ts(
             "u8": "number",
             "u16": "number",
             "u32": "number",
-            "u64": "bigint",
-            "u128": "bigint",
             "i8": "number",
             "i16": "number",
             "i32": "number",
-            "i64": "bigint",
-            "i128": "bigint",
         }
         return mapping.get(field_type.kind, "unknown")
     if isinstance(field_type, DecimalType):
-        return "string"
+        return "number" if (legacy_numeric or json_encoding == "number") else "string"
     if isinstance(field_type, FixedBinaryType):
         return "string"
     if isinstance(field_type, ArrayType):
@@ -607,6 +629,7 @@ def _type_to_ts(
                     named_enum_imports=named_enum_imports,
                 )
             }"
+            f"{' | null' if field.nullable else ''}"
             for field in field_type.fields
         )
         return f"{{ {inner} }}"

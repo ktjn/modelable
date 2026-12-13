@@ -61,6 +61,11 @@ def emit_rust_projection_plan(
         if omittable:
             attrs.insert(0, "#[serde(default)]")
             attrs.insert(1, '#[serde(skip_serializing_if = "Option::is_none")]')
+        elif optional:
+            attrs.insert(0, "#[serde(default)]")
+        if isinstance(field_type, dict) and _plan_field_needs_json_str(field_type, field):
+            suffix = "::option" if optional else ""
+            attrs.append(f'#[serde(with = "modelable_json_str{suffix}")]')
         specs.append(
             {
                 "index": index,
@@ -87,6 +92,8 @@ def emit_rust_projection_plan(
         hashmap=needs_hashmap,
         extra_uses=sorted(imports),
     )
+    if _any_contains(specs, definitions, "modelable_json_str"):
+        lines.extend(_render_json_str_serde_module())
     lines.extend(_render_struct(type_name, specs))
     if schema_signature is not None:
         lines.extend(_render_schema_identity(type_name, version, schema_signature))
@@ -363,6 +370,72 @@ def _header_lines(
         lines.append("use std::collections::HashMap;")
     lines.extend([*extra_uses, ""])
     return lines
+
+
+def _plan_field_needs_json_str(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+    for ann in _mappings(field.get("annotations")):
+        if ann.get("kind") == "wire":
+            targets = ann.get("targets")
+            if (
+                isinstance(targets, dict)
+                and isinstance(targets.get("json"), dict)
+                and targets["json"].get("encoding") == "number"
+            ):
+                return False
+    kind = field_type.get("kind")
+    return kind in {"i64", "u64", "i128", "u128"} or (
+        kind == "primitive" and field_type.get("type") in {"i64", "u64", "i128", "u128"}
+    )
+
+
+def _render_json_str_serde_module() -> list[str]:
+    return [
+        "mod modelable_json_str {",
+        "    use serde::{Deserialize, Deserializer, Serializer};",
+        "    use std::fmt::Display;",
+        "    use std::str::FromStr;",
+        "",
+        "    pub fn serialize<T: Display, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {",
+        "        serializer.serialize_str(&value.to_string())",
+        "    }",
+        "",
+        "    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>",
+        "    where",
+        "        T: FromStr,",
+        "        T::Err: Display,",
+        "        D: Deserializer<'de>,",
+        "    {",
+        "        let s = String::deserialize(deserializer)?;",
+        "        T::from_str(&s).map_err(serde::de::Error::custom)",
+        "    }",
+        "",
+        "    #[allow(dead_code)]",
+        "    pub mod option {",
+        "        use super::*;",
+        "",
+        "        pub fn serialize<T: Display, S: Serializer>(",
+        "            value: &Option<T>,",
+        "            serializer: S,",
+        "        ) -> Result<S::Ok, S::Error> {",
+        "            match value {",
+        "                Some(v) => serializer.serialize_str(&v.to_string()),",
+        "                None => serializer.serialize_none(),",
+        "            }",
+        "        }",
+        "",
+        "        pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>",
+        "        where",
+        "            T: FromStr,",
+        "            T::Err: Display,",
+        "            D: Deserializer<'de>,",
+        "        {",
+        "            let opt = Option::<String>::deserialize(deserializer)?;",
+        "            opt.map(|s| T::from_str(&s).map_err(serde::de::Error::custom)).transpose()",
+        "        }",
+        "    }",
+        "}",
+        "",
+    ]
 
 
 def _render_struct(type_name: str, specs: list[dict[str, Any]]) -> list[str]:

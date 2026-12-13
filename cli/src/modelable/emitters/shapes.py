@@ -47,6 +47,7 @@ class TypeShapeField:
     name: str
     shape: TypeShape
     optional: bool = False
+    nullable: bool = False
     wire_targets: dict[str, WireTargetHint] | None = None
 
 
@@ -81,40 +82,53 @@ class TypeShape:
         return cls.from_field_type(value, optional=optional)
 
     @classmethod
-    def from_field_type(cls, field_type: FieldType, *, optional: bool = False) -> TypeShape:
+    def from_field_type(cls, field_type: FieldType, *, optional: bool = False, nullable: bool = False) -> TypeShape:
         if isinstance(field_type, PrimitiveType):
-            return cls(kind="primitive", optional=optional, ref=field_type.kind)
+            return cls(kind="primitive", optional=optional, nullable=nullable, ref=field_type.kind)
         if isinstance(field_type, DecimalType):
             return cls(
                 kind="decimal",
                 optional=optional,
+                nullable=nullable,
                 precision=field_type.precision,
                 scale=field_type.scale,
             )
         if isinstance(field_type, FixedBinaryType):
-            return cls(kind="fixed_binary", optional=optional, length=field_type.length)
+            return cls(kind="fixed_binary", optional=optional, nullable=nullable, length=field_type.length)
         if isinstance(field_type, ArrayType):
-            return cls(kind="array", optional=optional, element=cls.from_field_type(field_type.item))
+            return cls(
+                kind="array",
+                optional=optional,
+                nullable=nullable,
+                element=cls.from_field_type(field_type.item),
+            )
         if isinstance(field_type, MapType):
             return cls(
                 kind="map",
                 optional=optional,
+                nullable=nullable,
                 key=cls.from_field_type(field_type.key),
                 value=cls.from_field_type(field_type.value),
             )
         if isinstance(field_type, RefType):
-            return cls(kind="ref", optional=optional, ref=field_type.target)
+            return cls(kind="ref", optional=optional, nullable=nullable, ref=field_type.target)
         if isinstance(field_type, EnumType):
-            return cls(kind="enum", optional=optional, enum_values=tuple(field_type.values))
+            return cls(kind="enum", optional=optional, nullable=nullable, enum_values=tuple(field_type.values))
         if isinstance(field_type, ObjectType):
             return cls(
                 kind="object",
                 optional=optional,
+                nullable=nullable,
                 fields=tuple(
                     TypeShapeField(
                         name=field.name,
-                        shape=cls.from_field_type(field.type, optional=field.optional),
+                        shape=cls.from_field_type(
+                            field.type,
+                            optional=field.optional,
+                            nullable=getattr(field, "nullable", False),
+                        ),
                         optional=field.optional,
+                        nullable=getattr(field, "nullable", False),
                         wire_targets=field.wire_targets(),
                     )
                     for field in field_type.fields
@@ -124,13 +138,16 @@ class TypeShape:
             # Exact-versioned enum references ride the named-type path until
             # dedicated emitter support lands (E5+); identity is preserved in
             # the IR and signatures regardless.
-            return cls(kind="named", optional=optional, ref=field_type.name, version=field_type.version)
+            return cls(
+                kind="named", optional=optional, nullable=nullable, ref=field_type.name, version=field_type.version
+            )
         if isinstance(field_type, NamedType):
-            return cls(kind="named", optional=optional, ref=field_type.name)
+            return cls(kind="named", optional=optional, nullable=nullable, ref=field_type.name)
         if isinstance(field_type, UnionType):
             return cls(
                 kind="union",
                 optional=optional,
+                nullable=nullable,
                 discriminator=field_type.discriminator,
                 variants=tuple(
                     TypeShapeVariant(tag=variant.tag, shape=cls.from_field_type(variant.type))

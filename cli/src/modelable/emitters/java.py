@@ -97,7 +97,9 @@ def _emit_model(
 
     params: list[str] = []
     for field in version.fields:
-        shape = TypeShape.from_field_type(field.type, optional=field.optional)
+        shape = TypeShape.from_field_type(
+            field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
+        )
         java_type = _shape_to_java(
             shape,
             owner_type=type_name,

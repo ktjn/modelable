@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -241,14 +242,18 @@ def _module_filename(type_name: str) -> str:
     return f"{_snake_case(type_name)}.go"
 
 
-def _render_struct_definition(type_name: str, field_specs: list[tuple[int, str, str, bool]]) -> list[str]:
+def _render_struct_definition(
+    type_name: str, field_specs: Sequence[tuple[int, str, str, bool] | tuple[int, str, str, bool, bool]]
+) -> list[str]:
     lines = [f"type {type_name} struct {{"]
     if not field_specs:
         lines.append("}")
         return lines
-    for _, name, annotation, default_none in sorted(field_specs, key=lambda item: (item[3], item[0])):
+    for spec in sorted(field_specs, key=lambda item: (item[3], item[0])):
+        _, name, annotation, is_optional = spec[:4]
+        as_string = spec[4] if len(spec) > 4 else False
         field_name = _field_name(name)
-        tag = _json_tag(name, default_none)
+        tag = _json_tag(name, is_optional, as_string=as_string)
         lines.append(f"    {field_name} {annotation} {tag}")
     lines.append("}")
     return lines
@@ -258,9 +263,24 @@ def _field_name(value: str) -> str:
     return _pascalize(value, fallback="Field")
 
 
-def _json_tag(value: str, optional: bool) -> str:
-    suffix = ",omitempty" if optional else ""
-    return f'`json:"{value}{suffix}"`'
+def _json_tag(value: str, optional: bool, *, as_string: bool = False) -> str:
+    parts = [value]
+    if optional:
+        parts.append("omitempty")
+    if as_string:
+        parts.append("string")
+    return f'`json:"{",".join(parts)}"`'
+
+
+def _go_needs_string_tag(field_type: object, wire_targets: object) -> bool:
+    json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
+    encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    if encoding == "number":
+        return False
+    kind = getattr(field_type, "kind", None)
+    if kind in {"i64", "u64"}:
+        return True
+    return encoding == "string" and kind == "int"
 
 
 def _field_specs_from_model_fields(
@@ -276,10 +296,12 @@ def _field_specs_from_model_fields(
     mdl: MdlFile,
     current_domain: str,
     module_name: str,
-) -> list[tuple[int, str, str, bool]]:
-    specs: list[tuple[int, str, str, bool]] = []
+) -> list[tuple[int, str, str, bool, bool]]:
+    specs: list[tuple[int, str, str, bool, bool]] = []
     for index, field in enumerate(fields):
-        shape = TypeShape.from_field_type(field.type, optional=field.optional)
+        shape = TypeShape.from_field_type(
+            field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
+        )
         annotation = _shape_annotation(
             shape,
             owner_type=owner_type,
@@ -293,8 +315,8 @@ def _field_specs_from_model_fields(
             current_domain=current_domain,
             module_name=module_name,
         )
-        default_none = shape.optional or shape.nullable
-        specs.append((index, field.name, annotation, default_none))
+        as_string = _go_needs_string_tag(field.type, field.wire_targets())
+        specs.append((index, field.name, annotation, shape.optional, as_string))
     return specs
 
 
@@ -311,8 +333,8 @@ def _field_specs_from_object_fields(
     mdl: MdlFile,
     current_domain: str,
     module_name: str,
-) -> list[tuple[int, str, str, bool]]:
-    specs: list[tuple[int, str, str, bool]] = []
+) -> list[tuple[int, str, str, bool, bool]]:
+    specs: list[tuple[int, str, str, bool, bool]] = []
     for index, field in enumerate(fields):
         annotation = _shape_annotation(
             field.shape,
@@ -327,8 +349,9 @@ def _field_specs_from_object_fields(
             current_domain=current_domain,
             module_name=module_name,
         )
-        default_none = field.optional or field.shape.optional or field.shape.nullable
-        specs.append((index, field.name, annotation, default_none))
+        is_opt = field.optional or field.shape.optional
+        as_string = field.shape.kind == "primitive" and field.shape.ref in {"i64", "u64"}
+        specs.append((index, field.name, annotation, is_opt, as_string))
     return specs
 
 

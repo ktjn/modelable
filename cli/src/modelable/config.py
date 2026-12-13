@@ -68,6 +68,15 @@ class ModelableConfig:
         except ValueError as exc:
             raise ValueError(f"rust target temporal: {exc}") from exc
 
+    def typescript_legacy_numbers(self) -> bool:
+        """Return whether TypeScript legacy numeric mode is enabled in configuration."""
+        configured = self.values.get("targets.typescript.legacy_numbers")
+        if configured is None:
+            return False
+        if not isinstance(configured.value, bool):
+            raise ValueError("[targets.typescript].legacy_numbers must be a boolean")
+        return configured.value
+
     def blocked_registry_actions(self) -> tuple[str, ...]:
         configured = self.values.get("registry.blocked_actions")
         if configured is None:
@@ -158,6 +167,14 @@ def load_config(path: str | Path) -> ModelableConfig:
                 raise ValueError(f"[[target]] 'temporal' is only supported for the rust target, not {target_name!r}")
             values["targets.rust.temporal"] = ConfigValue(
                 target_values["temporal"], f"{config_path} [[target]] ({target_name})"
+            )
+        if "legacy_numbers" in target_values:
+            if target_name != "typescript":
+                raise ValueError(
+                    f"[[target]] 'legacy_numbers' is only supported for the typescript target, not {target_name!r}"
+                )
+            values["targets.typescript.legacy_numbers"] = ConfigValue(
+                target_values["legacy_numbers"], f"{config_path} [[target]] ({target_name})"
             )
     return ModelableConfig(config_path, values)
 

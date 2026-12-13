@@ -26,5 +26,9 @@ def projection_field_shape(field: Any, projection: ProjectionVersion, mdl: MdlFi
         return None
     for source_field in resolved.version.fields:
         if source_field.name == field.mapping.source_field and hasattr(source_field, "type"):
-            return TypeShape.from_field_type(source_field.type, optional=getattr(source_field, "optional", False))
+            return TypeShape.from_field_type(
+                source_field.type,
+                optional=getattr(source_field, "optional", False),
+                nullable=getattr(source_field, "nullable", False),
+            )
     return None
