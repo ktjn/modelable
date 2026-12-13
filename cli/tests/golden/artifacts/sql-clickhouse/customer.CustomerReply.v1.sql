@@ -13,4 +13,4 @@ CREATE TABLE IF NOT EXISTS customer_reply
     updated_at Nullable(DateTime64(9)),
     INDEX idx_by_status (status) TYPE bloom_filter GRANULARITY 1
 ) ENGINE = MergeTree()
-ORDER BY tuple(); -- TODO: set ORDER BY for production use
+ORDER BY tuple();

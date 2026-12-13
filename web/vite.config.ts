@@ -10,7 +10,7 @@ export default defineConfig({
   publicDir: 'public',
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       scope: '/modelable/playground/',
       workbox: {
         globPatterns: [

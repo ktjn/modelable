@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import sqlite3
+import uuid
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -39,16 +41,22 @@ def build_registry(
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
     registry_path = output_path / "registry.db"
-    if registry_path.exists():
-        registry_path.unlink()
+    tmp_path = output_path / f".registry.db.{uuid.uuid4().hex}.tmp"
 
     schema = files("modelable.registry").joinpath("schema.sql").read_text(encoding="utf-8")
-    with sqlite3.connect(registry_path) as conn:
-        conn.executescript(schema)
-        _insert_workspace(conn, workspace)
-        _insert_registry_ids(conn, registry_ids)
-        conn.commit()
-    conn.close()
+    try:
+        conn = sqlite3.connect(tmp_path)
+        try:
+            conn.executescript(schema)
+            _insert_workspace(conn, workspace)
+            _insert_registry_ids(conn, registry_ids)
+            conn.commit()
+        finally:
+            conn.close()
+        os.replace(tmp_path, registry_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
     return registry_path
 

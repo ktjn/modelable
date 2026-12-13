@@ -119,19 +119,21 @@ table = "customers"
         encoding="utf-8",
     )
 
-    result = CliRunner().invoke(
-        cli,
-        [
-            "compile",
-            str(source),
-            "--target",
-            "sql-postgres",
-            "--overlay",
-            str(overlay),
-            "--out",
-            str(tmp_path / "dist"),
-        ],
-    )
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            [
+                "compile",
+                str(source),
+                "--target",
+                "sql-postgres",
+                "--overlay",
+                str(overlay),
+                "--out",
+                str(tmp_path / "dist"),
+            ],
+        )
 
     assert result.exit_code == 0, result.output
     manifest = json.loads((tmp_path / "dist" / "modelable-artifact-manifest.json").read_text(encoding="utf-8"))

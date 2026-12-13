@@ -282,6 +282,13 @@ describe('same-origin Python assets', () => {
     expect(html).toContain("base-uri 'none'");
   });
 
+  test('uses prompt PWA updates instead of autoUpdate over dirty workspaces', async () => {
+    const viteConfig = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
+
+    expect(viteConfig).toContain("registerType: 'prompt'");
+    expect(viteConfig).not.toContain("registerType: 'autoUpdate'");
+  });
+
   test('plans browser conformance assets in stable relative-name order', async () => {
     const root = await temporaryDirectory();
     const fixtures = join(root, 'fixtures');

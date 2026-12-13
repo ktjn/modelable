@@ -191,11 +191,12 @@ domain customer {
         encoding="utf-8",
     )
     out = tmp_path / "dist" / "typescript"
-
-    result = CliRunner().invoke(
-        cli,
-        ["compile", str(source), "--target", "typescript", "--out", str(out), "--usage-manifest"],
-    )
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            ["compile", str(source), "--target", "typescript", "--out", str(out), "--usage-manifest"],
+        )
 
     assert result.exit_code == 0, result.output
     usage_path = out / "modelable-usage-manifest.json"

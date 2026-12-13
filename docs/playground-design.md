@@ -721,13 +721,11 @@ Model assets must only download after user confirmation. Display expected downlo
 
 IndexedDB stores:
 
-- Workspace snapshots.
-- Editor state.
-- Cached compiler metadata.
-- Graph layouts.
-- Model download state.
+- `workspaces`: workspace source snapshots, file versions, active selection, and optional `metadata.lastAiAccept` provenance.
 
-A service worker update must not silently invalidate unsaved workspace state.
+Editor state, diagnostics, cached compiler metadata, graph layouts, and model download state are derived/memory-only; theme preference is stored in `localStorage`.
+
+A service worker update must not silently invalidate unsaved workspace state (`registerType: 'prompt'`).
 
 ## 16. Security model
 

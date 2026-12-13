@@ -179,3 +179,36 @@ def test_model_version_has_no_lifecycle_status_field():
     assert "status" not in fields
     assert "lifecycle" not in fields
     assert "change_kind" in fields
+
+
+def test_compiler_reference_target_capability_matrix_matches_codegen_targets():
+    from pathlib import Path
+
+    from modelable.emitters.targets import CODEGEN_TARGETS
+
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "compiler-reference.md").read_text(encoding="utf-8")
+    section = doc.split("## Target capability matrix", 1)[1]
+    rows: dict[str, tuple[str, tuple[str, ...], bool, bool]] = {}
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("| `"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        assert len(cells) == 5, f"Unexpected matrix row format: {line}"
+        name = cells[0].strip("`")
+        kind = cells[1].strip("`")
+        caps = tuple(sorted(part.strip().strip("`") for part in cells[2].split(",") if part.strip()))
+        compat = cells[3] == "yes"
+        overlay = cells[4] == "yes"
+        rows[name] = (kind, caps, compat, overlay)
+
+    expected = {
+        target.name: (
+            target.kind,
+            tuple(sorted(target.capabilities)),
+            target.supports_compat_check,
+            target.overlay_schema is not None,
+        )
+        for target in CODEGEN_TARGETS
+    }
+    assert rows == expected

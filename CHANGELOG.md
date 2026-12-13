@@ -8,9 +8,20 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `json-schema` and `openapi` targets now support `enum-projections` fields and reuse `$ref` definitions for enum projections.
+- `odcs`, `openmetadata`, and `markdown` targets now declare `composite-keys` support, with ordered `primaryKeyPosition` emitted in ODCS for composite keys.
+
 ### Changed
 
+- ClickHouse SQL DDL now emits clean `ORDER BY tuple();` without an inline `-- TODO:` comment.
+- Removed the undocumented experimental `modelable runtime bootstrap` command, `PostgresAdapter`, and required `psycopg[binary]` runtime dependency to match the documented non-runtime product boundary.
+
 ### Fixed
+
+- `modelable compile --target rust` and Rust projection plan rendering now admit and emit `union<discriminator>` fields instead of rejecting them at target capability admission.
+- `LocalRegistry.push`/`pull` and `build_registry` now write via sibling temp files + `os.replace`, and `RegistryIdLock` verifies ownership tokens before reclaiming stale lock files.
+- Playground workspace persistence now flushes pending debounced edits on unmount, and Vite PWA updates use `registerType: 'prompt'` so updates never reload over unsaved edits.
+- Guarded the Python 3.14 `pygls` `asyncio.iscoroutinefunction` compatibility shim in `modelable.lsp.server` so the CLI and LSP import cleanly under `pygls 3.0+` as well as `pygls 2.x`.
 
 ## [1.16.0] - 2026-11-17
 

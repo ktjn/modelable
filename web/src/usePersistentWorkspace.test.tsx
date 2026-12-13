@@ -304,3 +304,29 @@ test('a dirty tab is flagged memory-only when another tab saves newer', async ()
     vi.unstubAllGlobals();
   }
 });
+
+test('flushes a pending debounced save on unmount', async () => {
+  vi.useFakeTimers();
+  const { repository, loadRequest } = deferredRepository();
+  const { result, unmount } = renderHook(() =>
+    usePersistentWorkspace({
+      repository,
+      defaultWorkspace,
+      debounceMs: 5000,
+    }),
+  );
+  loadRequest.resolve({ status: 'ready', workspace: defaultWorkspace });
+  await act(async () => Promise.resolve());
+
+  const edited = mutateWorkspace(defaultWorkspace, {
+    type: 'update',
+    path: 'main.mdl',
+    content: 'domain flushed {}',
+  });
+  act(() => result.current.replace(edited));
+  expect(repository.save).not.toHaveBeenCalled();
+
+  unmount();
+  expect(repository.save).toHaveBeenCalledTimes(1);
+  expect(repository.save).toHaveBeenCalledWith(edited);
+});

@@ -1,11 +1,10 @@
-# Critical-path coverage ratchet baseline (Slice G1).
-# Each line is "path/from/repo/root.py: minimum-line-coverage-percent".
+# Critical-path coverage ratchet baseline.
+# Each line is "path/from/cli/root.py: minimum-line-coverage-percent".
 # CI fails if a listed file's coverage drops below its baseline (with a
 # small floating-point tolerance). Improve a number here as coverage grows;
 # do not lower a number to make a change pass.
 #
-# Files are grouped by the correction-plan protection category they cover
-# (docs/correction-and-capability-plan.md, Slice G1):
+# Files are grouped by critical compiler/platform surface:
 
 # Model and projection compatibility
 src/modelable/compat/checker.py: 96.27
@@ -34,3 +33,13 @@ src/modelable/compat/policy.py: 100.0
 src/modelable/emitters/protobuf.py: 92.90
 src/modelable/emitters/grpc.py: 96.59
 src/modelable/commands/validate_compat.py: 100.0
+
+# Compilation transactions and extension host
+src/modelable/operations/compilation.py: 91.98
+src/modelable/operations/file_transaction.py: 85.66
+src/modelable/extension_host.py: 74.29
+
+# Snapshots, browser facade, and language server
+src/modelable/registry/snapshot.py: 85.97
+src/modelable/browser/api.py: 80.33
+src/modelable/lsp/server.py: 62.56

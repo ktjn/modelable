@@ -1,0 +1,13 @@
+
+ RUN  v4.1.10 C:/git/modelable/web
+
+ ✓ src/workspace.test.ts (14 tests) 13ms
+ ✓ src/workspace-repository.test.ts (4 tests) 10ms
+ ✓ src/WorkspaceRecovery.test.tsx (1 test) 103ms
+ ✓ src/usePersistentWorkspace.test.tsx (10 tests) 868ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  07:58:47
+   Duration  2.09s (transform 100ms, setup 55ms, import 434ms, tests 995ms, environment 1.80s)
+

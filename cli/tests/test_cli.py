@@ -1358,3 +1358,10 @@ def test_compile_package_flag_rejected_for_non_rust_target(tmp_path):
 
     assert result.exit_code != 0
     assert "--target rust" in result.output
+
+
+def test_runtime_command_is_not_registered():
+    result = CliRunner().invoke(cli, ["runtime"])
+
+    assert result.exit_code != 0
+    assert "No such command 'runtime'" in result.output

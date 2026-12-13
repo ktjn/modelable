@@ -34,6 +34,11 @@ from modelable.planner.protocol import PLAN_V1_SCHEMA
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _isolate_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+
 def write_workspace(tmp_path: Path, text: str | None = None) -> Path:
     source = tmp_path / "workspace.mdl"
     source.write_text(
@@ -62,13 +67,14 @@ domain platform {
 
 
 def request_for(tmp_path: Path, source: Path, target: str, **kwargs: object) -> CompilationRequest:
+    kwargs.setdefault("enum_numbers_path", tmp_path / "enum-numbers.lock")
     return CompilationRequest(
         source=source,
         target=target,
         out_dir=tmp_path / "generated" / target,
         registry_path=str(tmp_path / ".modelable" / "registry.db"),
         registry_ids_path=tmp_path / "registry-ids.lock",
-        **kwargs,
+        **kwargs,  # type: ignore[arg-type]
     )
 
 
@@ -117,7 +123,7 @@ domain platform {
 }
 """,
     )
-    request = request_for(tmp_path, source, "json-schema")
+    request = request_for(tmp_path, source, "markdown")
 
     with pytest.raises(CompilationDiagnosticsError, match="enum-projection-typed fields"):
         CompilationService().execute_direct(request)
@@ -242,7 +248,7 @@ domain platform {
 }
 """,
     )
-    request = request_for(tmp_path, source, "json-schema")
+    request = request_for(tmp_path, source, "markdown")
 
     with pytest.raises(CompilationDiagnosticsError, match="enum-projection-typed fields"):
         CompilationService().execute_direct(request)
@@ -270,7 +276,7 @@ domain platform {
 }
 """,
     )
-    request = request_for(tmp_path, source, "rust")
+    request = request_for(tmp_path, source, "typescript")
 
     with pytest.raises(CompilationError, match="required capability 'unions'"):
         CompilationService().execute_direct(request)
@@ -346,6 +352,36 @@ def test_apply_rejects_stale_destination_inputs(
         service.apply(pending, confirmation=confirmation_for(pending))
 
     assert destination.read_bytes() == b"concurrent change"
+    assert not pending.staging_dir.exists()
+
+
+def test_apply_rejects_stale_enum_numbers_ledger(tmp_path: Path) -> None:
+    source = write_workspace(
+        tmp_path,
+        """
+domain orders {
+  owner: "orders-team"
+  semantic OrderStatus @ 1 (additive): enum(pending, active)
+  entity Order @ 1 (additive) {
+    @key id: uuid
+    status: OrderStatus @ 1
+  }
+}
+""",
+    )
+    service = CompilationService(temp_root=tmp_path.parent)
+    pending = service.preview(
+        CompilationRequest(source=source, target="rust", out_dir=Path("generated/rust")),
+        policy=CompilationPolicy.conversation(),
+    )
+    enum_ledger = next(item.destination for item in pending.files if item.category == "enum_numbers")
+    enum_ledger.parent.mkdir(parents=True, exist_ok=True)
+    enum_ledger.write_text('{"concurrent": "edit"}\n', encoding="utf-8")
+
+    with pytest.raises(StaleCompilationError, match="enum numbers"):
+        service.apply(pending, confirmation=confirmation_for(pending))
+
+    assert enum_ledger.read_text(encoding="utf-8") == '{"concurrent": "edit"}\n'
     assert not pending.staging_dir.exists()
 
 

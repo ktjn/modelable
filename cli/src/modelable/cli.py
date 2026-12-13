@@ -24,7 +24,6 @@ from modelable.commands.package import register_package_commands
 from modelable.commands.plan import register_plan_commands
 from modelable.commands.query import register_query_commands
 from modelable.commands.registry import register_registry_commands
-from modelable.commands.runtime import register_runtime_commands
 from modelable.commands.scenario import register_scenario_commands
 from modelable.commands.spec import register_spec_commands
 from modelable.commands.sync import register_sync_commands
@@ -66,7 +65,6 @@ register_lsp_commands(cli)
 register_llm_commands(cli)
 register_codegen_commands(cli)
 register_scenario_commands(cli)
-register_runtime_commands(cli)
 register_registry_commands(cli)
 register_apicurio_commands(cli)
 register_spec_commands(cli)

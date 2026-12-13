@@ -262,7 +262,13 @@ def _type_schema(
             return {"$ref": f"#/$defs/{definition}"}
         return {"type": "string"}
     if kind == "named":
+        values = field_type.get("values")
         name = _string(field_type, "name")
+        if isinstance(values, list):
+            domain = field_type.get("declaring_domain")
+            definition = _definition_name([domain, name] if isinstance(domain, str) else [name])
+            definitions.setdefault(definition, {"title": name, "type": "string", "enum": values})
+            return {"$ref": f"#/$defs/{definition}"}
         definition = _definition_name([name])
         definitions.setdefault(definition, {"title": name, "type": "object", "x-modelable-field": {"namedType": name}})
         return {"$ref": f"#/$defs/{definition}"}

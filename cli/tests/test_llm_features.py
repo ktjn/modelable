@@ -1720,7 +1720,7 @@ domain payments {
     )
 
     with pytest.raises(ValueError, match=r"does not support required capability 'unions'"):
-        transform_ref_to_target(tmp_path, "payments.Payment@1", "rust")
+        transform_ref_to_target(tmp_path, "payments.Payment@1", "typescript")
 
 
 def test_transform_go(tmp_path):

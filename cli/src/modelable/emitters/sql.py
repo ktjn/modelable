@@ -148,7 +148,7 @@ def _emit_projection_ddl(
         lines.append("(")
         lines.append(",\n".join([*columns, *index_clauses]))
         lines.append(") ENGINE = MergeTree()")
-        lines.append("ORDER BY tuple(); -- TODO: set ORDER BY for production use")
+        lines.append("ORDER BY tuple();")
 
     text = "\n".join(lines) + "\n"
     return EmittedArtifact(

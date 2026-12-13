@@ -16,4 +16,4 @@ CREATE TABLE IF NOT EXISTS customer_db
     INDEX idx_by_email (email) TYPE bloom_filter GRANULARITY 1,
     INDEX idx_by_status (status) TYPE bloom_filter GRANULARITY 1
 ) ENGINE = MergeTree()
-ORDER BY tuple(); -- TODO: set ORDER BY for production use
+ORDER BY tuple();

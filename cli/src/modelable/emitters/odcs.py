@@ -65,7 +65,17 @@ def _emit_model(
 ) -> EmittedArtifact:
     artifact_id = _artifact_id(domain.name, model_name, version.version)
     ref = f"{domain.name}.{model_name}@{version.version}"
-    properties = [_model_property(field, mdl, domain.name) for field in version.fields]
+    key_positions = {field.name: idx for idx, field in enumerate((f for f in version.fields if f.is_key), start=1)}
+    composite_keys = len(key_positions) > 1
+    properties = [
+        _model_property(
+            field,
+            mdl,
+            domain.name,
+            key_position=key_positions[field.name] if composite_keys and field.is_key else None,
+        )
+        for field in version.fields
+    ]
     custom_properties = _base_custom_properties(domain, ref, version.model_kind.value)
     custom_properties["modelableChangeKind"] = version.change_kind.value
 
@@ -116,10 +126,14 @@ def _contract_document(
     }
 
 
-def _model_property(field: FieldDef, mdl: MdlFile, current_domain: str) -> dict[str, Any]:
+def _model_property(
+    field: FieldDef, mdl: MdlFile, current_domain: str, *, key_position: int | None = None
+) -> dict[str, Any]:
     prop = _field_property(field.name, field.type, mdl, current_domain, required=not field.optional)
     if field.is_key:
         prop["primaryKey"] = True
+        if key_position is not None:
+            prop["primaryKeyPosition"] = key_position
     _apply_governance(prop, field.is_pii, field.classification.value if field.classification else None, _owner(field))
     return prop
 

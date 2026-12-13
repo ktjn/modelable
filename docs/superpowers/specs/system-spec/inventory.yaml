@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=./schema.json
-# Observed intake at Modelable 0fead232; dependency/data discovery is incomplete.
+# Observed intake refreshed at Modelable 1.16.0 (5c82de6f); dependency/data discovery is incomplete.
 system:
   id: modelable-product
-  version: "1.15.1"
+  version: "1.16.0"
   status: draft
   external_sources:
     - user-mdl-workspaces
@@ -23,7 +23,7 @@ capabilities:
   - {id: vscode-model-authoring, version: "1.0", status: draft}
 components:
   - id: semantic-toolchain
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [local-contract-toolchain]
     source_paths:
       - cli/src/modelable/compiler
@@ -34,27 +34,27 @@ components:
       - cli/src/modelable/registry
       - cli/src/modelable/operations
   - id: native-cli
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [native-command-workflows]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/llm, cli/src/modelable/specs]
   - id: desktop-language-server
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [desktop-language-and-conversation]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/lsp, cli/src/modelable/language]
   - id: browser-facade
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [browser-compiler-api]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/browser, cli/browser]
   - id: browser-playground
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [playground-workspace]
     requires: [browser-compiler-api]
     source_paths: [web/src, web/package.json]
   - id: vscode-extension
-    version: "1.15.1"
+    version: "1.16.0"
     provides: [vscode-model-authoring]
     requires: [desktop-language-and-conversation]
     source_paths: [vscode/extension.js, vscode/package.json]

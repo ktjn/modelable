@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'formal/**'
+      - 'docs/superpowers/specs/system-spec/evidence/formal/**'
+      - 'cli/src/modelable/operations/compilation.py'
+      - 'cli/src/modelable/operations/file_transaction.py'
+      - 'cli/src/modelable/registry/ids.py'
+      - 'cli/src/modelable/registry/enum_numbers.py'
       - '.github/scripts/run_tla_verification.py'
       - '.github/workflows/formal-verification.yml'
   push:
@@ -11,6 +16,11 @@ on:
       - main
     paths:
       - 'formal/**'
+      - 'docs/superpowers/specs/system-spec/evidence/formal/**'
+      - 'cli/src/modelable/operations/compilation.py'
+      - 'cli/src/modelable/operations/file_transaction.py'
+      - 'cli/src/modelable/registry/ids.py'
+      - 'cli/src/modelable/registry/enum_numbers.py'
       - '.github/scripts/run_tla_verification.py'
       - '.github/workflows/formal-verification.yml'
   workflow_dispatch:

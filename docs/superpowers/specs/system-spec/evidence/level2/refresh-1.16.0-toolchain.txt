@@ -1,0 +1,6 @@
+......................sss...................                             [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_file_transaction.py:290: POSIX file metadata semantics
+SKIPPED [1] tests\test_file_transaction.py:308: POSIX file metadata semantics
+SKIPPED [1] tests\test_file_transaction.py:333: POSIX file metadata semantics
+41 passed, 3 skipped in 1.16s

@@ -290,3 +290,37 @@ assert emit_openmetadata_projection_plan
     env["PYTHONPATH"] = str(source_root)
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
+
+
+def test_compile_openmetadata_preserves_composite_keys_in_order(tmp_path: Path) -> None:
+    import json
+
+    from click.testing import CliRunner
+
+    from modelable.cli import cli
+
+    mdl = tmp_path / "orders.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity OrderLine @ 1 (additive) {
+    @key tenantId: uuid
+    @key orderId: uuid
+    quantity: int
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "dist"
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(mdl), "--target", "openmetadata", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    data = json.loads((out / "orders.openmetadata.json").read_text(encoding="utf-8"))
+    order_line = next(a for a in data["assets"] if a["name"] == "OrderLine")
+    keys = [(f["name"], f["key"]) for f in order_line["fields"]]
+    assert keys == [("tenantId", True), ("orderId", True), ("quantity", False)]

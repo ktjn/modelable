@@ -15,6 +15,7 @@ from modelable.parser.ir import (
     ClassificationLevel,
     ComputedMapping,
     DirectMapping,
+    EnumProjectionDecl,
     EnumRefType,
     EnumType,
     FieldDef,
@@ -342,29 +343,40 @@ def _field_type_document(field_type: FieldType, mdl: MdlFile, current_domain: st
                 current_domain,
                 field_type.name,
                 exact_version=field_type.version,
-                include_enum_projections=False,
+                include_enum_projections=True,
             )
         except LookupError:
             return document
         declaring_domain = resolved.domain_name
-        declaration = cast(SemanticTypeDecl, resolved.declaration)
-        if isinstance(declaration.underlying, EnumType):
-            document["values"] = list(declaration.underlying.values)
+        if isinstance(resolved.declaration, EnumProjectionDecl):
+            document["values"] = list(resolved.declaration.members)
+            document["declaring_domain"] = declaring_domain
+        elif isinstance(resolved.declaration, SemanticTypeDecl) and isinstance(
+            resolved.declaration.underlying, EnumType
+        ):
+            document["values"] = list(resolved.declaration.underlying.values)
             document["declaring_domain"] = declaring_domain
     if isinstance(field_type, NamedType):
         semantic_declaration: SemanticTypeDecl | None = None
+        enum_projection_declaration: EnumProjectionDecl | None = None
         try:
             resolved = resolve_named_declaration(
                 mdl,
                 current_domain,
                 field_type.name,
-                include_enum_projections=False,
+                include_enum_projections=True,
             )
             declaring_domain = resolved.domain_name
-            semantic_declaration = cast(SemanticTypeDecl, resolved.declaration)
+            if isinstance(resolved.declaration, EnumProjectionDecl):
+                enum_projection_declaration = resolved.declaration
+            else:
+                semantic_declaration = cast(SemanticTypeDecl, resolved.declaration)
         except LookupError:
             declaring_domain = current_domain
-        if semantic_declaration is not None:
+        if enum_projection_declaration is not None:
+            document["values"] = list(enum_projection_declaration.members)
+            document["declaring_domain"] = declaring_domain
+        elif semantic_declaration is not None:
             document["resolved_underlying_type"] = _field_type_document(
                 semantic_declaration.underlying, mdl, declaring_domain
             )

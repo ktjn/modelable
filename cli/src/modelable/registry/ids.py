@@ -47,7 +47,7 @@ class RegistryIdLock:
                 time.sleep(self.poll_interval)
             else:
                 try:
-                    os.write(descriptor, f"{os.getpid()}\n".encode())
+                    os.write(descriptor, f"{os.getpid()}\n{uuid.uuid4().hex}\n".encode())
                     os.fsync(descriptor)
                 finally:
                     os.close(descriptor)
@@ -74,12 +74,15 @@ class RegistryIdLock:
 
     def _reclaim_stale_lock(self) -> bool:
         try:
-            pid = int(self.lock_path.read_text(encoding="utf-8").splitlines()[0])
+            raw = self.lock_path.read_text(encoding="utf-8")
+            pid = int(raw.splitlines()[0])
         except OSError, ValueError, IndexError:
             return False
         if _process_alive(pid):
             return False
         try:
+            if self.lock_path.read_text(encoding="utf-8") != raw:
+                return False
             self.lock_path.unlink()
         except FileNotFoundError:
             pass
