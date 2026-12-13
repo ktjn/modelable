@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _DOMAIN = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
-_PATH_SEGMENT = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*(?:\[\]|\{\}|\{key\})?|\[\]|\{\}|\{key\})$")
+_PATH_SEGMENT = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_-]*(?:\[\]|\{\}|\{key\})?|\[\]|\{\}|\{key\})$")
 
 
 @dataclass(frozen=True)

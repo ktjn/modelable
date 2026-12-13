@@ -118,6 +118,10 @@ def _build_selection_clause(mode: Literal["pick", "omit"], items: list[object]) 
     )
 
 
+_OPTIONAL_MARKER = object()
+_NULLABLE_MARKER = object()
+
+
 class MdlTransformer(Transformer[list[object], Any]):
     def start(self, items: list[object]) -> MdlFile:
         domains: list[DomainDef] = []
@@ -272,16 +276,20 @@ class MdlTransformer(Transformer[list[object], Any]):
         return ("model", (name, model_version))
 
     def model_header(self, items: list[object]) -> tuple[str, int, ChangeKind, bool]:
-        if len(items) == 1 and isinstance(items[0], tuple):
-            h = items[0]
-            return (
-                "model_header",
-                int(h[1]) if len(h) > 1 else 0,
-                h[2] if len(h) > 2 and isinstance(h[2], ChangeKind) else ChangeKind.additive,
-                True,
-            )
+        if len(items) == 1:
+            only = items[0]
+            if isinstance(only, tuple):
+                return (
+                    "model_header",
+                    int(only[1]) if len(only) > 1 else 0,
+                    only[2] if len(only) > 2 and isinstance(only[2], ChangeKind) else ChangeKind.additive,
+                    True,
+                )
+            if isinstance(only, ChangeKind):
+                return ("model_header", 0, only, True)
+            return ("model_header", int(str(only)), ChangeKind.additive, False)
         if len(items) == 2:
-            v = int(items[0]) if isinstance(items[0], (int, str)) else 0
+            v = int(str(items[0]))
             ck = items[1] if isinstance(items[1], ChangeKind) else ChangeKind.additive
             return ("model_header", v, ck, True)
         return ("model_header", 0, ChangeKind.additive, False)
@@ -493,15 +501,16 @@ class MdlTransformer(Transformer[list[object], Any]):
             (
                 item
                 for item in rest
-                if not isinstance(item, str) and not (isinstance(item, tuple) and item[0] == "default")
+                if item not in (_OPTIONAL_MARKER, _NULLABLE_MARKER)
+                and not isinstance(item, str)
+                and not (isinstance(item, tuple) and item[0] in ("default", "constraints"))
             ),
             None,
         )
         return FieldDef(
             name=str(rest[0]),
-            optional=any(item == "?" for item in rest),
-            nullable=sum(item == "?" for item in rest) > 1
-            or any(isinstance(item, str) and item == "nullable" for item in rest),
+            optional=any(item is _OPTIONAL_MARKER for item in rest),
+            nullable=any(item is _NULLABLE_MARKER for item in rest),
             type=type_item
             if isinstance(
                 type_item,
@@ -545,11 +554,11 @@ class MdlTransformer(Transformer[list[object], Any]):
     def constraint_false(self, _items: list[object]) -> bool:
         return False
 
-    def optional_marker(self, _items: list[object]) -> str:
-        return "?"
+    def optional_marker(self, _items: list[object]) -> object:
+        return _OPTIONAL_MARKER
 
-    def nullable_marker(self, _items: list[object]) -> str:
-        return "nullable"
+    def nullable_marker(self, _items: list[object]) -> object:
+        return _NULLABLE_MARKER
 
     def field_default(self, items: list[object]) -> tuple[str, str]:
         return ("default", str(items[0]).strip())

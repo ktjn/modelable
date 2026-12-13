@@ -605,6 +605,8 @@ def _render_signature_type(field_type: FieldType) -> str:
         return field_type.kind
     if isinstance(field_type, DecimalType):
         return f"decimal({field_type.precision}, {field_type.scale})"
+    if isinstance(field_type, FixedBinaryType):
+        return f"binary({field_type.length})"
     if isinstance(field_type, ArrayType):
         return f"array<{_render_signature_type(field_type.item)}>"
     if isinstance(field_type, MapType):

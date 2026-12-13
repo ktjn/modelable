@@ -18,6 +18,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- Guarded `LocalSourceAdapter` registry imports (`mirror/` containment), domain identifiers, SQL `binding` table names, Rust `@wire(rust.type: ...)` type expressions, and `.pkg.zip` package archive entry counts/uncompressed size ratios against path traversal, code/SQL injection, and zip-bomb expansion (`F-001`, `F-003`, `F-004`).
+- Emitted a `DEFERRED` warning for misplaced top-level `projection` declarations outside `domain {}` instead of dropping them silently, preserved explicit `@ N` version headers omitting `(additive)`/`(breaking)`, stopped field name `nullable` from implying `nullable = True`, and included `binary(N)` byte lengths in canonical SHA-256 signatures (`F-013`).
+- Updated CEL tokenization so `//` comments ignore string literals such as `"https://..."`, allowed hyphenated segments in canonical semantic paths, and converted `FacetError` exceptions into workspace diagnostics (`F-014`).
+- Indexed workspace facets once per `build_plan_documents` run (`index_workspace_facets`) instead of re-normalizing the whole workspace per plan subject (`F-019`).
 - `modelable compile --target rust` and Rust projection plan rendering now admit and emit `union<discriminator>` fields instead of rejecting them at target capability admission.
 - `LocalRegistry.push`/`pull` and `build_registry` now write via sibling temp files + `os.replace`, and `RegistryIdLock` verifies ownership tokens before reclaiming stale lock files.
 - Playground workspace persistence now flushes pending debounced edits on unmount, and Vite PWA updates use `registerType: 'prompt'` so updates never reload over unsaved edits.

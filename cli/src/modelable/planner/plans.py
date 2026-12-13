@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
-from modelable.facets import FacetSubject, FacetSubjectKind, facets_for_subject
+from modelable.facets import Facet, FacetSubject, FacetSubjectKind, index_workspace_facets
 from modelable.governance.checker import build_projection_governance_findings
 from modelable.parser.ir import (
     ArrayType,
@@ -56,11 +57,17 @@ def build_plan(
     *,
     schema: str = PLAN_V1_SCHEMA,
     workspace: Workspace | None = None,
+    facet_index: Mapping[FacetSubject, tuple[Facet, ...]] | None = None,
 ) -> PlanDocument:
     """Return the plan document dict for a single projection version."""
     if schema not in {PLAN_SCHEMA, PLAN_V1_SCHEMA}:
         raise ValueError(f"unsupported plan schema {schema!r}")
     include_facets = schema == PLAN_V1_SCHEMA
+    resolved_facet_index = (
+        facet_index
+        if facet_index is not None
+        else (index_workspace_facets(workspace) if include_facets and workspace is not None else None)
+    )
     source_block = _resolve_source_block(
         pv.source.model,
         pv.source.version,
@@ -68,6 +75,7 @@ def build_plan(
         mdl,
         workspace=workspace,
         include_facets=include_facets,
+        facet_index=resolved_facet_index,
     )
 
     joins_block = [
@@ -81,6 +89,7 @@ def build_plan(
             cardinality=join.cardinality,
             workspace=workspace,
             include_facets=include_facets,
+            facet_index=resolved_facet_index,
         )
         for join in pv.joins
     ]
@@ -114,7 +123,7 @@ def build_plan(
             subject = FacetSubject(
                 "projection_field", f"{domain_name}.{projection_name}@{pv.version}#{proj_field.name}"
             )
-            entry["facets"] = _facet_documents_for_subject(workspace, subject)
+            entry["facets"] = _facet_documents_for_subject(workspace, subject, facet_index=resolved_facet_index)
         if proj_field.annotations:
             entry["annotations"] = [
                 annotation.model_dump(mode="json", exclude_none=True) for annotation in proj_field.annotations
@@ -169,6 +178,7 @@ def _resolve_source_block(
     cardinality: str | None = None,
     workspace: Workspace | None = None,
     include_facets: bool = False,
+    facet_index: Mapping[FacetSubject, tuple[Facet, ...]] | None = None,
 ) -> dict[str, object]:
     try:
         resolved = resolve_model_ref(mdl, model_ref, version_spec)
@@ -179,7 +189,9 @@ def _resolve_source_block(
         change_kind = None
         resolved_block = None
     else:
-        resolved_block = _resolved_declaration_block(resolved, mdl, workspace=workspace, include_facets=include_facets)
+        resolved_block = _resolved_declaration_block(
+            resolved, mdl, workspace=workspace, include_facets=include_facets, facet_index=facet_index
+        )
 
     block: dict[str, object] = {
         "model": model_ref,
@@ -195,7 +207,7 @@ def _resolve_source_block(
         block["cardinality"] = cardinality
     if include_facets:
         block["facets"] = (
-            _facet_documents_for_subject(workspace, _resolved_declaration_subject(resolved))
+            _facet_documents_for_subject(workspace, _resolved_declaration_subject(resolved), facet_index=facet_index)
             if resolved_block is not None
             else []
         )
@@ -224,6 +236,7 @@ def _resolved_declaration_block(
     *,
     workspace: Workspace | None = None,
     include_facets: bool = False,
+    facet_index: Mapping[FacetSubject, tuple[Facet, ...]] | None = None,
 ) -> dict[str, object]:
     version = resolved.version
     declaration_subject = _resolved_declaration_subject(resolved)
@@ -243,7 +256,9 @@ def _resolved_declaration_block(
                 **(
                     {
                         "facets": _facet_documents_for_subject(
-                            workspace, FacetSubject("field", f"{declaration_subject.reference}#{field.name}")
+                            workspace,
+                            FacetSubject("field", f"{declaration_subject.reference}#{field.name}"),
+                            facet_index=facet_index,
                         )
                     }
                     if include_facets
@@ -276,6 +291,7 @@ def _resolved_declaration_block(
                             "facets": _facet_documents_for_subject(
                                 workspace,
                                 FacetSubject("projection_field", f"{declaration_subject.reference}#{field.name}"),
+                                facet_index=facet_index,
                             )
                         }
                         if include_facets
@@ -295,7 +311,7 @@ def _resolved_declaration_block(
         "fields": fields,
     }
     if include_facets:
-        block["facets"] = _facet_documents_for_subject(workspace, declaration_subject)
+        block["facets"] = _facet_documents_for_subject(workspace, declaration_subject, facet_index=facet_index)
     return block
 
 
@@ -304,10 +320,16 @@ def _resolved_declaration_subject(resolved: ResolvedDeclaration) -> FacetSubject
     return FacetSubject(kind, f"{resolved.domain_name}.{resolved.model_name}@{resolved.version.version}")
 
 
-def _facet_documents_for_subject(workspace: Workspace | None, subject: FacetSubject) -> list[dict[str, object]]:
+def _facet_documents_for_subject(
+    workspace: Workspace | None,
+    subject: FacetSubject,
+    *,
+    facet_index: Mapping[FacetSubject, tuple[Facet, ...]] | None = None,
+) -> list[dict[str, object]]:
     if workspace is None:
         return []
-    return facet_documents(facets_for_subject(workspace, subject))
+    resolved_index = facet_index if facet_index is not None else index_workspace_facets(workspace)
+    return facet_documents(resolved_index.get(subject, ()))
 
 
 def _field_type_document(field_type: FieldType, mdl: MdlFile, current_domain: str) -> dict[str, object]:
@@ -484,13 +506,21 @@ def _collect_revalidation_reasons(source_block: dict[str, object], joins_block: 
 def build_plan_documents(workspace: Workspace, *, schema: str = PLAN_V1_SCHEMA) -> list[PlanDocument]:
     """Build plan documents for every workspace projection."""
     documents: list[PlanDocument] = []
+    facet_index = index_workspace_facets(workspace) if schema == PLAN_V1_SCHEMA else {}
     for domain in sorted(workspace.mdl.domains, key=lambda item: item.name):
         for projection_name in sorted(domain.projections):
             for pv in sorted(domain.projections[projection_name], key=lambda item: item.version):
                 lineage = build_projection_lineage(domain.name, projection_name, pv, workspace.mdl)
                 documents.append(
                     build_plan(
-                        domain.name, projection_name, pv, lineage, workspace.mdl, schema=schema, workspace=workspace
+                        domain.name,
+                        projection_name,
+                        pv,
+                        lineage,
+                        workspace.mdl,
+                        schema=schema,
+                        workspace=workspace,
+                        facet_index=facet_index,
                     )
                 )
     return documents

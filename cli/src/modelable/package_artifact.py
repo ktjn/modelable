@@ -18,6 +18,10 @@ from modelable.package_manifest import (
 from modelable.registry.snapshot import verify_snapshot
 
 PACKAGE_ARTIFACT_SCHEMA = "modelable.package/v1"
+_MAX_ARCHIVE_ENTRIES = 10_000
+_MAX_ENTRY_BYTES = 10 * 1024 * 1024
+_MAX_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+_MAX_DECOMPRESSION_RATIO = 100
 
 
 def pack_package_artifact(manifest_path: Path, snapshot_dir: Path, output_path: Path) -> str:
@@ -75,6 +79,7 @@ def verify_package_artifact(path: Path) -> dict[str, Any]:
     """Verify and return a local package artifact's canonical manifest."""
     try:
         with zipfile.ZipFile(path, "r") as archive:
+            _validate_archive_limits(archive)
             names = archive.namelist()
             _validate_archive_names(names)
             if "manifest.json" not in names or "package-metadata.json" not in names:
@@ -207,6 +212,27 @@ def _write_archive_entry(archive: zipfile.ZipFile, name: str, content: str) -> N
     archive.writestr(info, content.encode("utf-8"))
 
 
+def _validate_archive_limits(archive: zipfile.ZipFile) -> None:
+    infos = archive.infolist()
+    if len(infos) > _MAX_ARCHIVE_ENTRIES:
+        raise ValueError(f"package artifact entry count {len(infos)} exceeds limit {_MAX_ARCHIVE_ENTRIES}")
+    total_size = 0
+    for info in infos:
+        if info.file_size > _MAX_ENTRY_BYTES:
+            raise ValueError(
+                f"package artifact entry {info.filename!r} exceeds size limit ({info.file_size} > {_MAX_ENTRY_BYTES})"
+            )
+        if info.file_size > 1024 * 1024 and (
+            info.compress_size <= 0 or (info.file_size / info.compress_size) > _MAX_DECOMPRESSION_RATIO
+        ):
+            raise ValueError(f"package artifact entry {info.filename!r} exceeds compression ratio limit")
+        total_size += info.file_size
+        if total_size > _MAX_TOTAL_UNCOMPRESSED_BYTES:
+            raise ValueError(
+                f"package artifact total uncompressed size exceeds limit ({_MAX_TOTAL_UNCOMPRESSED_BYTES})"
+            )
+
+
 def _validate_archive_names(names: list[str]) -> None:
     if len(names) != len(set(names)):
         raise ValueError("package artifact contains duplicate files")
@@ -217,7 +243,11 @@ def _validate_archive_names(names: list[str]) -> None:
 
 
 def _read_archive_json(archive: zipfile.ZipFile, name: str) -> dict[str, Any]:
-    payload = archive.read(name).decode("utf-8")
+    with archive.open(name, "r") as stream:
+        raw = stream.read(_MAX_ENTRY_BYTES + 1)
+    if len(raw) > _MAX_ENTRY_BYTES:
+        raise ValueError(f"package artifact entry {name!r} exceeds size limit ({_MAX_ENTRY_BYTES})")
+    payload = raw.decode("utf-8")
     document = json.loads(payload)
     if not isinstance(document, dict) or payload != _serialize_json(document):
         raise ValueError(f"package artifact JSON is not canonical: {name}")

@@ -44,7 +44,9 @@ class LocalSourceAdapter:
             }
             for registry in sorted(imports - loaded_registries):
                 loaded_registries.add(registry)
-                registry_path = mirror_root / registry
+                registry_path = (mirror_root / registry).resolve()
+                if not registry_path.is_relative_to(mirror_root_resolved):
+                    raise ValueError(f"registry import path escapes local mirror for {registry!r}: {registry_path}")
                 if not registry_path.is_dir():
                     raise ValueError(f"missing local registry mirror for {registry!r}: {registry_path}")
                 all_files.extend(discover_mdl_files(registry_path))

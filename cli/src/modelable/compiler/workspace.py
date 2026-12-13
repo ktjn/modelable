@@ -14,7 +14,6 @@ from modelable.expressions.cel import CelContext, FieldRef, looks_boolean, parse
 from modelable.facets import (
     Facet,
     FacetError,
-    FacetPropagationError,
     FacetRegistry,
     load_facet_document,
     load_facet_document_from_mapping,
@@ -235,7 +234,7 @@ def load_workspace_from_sources(
 def _validate_facets(workspace: Workspace) -> Workspace:
     try:
         normalize_workspace_facets(workspace)
-    except FacetPropagationError as error:
+    except FacetError as error:
         return replace(
             workspace,
             errors=[
@@ -1006,11 +1005,23 @@ def _merge_bindings(existing: list[BindingDef], incoming: list[BindingDef]) -> N
             seen.add(key)
 
 
+_SAFE_SQL_TABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,2}$")
+
+
 def _validate_bindings(merged: MdlFile) -> list[Diagnostic]:
-    """Detect binding names that appear with conflicting definitions."""
+    """Detect binding names that appear with conflicting definitions or unsafe SQL identifiers."""
     errors: list[Diagnostic] = []
     seen: dict[str, str] = {}  # name → adapter
     for b in merged.bindings:
+        if b.table is not None and not _SAFE_SQL_TABLE_RE.fullmatch(b.table):
+            errors.append(
+                Diagnostic(
+                    code="SEM",
+                    message=f"binding '{b.name}' has invalid SQL table identifier {b.table!r}",
+                    severity="error",
+                    path="<workspace>",
+                )
+            )
         if b.name in seen:
             if seen[b.name] != b.adapter:
                 errors.append(

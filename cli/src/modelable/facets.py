@@ -417,6 +417,16 @@ def facets_for_subject(workspace: Workspace, subject: FacetSubject) -> tuple[Fac
     return tuple(facet for facet in normalize_workspace_facets(workspace) if facet.subject == subject)
 
 
+def index_workspace_facets(workspace: Workspace) -> dict[FacetSubject, tuple[Facet, ...]]:
+    """Normalize workspace facets once and group them by canonical subject."""
+    if not workspace.facets:
+        return {}
+    grouped: dict[FacetSubject, list[Facet]] = {}
+    for facet in normalize_workspace_facets(workspace):
+        grouped.setdefault(facet.subject, []).append(facet)
+    return {subject: tuple(facets) for subject, facets in grouped.items()}
+
+
 def _explicit_facets_by_subject(workspace: Workspace) -> dict[FacetSubject, tuple[Facet, ...]]:
     explicit: dict[FacetSubject, list[Facet]] = {}
     seen: set[tuple[FacetSubject, FacetIdentity]] = set()

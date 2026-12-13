@@ -99,6 +99,32 @@ def _is_scalar_max_min(expression: str, match: re.Match[str]) -> bool:
     return False
 
 
+_VALID_DOMAIN_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+_RUST_WIRE_PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*(?:\s*<.*>)?$")
+
+
+def _is_safe_rust_wire_type(value: str) -> bool:
+    """Validate that a @wire(rust.type: ...) string is a single Rust type path/generic without code injection."""
+    text = value.strip()
+    if not text or text != value:
+        return False
+    if any(forbidden in text for forbidden in ("\n", "\r", ";", "{", "}", '"', "'", "\\", "//", "/*", "*/", "=")):
+        return False
+    depth = 0
+    for ch in text:
+        if ch in "<([":
+            depth += 1
+        elif ch in ">)]":
+            depth -= 1
+            if depth < 0:
+                return False
+        elif ch == "," and depth == 0:
+            return False
+    if depth != 0:
+        return False
+    return bool(_RUST_WIRE_PATH_RE.fullmatch(text))
+
+
 def validate(mdl: MdlFile) -> list[str]:
     """Return semantic validation errors. An empty list means the file is valid."""
     return [diagnostic.message for diagnostic in validate_diagnostics(mdl)]
@@ -107,6 +133,14 @@ def validate(mdl: MdlFile) -> list[str]:
 def validate_diagnostics(mdl: MdlFile, path: str | Path | None = None) -> list[Diagnostic]:
     diagnostics: list[Diagnostic] = []
     for domain in mdl.domains:
+        if not _VALID_DOMAIN_NAME_RE.fullmatch(domain.name):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"domain '{domain.name}' must be a valid identifier without path separators or traversal segments",
+                    path,
+                )
+            )
         if not domain.owner:
             diagnostics.append(
                 _diag(
@@ -643,6 +677,8 @@ def _validate_semantic_wire(
                 diagnostics.append(
                     _diag("SEM", f"{label} only supports rust.type on int and temporal underlying types", path)
                 )
+            elif not _is_safe_rust_wire_type(hint.type):
+                diagnostics.append(_diag("SEM", f"{label} has unsafe or invalid rust.type {hint.type!r}", path))
 
 
 def _validate_semantic_types(
@@ -1041,6 +1077,14 @@ def _validate_rust_wire_hint(
             _diag(
                 "SEM",
                 f"{fqn}: field '{label}' only supports rust.type on int and temporal fields",
+                path,
+            )
+        )
+    if hint.type is not None and not _is_safe_rust_wire_type(hint.type):
+        diagnostics.append(
+            _diag(
+                "SEM",
+                f"{fqn}: field '{label}' has unsafe or invalid rust.type {hint.type!r}",
                 path,
             )
         )
