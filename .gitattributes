@@ -7,3 +7,7 @@ docs/superpowers/specs/system-spec/** -text whitespace=blank-at-eol,blank-at-eof
 
 # Preserve the exact published offline toolkit payload.
 tools/system-spec/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+
+# Evidence-pinned VS Code test suite files must preserve LF bytes across Windows checkouts.
+vscode/src/test/suite/** text eol=lf
+
