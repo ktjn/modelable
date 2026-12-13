@@ -19,6 +19,7 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- Confined `FileTransaction._recover_interrupted_promotion()` journal entries and created-directory paths strictly inside the workspace root and `.modelable/plans` (`F-002`).
 - Guarded `LocalSourceAdapter` registry imports (`mirror/` containment), domain identifiers, SQL `binding` table names, Rust `@wire(rust.type: ...)` type expressions, and `.pkg.zip` package archive entry counts/uncompressed size ratios against path traversal, code/SQL injection, and zip-bomb expansion (`F-001`, `F-003`, `F-004`).
 - Emitted a `DEFERRED` warning for misplaced top-level `projection` declarations outside `domain {}` instead of dropping them silently, preserved explicit `@ N` version headers omitting `(additive)`/`(breaking)`, stopped field name `nullable` from implying `nullable = True`, and included `binary(N)` byte lengths in canonical SHA-256 signatures (`F-013`).
 - Updated CEL tokenization so `//` comments ignore string literals such as `"https://..."`, allowed hyphenated segments in canonical semantic paths, and converted `FacetError` exceptions into workspace diagnostics (`F-014`).

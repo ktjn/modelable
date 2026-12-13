@@ -310,6 +310,25 @@ class FileTransaction:
         except (ValueError, KeyError, TypeError) as error:
             raise _JournalError(f"Unreadable compilation journal {path}: {error}") from error
 
+        confined_roots = (
+            (self.workspace_root if self.workspace_root is not None else path.parents[2]).resolve(),
+            (Path(".modelable") / "plans").resolve(),
+        )
+
+        def _is_within_confined_roots(candidate: Path) -> bool:
+            resolved = candidate.resolve(strict=False)
+            return any(resolved != root and resolved.is_relative_to(root) for root in confined_roots)
+
+        for destination, temporary, backup, _content_hash in entries:
+            for candidate in (destination, temporary, *(() if backup is None else (backup,))):
+                if not _is_within_confined_roots(candidate):
+                    raise _JournalError(
+                        f"Compilation journal {path} references path outside workspace root: {candidate}"
+                    )
+        for directory in created:
+            if not _is_within_confined_roots(directory):
+                raise _JournalError(f"Compilation journal {path} references path outside workspace root: {directory}")
+
         errors: list[RollbackError] = []
         for destination, temporary, backup, content_hash in reversed(entries):
             try:
