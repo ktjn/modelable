@@ -211,13 +211,78 @@ def _header_lines(package: str, imports: set[str]) -> list[str]:
     ]
 
 
+_JAVA_KEYWORDS = frozenset(
+    {
+        "abstract",
+        "assert",
+        "boolean",
+        "break",
+        "byte",
+        "case",
+        "catch",
+        "char",
+        "class",
+        "const",
+        "continue",
+        "default",
+        "do",
+        "double",
+        "else",
+        "enum",
+        "extends",
+        "false",
+        "final",
+        "finally",
+        "float",
+        "for",
+        "goto",
+        "if",
+        "implements",
+        "import",
+        "instanceof",
+        "int",
+        "interface",
+        "long",
+        "native",
+        "new",
+        "null",
+        "package",
+        "permits",
+        "private",
+        "protected",
+        "public",
+        "record",
+        "return",
+        "sealed",
+        "short",
+        "static",
+        "strictfp",
+        "super",
+        "switch",
+        "synchronized",
+        "this",
+        "throw",
+        "throws",
+        "transient",
+        "true",
+        "try",
+        "var",
+        "void",
+        "volatile",
+        "while",
+        "yield",
+    }
+)
+
+
 def _field_name(value: str) -> str:
     parts = [part for part in re.split(r"[^A-Za-z0-9]+", value) if part]
     if not parts:
         return "field"
     first = parts[0][:1].lower() + parts[0][1:]
     tail = "".join(part[:1].upper() + part[1:] for part in parts[1:])
-    return first + tail
+    ident = first + tail
+    return f"{ident}_" if ident in _JAVA_KEYWORDS or ident[0].isdigit() else ident
 
 
 def _shape_to_java(

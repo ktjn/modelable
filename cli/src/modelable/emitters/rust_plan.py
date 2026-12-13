@@ -514,9 +514,71 @@ def _module_path(domain: str, type_name: str) -> Path:
     return Path(*[part.lower() for part in re.split(r"[^A-Za-z0-9]+", domain) if part]) / f"{_snake_case(type_name)}.rs"
 
 
+_RUST_RAW_KEYWORDS = frozenset(
+    {
+        "abstract",
+        "as",
+        "async",
+        "await",
+        "become",
+        "box",
+        "break",
+        "const",
+        "continue",
+        "do",
+        "dyn",
+        "else",
+        "enum",
+        "extern",
+        "false",
+        "final",
+        "fn",
+        "for",
+        "gen",
+        "if",
+        "impl",
+        "in",
+        "let",
+        "loop",
+        "macro",
+        "match",
+        "mod",
+        "move",
+        "mut",
+        "override",
+        "priv",
+        "pub",
+        "ref",
+        "return",
+        "static",
+        "struct",
+        "trait",
+        "true",
+        "try",
+        "type",
+        "typeof",
+        "unsafe",
+        "unsized",
+        "use",
+        "virtual",
+        "where",
+        "while",
+        "yield",
+    }
+)
+_RUST_PATH_KEYWORDS = frozenset({"crate", "self", "super", "Self"})
+
+
 def _field_name(value: str) -> str:
     value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
-    return re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_").lower() or "field"
+    ident = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_").lower() or "field"
+    if ident in _RUST_PATH_KEYWORDS:
+        return f"{ident}_"
+    if ident in _RUST_RAW_KEYWORDS:
+        return f"r#{ident}"
+    if ident[0].isdigit():
+        return f"_{ident}"
+    return ident
 
 
 def _enum_member_name(value: str) -> str:

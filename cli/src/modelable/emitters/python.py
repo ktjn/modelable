@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import keyword
 import re
 from pathlib import Path
 from typing import Any
@@ -262,13 +263,20 @@ def _emit_enum_artifact(
     )
 
 
+def _field_name(value: str) -> str:
+    ident = re.sub(r"[^A-Za-z0-9_]", "_", value)
+    if not ident or ident[0].isdigit():
+        ident = f"_{ident}"
+    return f"{ident}_" if keyword.iskeyword(ident) else ident
+
+
 def _render_dataclass_definition(type_name: str, field_specs: list[tuple[int, str, str, bool]]) -> list[str]:
     lines = ["@dataclass(frozen=True, slots=True)", f"class {type_name}:"]
     if not field_specs:
         lines.append("    pass")
         return lines
     for _, name, annotation, default_none in sorted(field_specs, key=lambda item: (item[3], item[0])):
-        line = f"    {name}: {annotation}"
+        line = f"    {_field_name(name)}: {annotation}"
         if default_none:
             line += " = None"
         lines.append(line)

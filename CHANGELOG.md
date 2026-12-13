@@ -14,11 +14,14 @@ releases could contain breaking changes when called out explicitly.
 ### Changed
 
 - **2.0.0 fail-closed governance defaults (`F-005`):** `auto projections` `reply` and `event` targets now exclude `@pii` and `@classification("confidential"|"restricted"|"secret")` fields by default; workspace validation now blocks on `missing_pii_metadata`, `missing_classification_metadata`, `lowered_classification`, `sensitive_where_filter`, and explicit `access` grant principal mismatches (`GOV` errors); `x-modelable-por` and `PortableOwnershipRecord` now include `"verified": false` on unsigned records and provide `sign_por_record` / `verify_por_record` HMAC-SHA256 helpers; `_has_entity_permission` now verifies matching grant `principal`; and `_projection_governance_facts` propagates transitive multi-hop sensitivity into plans.
-- ClickHouse SQL DDL now emits clean `ORDER BY tuple();` without an inline `-- TODO:` comment.
+- ClickHouse SQL DDL now orders `MergeTree` projections by projected `@key` columns (`ORDER BY (<keys>)`), falling back to `ORDER BY tuple();` when no key columns exist, without an inline `-- TODO:` comment (`F-009`).
 - Removed the undocumented experimental `modelable runtime bootstrap` command, `PostgresAdapter`, and required `psycopg[binary]` runtime dependency to match the documented non-runtime product boundary.
 
 ### Fixed
 
+- Populated `$defs` targets for `ref<>` fields in JSON Schema 2020-12 output (with recursion guards) and bounded decimal regex patterns to exact `(precision - scale, scale)` limits; fixed duplicate fixed-type definitions (`ModelableDuration`, `ModelableI128`, `ModelableU128`) and Avro union default ordering (`[T, "null"]` when non-null defaulted) (`F-007`).
+- Fixed TypeScript `ref<>` import paths for multi-word snake_case domains, escaped language keywords safely across Python, Java, and Rust (`r#...`), and generated recursive `From` implementations for nested object fields in Rust projections instead of emitting failing `Default::default()` stubs (`F-008`).
+- Resolved Postgres and ClickHouse foreign-key `ref<>` column types to the target entity `@key` column type instead of `TEXT`/`String` (`F-009`).
 - Confined `FileTransaction._recover_interrupted_promotion()` journal entries and created-directory paths strictly inside the workspace root and `.modelable/plans` (`F-002`).
 - Guarded `LocalSourceAdapter` registry imports (`mirror/` containment), domain identifiers, SQL `binding` table names, Rust `@wire(rust.type: ...)` type expressions, and `.pkg.zip` package archive entry counts/uncompressed size ratios against path traversal, code/SQL injection, and zip-bomb expansion (`F-001`, `F-003`, `F-004`).
 - Emitted a `DEFERRED` warning for misplaced top-level `projection` declarations outside `domain {}` instead of dropping them silently, preserved explicit `@ N` version headers omitting `(additive)`/`(breaking)`, stopped field name `nullable` from implying `nullable = True`, and included `binary(N)` byte lengths in canonical SHA-256 signatures (`F-013`).

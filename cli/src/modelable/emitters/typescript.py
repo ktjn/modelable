@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -33,6 +32,7 @@ from modelable.parser.ir import (
     ProjectionVersion,
     RefType,
     SemanticTypeDecl,
+    UnionType,
     VersionExact,
     VersionMin,
     VersionPinned,
@@ -119,22 +119,6 @@ def _stable_interface_name(domain: str, name: str, version: int) -> str:
     return f"{pascalize(domain, fallback='')}{pascalize(name, fallback='')}V{version}"
 
 
-def _iface_to_artifact_id(iface_name: str) -> str:
-    """Reverse _stable_interface_name heuristically to produce an artifact id like 'address.Address.v1'."""
-    # Strip trailing Vn suffix
-    m = re.match(r"^(.+?)V(\d+)$", iface_name)
-    if not m:
-        return iface_name.lower()
-    body, ver = m.group(1), m.group(2)
-    # Re-split PascalCase token pairs into domain + model
-    parts = re.findall(r"[A-Z][a-z0-9]*", body)
-    if len(parts) >= 2:
-        domain = parts[0].lower()
-        model = "".join(parts[1:])
-        return f"{domain}.{model}.v{ver}"
-    return f"{body.lower()}.v{ver}"
-
-
 def _ref_cache_key(field_type: RefType) -> tuple[object, ...]:
     version = field_type.version
     if version is None:
@@ -150,7 +134,12 @@ def _ref_cache_key(field_type: RefType) -> tuple[object, ...]:
     return (field_type.target, None)
 
 
-def _collect_ref_imports(field_type: FieldType, mdl: MdlFile, resolved_refs: dict[tuple[object, ...], str]) -> None:
+def _collect_ref_imports(
+    field_type: FieldType,
+    mdl: MdlFile,
+    resolved_refs: dict[tuple[object, ...], str],
+    resolved_ref_artifacts: dict[str, str] | None = None,
+) -> None:
     """Recursively collect resolved RefType targets into resolved_refs, keyed by (target, version)."""
     if isinstance(field_type, RefType):
         key = _ref_cache_key(field_type)
@@ -159,15 +148,22 @@ def _collect_ref_imports(field_type: FieldType, mdl: MdlFile, resolved_refs: dic
                 resolved: ResolvedDeclaration = resolve_ref_type(field_type, mdl)
                 iface = _stable_interface_name(resolved.domain_name, resolved.model_name, resolved.version.version)
                 resolved_refs[key] = iface
+                if resolved_ref_artifacts is not None:
+                    resolved_ref_artifacts[iface] = _artifact_id(
+                        resolved.domain_name, resolved.model_name, resolved.version.version
+                    )
             except LookupError, ValueError:
                 pass
     elif isinstance(field_type, ArrayType):
-        _collect_ref_imports(field_type.item, mdl, resolved_refs)
+        _collect_ref_imports(field_type.item, mdl, resolved_refs, resolved_ref_artifacts)
     elif isinstance(field_type, MapType):
-        _collect_ref_imports(field_type.value, mdl, resolved_refs)
+        _collect_ref_imports(field_type.value, mdl, resolved_refs, resolved_ref_artifacts)
     elif isinstance(field_type, ObjectType):
         for f in field_type.fields:
-            _collect_ref_imports(f.type, mdl, resolved_refs)
+            _collect_ref_imports(f.type, mdl, resolved_refs, resolved_ref_artifacts)
+    elif isinstance(field_type, UnionType):
+        for variant in field_type.variants:
+            _collect_ref_imports(variant.type, mdl, resolved_refs, resolved_ref_artifacts)
 
 
 def _collect_named_imports(
@@ -266,12 +262,13 @@ def _emit_model(
 
     # Resolve ref<X> fields to stable interface names; collect imports.
     resolved_refs: dict[tuple[object, ...], str] = {}  # (target, version-key) → stable interface name
+    resolved_ref_artifacts: dict[str, str] = {}
     named_imports: dict[str, tuple[str, str]] = {}  # bare name → (stable iface name, artifact_id)
     named_types: dict[str, FieldType] = {}
     named_enum_imports: dict[tuple[str, int | None], tuple[str, str]] = {}
     if mdl is not None:
         for field in version.fields:
-            _collect_ref_imports(field.type, mdl, resolved_refs)
+            _collect_ref_imports(field.type, mdl, resolved_refs, resolved_ref_artifacts)
             _collect_named_imports(field.type, mdl, named_imports, named_types, domain.name, named_enum_imports)
 
     declaration_json_wire = version.wire_targets().get("json")
@@ -279,7 +276,7 @@ def _emit_model(
 
     import_lines: list[str] = []
     for iface in sorted(set(resolved_refs.values())):
-        iface_id = _iface_to_artifact_id(iface)
+        iface_id = resolved_ref_artifacts[iface]
         import_lines.append(f'import type {{ {iface} }} from "./{iface_id}";')
     for name in sorted(named_imports):
         iface, aid = named_imports[name]
@@ -357,17 +354,18 @@ def _emit_projection(
     declaration_json_wire = version.wire_targets().get("json")
     field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     resolved_refs: dict[tuple[object, ...], str] = {}
+    resolved_ref_artifacts: dict[str, str] = {}
     named_imports: dict[str, tuple[str, str]] = {}
     named_types: dict[str, FieldType] = {}
     named_enum_imports: dict[tuple[str, int | None], tuple[str, str]] = {}
     for field in version.fields:
         field_type = _resolve_projection_field_type(field, version, mdl)
         if field_type is not None:
-            _collect_ref_imports(field_type, mdl, resolved_refs)
+            _collect_ref_imports(field_type, mdl, resolved_refs, resolved_ref_artifacts)
             _collect_named_imports(field_type, mdl, named_imports, named_types, domain.name, named_enum_imports)
     import_lines = [
         f'import type {{ {iface} }} from "./{aid}";'
-        for iface, aid in [(_iface, _iface_to_artifact_id(_iface)) for _iface in sorted(set(resolved_refs.values()))]
+        for iface, aid in [(_iface, resolved_ref_artifacts[_iface]) for _iface in sorted(set(resolved_refs.values()))]
     ] + [
         f'import type {{ {iface} }} from "./{aid}";'
         for iface, aid in (named_imports[name] for name in sorted(named_imports))

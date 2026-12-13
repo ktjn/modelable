@@ -91,8 +91,10 @@ def emit_sql_projection_plan(
             constraints.append(f"    PRIMARY KEY ({', '.join(keys)})")
         lines.extend([f"CREATE TABLE IF NOT EXISTS {table} (", ",\n".join([*columns, *checks, *constraints]), ");"])
     else:
+        keys = primary_key_columns or _plan_key_columns(document, names)
+        order_by = f"({', '.join(keys)})" if keys else "tuple()"
         lines.extend([f"CREATE TABLE IF NOT EXISTS {table}", "(", ",\n".join(columns), ") ENGINE = MergeTree()"])
-        lines.append("ORDER BY tuple();")
+        lines.append(f"ORDER BY {order_by};")
     text = "\n".join(lines) + "\n"
     return EmittedArtifact(
         target=f"sql-{dialect}",
@@ -180,6 +182,11 @@ def _pg_base_type(field_type: dict[str, Any], wire: dict[str, Any]) -> str:
         return "TEXT"
     if kind == "named":
         return "JSONB" if _mapping(field_type, "resolved_model").get("model_kind") == "value" else "TEXT"
+    if kind == "ref":
+        resolved_key = field_type.get("resolved_key_type")
+        if isinstance(resolved_key, dict):
+            return _pg_base_type(resolved_key, wire)
+        return "TEXT"
     return _PG_PRIMITIVE.get(str(kind), "TEXT")
 
 
@@ -213,6 +220,11 @@ def _ch_base_type(field_type: dict[str, Any], wire: dict[str, Any]) -> str:
         )
     if kind == "enum":
         return "LowCardinality(String)"
+    if kind == "ref":
+        resolved_key = field_type.get("resolved_key_type")
+        if isinstance(resolved_key, dict):
+            return _ch_base_type(resolved_key, wire)
+        return "String"
     return _CH_PRIMITIVE.get(str(kind), "String")
 
 

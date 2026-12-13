@@ -135,6 +135,11 @@
       "required": [
         "line1"
       ]
+    },
+    "catalog.Product.v1": {
+      "title": "Product",
+      "type": "object",
+      "x-modelable-ref": "catalog.Product"
     }
   }
 }

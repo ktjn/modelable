@@ -203,7 +203,7 @@ domain customer {
 
     assert props["active"]["type"] == "boolean"
     assert props["balance"]["type"] == "string"
-    assert props["balance"]["pattern"] == r"^-?\d+(\.\d+)?$"
+    assert props["balance"]["pattern"] == r"^-?\d{1,10}(?:\.\d{1,2})?$"
 
     assert props["tags"]["type"] == "array"
     assert props["tags"]["items"]["type"] == "string"
@@ -541,7 +541,7 @@ domain customer {
     # cannot silently change json_schema.py's output.
     assert artifacts[0].content["properties"]["balance"] == {
         "type": "string",
-        "pattern": r"^-?\d+(\.\d+)?$",
+        "pattern": r"^-?\d{1,10}(?:\.\d{1,2})?$",
         "x-modelable-field": {"decimalPrecision": 12, "decimalScale": 2},
     }
     assert artifacts[0].content["properties"]["avatar"] == {

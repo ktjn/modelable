@@ -197,6 +197,16 @@ def _field_schema(
     return prop
 
 
+def _decimal_pattern(precision: object, scale: object) -> str:
+    p = precision if isinstance(precision, int) else 18
+    s = scale if isinstance(scale, int) else 0
+    if s <= 0:
+        return rf"^-?\d{{1,{max(1, p)}}}$"
+    if p <= s:
+        return rf"^-?0(?:\.\d{{1,{s}}})?$"
+    return rf"^-?\d{{1,{p - s}}}(?:\.\d{{1,{s}}})?$"
+
+
 def _type_schema(
     field_type: dict[str, object] | None,
     definitions: dict[str, dict[str, object]],
@@ -229,7 +239,7 @@ def _type_schema(
     if kind == "decimal":
         return {
             "type": "string",
-            "pattern": r"^-?\d+(\.\d+)?$",
+            "pattern": _decimal_pattern(field_type.get("precision"), field_type.get("scale")),
             "x-modelable-field": {
                 "decimalPrecision": field_type.get("precision"),
                 "decimalScale": field_type.get("scale"),
@@ -248,7 +258,12 @@ def _type_schema(
         target = field_type.get("target")
         version = field_type.get("version")
         if isinstance(target, str) and isinstance(version, dict) and version.get("kind") in {"exact", "pinned"}:
-            return {"$ref": f"#/$defs/{target}.v{version.get('version')}"}
+            def_name = f"{target}.v{version.get('version')}"
+            definitions.setdefault(
+                def_name,
+                {"title": target.rsplit(".", 1)[-1], "type": "object", "x-modelable-ref": target},
+            )
+            return {"$ref": f"#/$defs/{def_name}"}
         return {"type": "string", "x-modelable-ref": target}
     if kind == "enum":
         return {"type": "string", "enum": field_type.get("values", [])}

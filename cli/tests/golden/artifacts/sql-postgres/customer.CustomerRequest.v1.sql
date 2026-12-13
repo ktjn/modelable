@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS customer_request (
     tags TEXT[] NOT NULL,
     metadata JSONB NOT NULL,
     address JSONB,
-    favorite_product TEXT,
+    favorite_product UUID,
     FOREIGN KEY (favorite_product) REFERENCES product_db (product_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS customer_request_by_email ON customer_request (email);

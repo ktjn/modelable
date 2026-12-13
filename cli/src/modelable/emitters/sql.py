@@ -33,7 +33,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
-from modelable.registry.resolver import resolve_model_ref
+from modelable.registry.resolver import resolve_model_ref, resolve_ref_type
 
 
 @dataclass(frozen=True)
@@ -145,13 +145,15 @@ def _emit_projection_ddl(
         lines.extend(index_lines)
         warnings.extend(index_warnings)
     else:
+        key_columns = _projection_key_columns(version, mdl, overlay)
+        order_by = f"({', '.join(key_columns)})" if key_columns else "tuple()"
         index_clauses, index_warnings = _emit_clickhouse_secondary_index_clauses(version, mdl, overlay)
         warnings.extend(index_warnings)
         lines.append(f"CREATE TABLE IF NOT EXISTS {table_name}")
         lines.append("(")
         lines.append(",\n".join([*columns, *index_clauses]))
         lines.append(") ENGINE = MergeTree()")
-        lines.append("ORDER BY tuple();")
+        lines.append(f"ORDER BY {order_by};")
 
     text = "\n".join(lines) + "\n"
     return EmittedArtifact(
@@ -600,6 +602,15 @@ def _pg_base_type(field_type: Any, wire: dict[str, Any], mdl: MdlFile | None = N
     if isinstance(field_type, EnumType):
         return "TEXT"
     if isinstance(field_type, RefType):
+        if mdl is not None and field_type.version is not None:
+            try:
+                resolved = resolve_ref_type(field_type, mdl)
+            except LookupError, ValueError:
+                resolved = None
+            if resolved is not None and isinstance(resolved.version, ModelVersion):
+                key_field = next((f for f in resolved.version.fields if f.is_key), None)
+                if key_field is not None:
+                    return _pg_base_type(key_field.type, wire, mdl)
         return "TEXT"
     if isinstance(field_type, NamedType):
         if mdl is not None and _named_type_is_value(field_type.name, mdl):
@@ -645,7 +656,7 @@ _CH_PRIMITIVE: dict[str, str] = {
 }
 
 
-def _ch_base_type(field_type: FieldType, wire: dict[str, WireTargetHint]) -> str:
+def _ch_base_type(field_type: FieldType, wire: dict[str, WireTargetHint], mdl: MdlFile | None = None) -> str:
     ch_hint = wire.get("clickhouse")
     if ch_hint:
         encoding = getattr(ch_hint, "encoding", None)
@@ -665,13 +676,24 @@ def _ch_base_type(field_type: FieldType, wire: dict[str, WireTargetHint]) -> str
     if isinstance(field_type, FixedBinaryType):
         return f"FixedString({field_type.length})"
     if isinstance(field_type, ArrayType):
-        element = _ch_base_type(field_type.item, {})
+        element = _ch_base_type(field_type.item, {}, mdl)
         return f"Array({element})"
     if isinstance(field_type, MapType):
-        key = _ch_base_type(field_type.key, {})
-        value = _ch_base_type(field_type.value, {})
+        key = _ch_base_type(field_type.key, {}, mdl)
+        value = _ch_base_type(field_type.value, {}, mdl)
         return f"Map({key}, {value})"
-    if isinstance(field_type, (ObjectType, RefType, NamedType)):
+    if isinstance(field_type, RefType):
+        if mdl is not None and field_type.version is not None:
+            try:
+                resolved = resolve_ref_type(field_type, mdl)
+            except LookupError, ValueError:
+                resolved = None
+            if resolved is not None and isinstance(resolved.version, ModelVersion):
+                key_field = next((f for f in resolved.version.fields if f.is_key), None)
+                if key_field is not None:
+                    return _ch_base_type(key_field.type, wire, mdl)
+        return "String"
+    if isinstance(field_type, (ObjectType, NamedType)):
         return "String"
     if isinstance(field_type, EnumType):
         return "LowCardinality(String)"

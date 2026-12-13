@@ -104,6 +104,26 @@
       "required": [
         "line1"
       ]
+    },
+    "catalog.Product.v1": {
+      "title": "Product",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "format": "uuid",
+          "x-modelable-field": {
+            "key": true
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "productId",
+        "name"
+      ]
     }
   }
 }

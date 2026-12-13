@@ -8,9 +8,9 @@ CREATE TABLE IF NOT EXISTS customer_event
     tags Array(String),
     metadata Map(String, Int64),
     address Nullable(String),
-    favorite_product Nullable(String),
+    favorite_product Nullable(UUID),
     created_at DateTime64(9),
     updated_at Nullable(DateTime64(9)),
     INDEX idx_by_status (status) TYPE bloom_filter GRANULARITY 1
 ) ENGINE = MergeTree()
-ORDER BY tuple();
+ORDER BY (customer_id);

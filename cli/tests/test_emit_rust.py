@@ -1441,10 +1441,9 @@ domain customer {
     workspace = load_workspace(tmp_path)
     artifacts = emit_rust(workspace, tmp_path / "out")
     proj = next(a for a in artifacts if a.ref == "customer.CustomerView@1")
-    # must NOT emit address: src.address.into() — would fail to compile
-    assert "src.address.into()" not in proj.content
-    # must emit a manual-impl placeholder
-    assert "address: Default::default(), // nested struct" in proj.content
+    # Generates real From<CustomerAddress> conversion so optional nested structs convert without Default::default()
+    assert "impl From<CustomerCustomerV1Address> for CustomerCustomerViewV1Address" in proj.content
+    assert "address: src.address.map(Into::into)," in proj.content
 
 
 def test_emit_rust_projection_inherits_entity_wire_type(tmp_path):

@@ -64,7 +64,7 @@ impl From<CustomerCustomerV1> for CustomerCustomerEventV1 {
             status: src.status.into(),
             tags: src.tags.into(),
             metadata: src.metadata.into(),
-            address: Default::default(), // nested struct — provide manual impl
+            address: src.address.map(Into::into),
             favorite_product: src.favorite_product.into(),
             created_at: src.created_at.into(),
             updated_at: src.updated_at.into(),
@@ -79,6 +79,17 @@ impl From<CustomerCustomerV1Status> for CustomerCustomerEventV1Status {
             CustomerCustomerV1Status::Active => CustomerCustomerEventV1Status::Active,
             CustomerCustomerV1Status::Suspended => CustomerCustomerEventV1Status::Suspended,
             CustomerCustomerV1Status::Deleted => CustomerCustomerEventV1Status::Deleted,
+        }
+    }
+}
+
+use super::customer_customer_v1::CustomerCustomerV1Address;
+#[allow(clippy::useless_conversion)]
+impl From<CustomerCustomerV1Address> for CustomerCustomerEventV1Address {
+    fn from(src: CustomerCustomerV1Address) -> Self {
+        Self {
+            line1: src.line1.into(),
+            line2: src.line2.into(),
         }
     }
 }

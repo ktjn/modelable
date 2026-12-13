@@ -238,7 +238,7 @@ domain clinical {
         "name": "Patientcontact",
         "fields": [
             {"name": "email", "type": "string"},
-            {"name": "phone", "type": ["null", "string"]},
+            {"name": "phone", "type": ["null", "string"], "default": None},
         ],
     }
 
