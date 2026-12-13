@@ -402,3 +402,35 @@ assert emit_markdown_projection_plan
     env["PYTHONPATH"] = str(source_root)
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
+
+
+def test_compile_markdown_preserves_composite_keys_in_order(tmp_path: Path) -> None:
+    from click.testing import CliRunner
+
+    from modelable.cli import cli
+
+    mdl = tmp_path / "orders.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity OrderLine @ 1 (additive) {
+    @key tenantId: uuid
+    @key orderId: uuid
+    quantity: int
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "dist"
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(mdl), "--target", "markdown", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    md = (out / "orders.OrderLine.v1.md").read_text(encoding="utf-8")
+    assert "| tenantId | uuid | yes | — | @key |" in md
+    assert "| orderId | uuid | yes | — | @key |" in md
+    assert md.index("| tenantId |") < md.index("| orderId |")

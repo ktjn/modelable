@@ -144,7 +144,9 @@ def test_compile_avro_writes_deterministic_avsc_artifacts(tmp_path) -> None:
     source.write_text(SOURCE, encoding="utf-8")
     out = tmp_path / "dist"
 
-    result = CliRunner().invoke(cli, ["compile", str(source), "--target", "avro", "--out", str(out)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(source), "--target", "avro", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     artifact = out / "customer" / "Customer.v1.avsc"

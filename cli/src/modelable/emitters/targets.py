@@ -43,7 +43,16 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         kind="artifact",
         default_out_dir=Path("./dist/jsonschema"),
         supports_compat_check=True,
-        capabilities=("composite-keys", "constraints", "enums", "maps", "records", "semantic-types", "unions"),
+        capabilities=(
+            "composite-keys",
+            "constraints",
+            "enum-projections",
+            "enums",
+            "maps",
+            "records",
+            "semantic-types",
+            "unions",
+        ),
     ),
     CodegenTarget(
         name="markdown",
@@ -51,6 +60,7 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         status="implemented",
         kind="artifact",
         default_out_dir=Path("./dist/docs"),
+        capabilities=("composite-keys", "enums", "maps", "records", "semantic-types"),
     ),
     CodegenTarget(
         name="typescript",
@@ -90,7 +100,7 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         status="implemented",
         kind="language",
         default_out_dir=Path("./dist/rust"),
-        capabilities=("enum-projections", "enums", "maps", "records", "semantic-types"),
+        capabilities=("enum-projections", "enums", "maps", "records", "semantic-types", "unions"),
     ),
     CodegenTarget(
         name="go",
@@ -141,6 +151,7 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         status="implemented",
         kind="artifact",
         default_out_dir=Path("./dist/openmetadata"),
+        capabilities=("composite-keys", "enums", "maps", "records", "semantic-types"),
     ),
     CodegenTarget(
         name="openlineage",
@@ -156,6 +167,7 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         kind="artifact",
         default_out_dir=Path("./dist/odcs"),
         supports_compat_check=True,
+        capabilities=("composite-keys", "enums", "maps", "records", "semantic-types"),
     ),
     CodegenTarget(
         name="protobuf",
@@ -182,7 +194,16 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         kind="artifact",
         default_out_dir=Path("./dist/openapi"),
         supports_compat_check=True,
-        capabilities=("composite-keys", "constraints", "enums", "maps", "records", "semantic-types", "unions"),
+        capabilities=(
+            "composite-keys",
+            "constraints",
+            "enum-projections",
+            "enums",
+            "maps",
+            "records",
+            "semantic-types",
+            "unions",
+        ),
     ),
     CodegenTarget(
         name="avro",

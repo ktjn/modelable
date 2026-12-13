@@ -95,26 +95,26 @@ reflect the captured brownfield intake; whole-product dependency discovery and
 acceptance remain open.
 
 ```mermaid
-graph LR
-  subgraph s_modelable_product["modelable-product v1.15.1 (draft)"]
-    c_semantic_toolchain["semantic-toolchain v1.15.1<br>draft"]
-    c_native_cli["native-cli v1.15.1<br>draft"]
-    c_desktop_language_server["desktop-language-server v1.15.1<br>draft"]
-    c_browser_facade["browser-facade v1.15.1<br>draft"]
-    c_browser_playground["browser-playground v1.15.1<br>draft"]
-    c_vscode_extension["vscode-extension v1.15.1<br>draft"]
+graph TB
+  subgraph s_modelable_product["modelable-product v1.16.0 (draft)"]
+    c_browser_facade["browser-facade v1.16.0<br>draft"]
+    c_browser_playground["browser-playground v1.16.0<br>draft"]
+    c_desktop_language_server["desktop-language-server v1.16.0<br>draft"]
+    c_native_cli["native-cli v1.16.0<br>draft"]
+    c_semantic_toolchain["semantic-toolchain v1.16.0<br>draft"]
+    c_vscode_extension["vscode-extension v1.16.0<br>draft"]
   end
-  c_native_cli -->|local-contract-toolchain| c_semantic_toolchain
-  c_desktop_language_server -->|local-contract-toolchain| c_semantic_toolchain
   c_browser_facade -->|local-contract-toolchain| c_semantic_toolchain
   c_browser_playground -->|browser-compiler-api| c_browser_facade
+  c_desktop_language_server -->|local-contract-toolchain| c_semantic_toolchain
+  c_native_cli -->|local-contract-toolchain| c_semantic_toolchain
   c_vscode_extension -->|desktop-language-and-conversation| c_desktop_language_server
   classDef draft fill:#eee,stroke:#999,color:#333
   classDef specified fill:#cce5ff,stroke:#36c
   classDef verified fill:#d5f5d5,stroke:#393
   classDef deprecated fill:#fdd,stroke:#c33,stroke-dasharray:4
   classDef logical stroke-dasharray:4
-  class c_semantic_toolchain,c_native_cli,c_desktop_language_server,c_browser_facade,c_browser_playground,c_vscode_extension draft
+  class c_browser_facade,c_browser_playground,c_desktop_language_server,c_native_cli,c_semantic_toolchain,c_vscode_extension draft
 ```
 
 ## Install

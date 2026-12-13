@@ -90,7 +90,7 @@ def emit_sql_projection_plan(
         lines.extend([f"CREATE TABLE IF NOT EXISTS {table} (", ",\n".join([*columns, *checks, *constraints]), ");"])
     else:
         lines.extend([f"CREATE TABLE IF NOT EXISTS {table}", "(", ",\n".join(columns), ") ENGINE = MergeTree()"])
-        lines.append("ORDER BY tuple(); -- TODO: set ORDER BY for production use")
+        lines.append("ORDER BY tuple();")
     text = "\n".join(lines) + "\n"
     return EmittedArtifact(
         target=f"sql-{dialect}",

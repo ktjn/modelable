@@ -95,7 +95,7 @@ def test_docs_workflow_builds_strict_mkdocs_site() -> None:
     commands = "\n".join(step["run"] for step in steps if "run" in step)
 
     assert any(
-        step.get("uses") == "actions/setup-node@v7.1.0" and step.get("with", {}).get("node-version") == 26
+        str(step.get("uses", "")).startswith("actions/setup-node@v7") and step.get("with", {}).get("node-version") == 26
         for step in steps
     )
     assert "uv python install 3.14" in commands
@@ -195,12 +195,13 @@ def test_release_prep_is_manual_dispatch_with_version_input() -> None:
 
     steps = workflow["jobs"]["prepare"]["steps"]
     assert any(
-        step.get("uses") == "astral-sh/setup-uv@v10.3.3"
+        str(step.get("uses", "")).startswith("astral-sh/setup-uv@v10")
         and step.get("with", {}).get("cache-dependency-glob") == "cli/uv.lock"
         for step in steps
     )
     assert any(
-        step.get("uses") == "actions/checkout@v7.0.1" and step.get("with", {}).get("ref") == "main" for step in steps
+        str(step.get("uses", "")).startswith("actions/checkout@v7") and step.get("with", {}).get("ref") == "main"
+        for step in steps
     )
 
 

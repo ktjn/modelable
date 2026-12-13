@@ -67,10 +67,12 @@ domain customer {
         )
         out_dir = tmp_path / "openmetadata-out"
 
-        result = CliRunner().invoke(
-            cli,
-            ["compile", str(source_dir), "--target", "openmetadata", "--out", str(out_dir)],
-        )
+        runner = CliRunner()
+        with runner.isolated_filesystem(temp_dir=tmp_path):
+            result = runner.invoke(
+                cli,
+                ["compile", str(source_dir), "--target", "openmetadata", "--out", str(out_dir)],
+            )
 
     assert result.exit_code == 0, result.output
     artifact = out_dir / "customer.openmetadata.json"

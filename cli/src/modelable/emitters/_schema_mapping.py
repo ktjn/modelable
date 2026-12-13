@@ -12,6 +12,7 @@ from modelable.parser.ir import (
     ArrayType,
     DecimalType,
     DirectMapping,
+    EnumProjectionDecl,
     EnumRefType,
     EnumType,
     FieldDef,
@@ -264,15 +265,26 @@ def _type_to_json_schema(
                     "",
                     field_type.name,
                     exact_version=field_type.version,
-                    include_enum_projections=False,
+                    include_enum_projections=True,
                 )
             except LookupError:
                 pass
             else:
-                if isinstance(resolved.declaration, SemanticTypeDecl):
-                    return _enum_semantic_to_json_schema(
+                if isinstance(resolved.declaration, SemanticTypeDecl) and isinstance(
+                    resolved.declaration.underlying, EnumType
+                ):
+                    return _enum_values_to_json_schema(
                         resolved.domain_name,
-                        resolved.declaration,
+                        resolved.declaration.name,
+                        resolved.declaration.underlying.values,
+                        defs=defs,
+                        ref_base=ref_base,
+                    )
+                if isinstance(resolved.declaration, EnumProjectionDecl):
+                    return _enum_values_to_json_schema(
+                        resolved.domain_name,
+                        resolved.declaration.name,
+                        resolved.declaration.members,
                         defs=defs,
                         ref_base=ref_base,
                     )
@@ -284,16 +296,26 @@ def _type_to_json_schema(
                     mdl,
                     "",
                     field_type.name,
-                    include_enum_projections=False,
+                    include_enum_projections=True,
                 )
             except LookupError, TypeError:
                 resolved = None
-            if resolved is not None and isinstance(resolved.declaration, SemanticTypeDecl):
-                semantic = resolved.declaration
-                if isinstance(semantic.underlying, EnumType):
-                    return _enum_semantic_to_json_schema(
+            if resolved is not None:
+                if isinstance(resolved.declaration, SemanticTypeDecl) and isinstance(
+                    resolved.declaration.underlying, EnumType
+                ):
+                    return _enum_values_to_json_schema(
                         resolved.domain_name,
-                        semantic,
+                        resolved.declaration.name,
+                        resolved.declaration.underlying.values,
+                        defs=defs,
+                        ref_base=ref_base,
+                    )
+                if isinstance(resolved.declaration, EnumProjectionDecl):
+                    return _enum_values_to_json_schema(
+                        resolved.domain_name,
+                        resolved.declaration.name,
+                        resolved.declaration.members,
                         defs=defs,
                         ref_base=ref_base,
                     )
@@ -349,20 +371,19 @@ def _type_to_json_schema(
     return {"type": "object"}
 
 
-def _enum_semantic_to_json_schema(
+def _enum_values_to_json_schema(
     declaring_domain: str,
-    decl: SemanticTypeDecl,
+    name: str,
+    values: list[str],
     *,
     defs: dict[str, dict[str, Any]] | None,
     ref_base: str,
 ) -> dict[str, Any]:
-    """Render an enum-backed semantic declaration as one reusable named
-    schema (evolution plan E9), referenced via ``$ref`` everywhere it's used
-    instead of re-expanding an inline ``enum`` array per occurrence.
+    """Render an enum-backed semantic or enum-projection declaration as one
+    reusable named schema referenced via ``$ref``.
     """
-    assert isinstance(decl.underlying, EnumType)
-    def_name = _definition_name([declaring_domain, decl.name])
-    schema = {"title": decl.name, "type": "string", "enum": list(decl.underlying.values)}
+    def_name = _definition_name([declaring_domain, name])
+    schema = {"title": name, "type": "string", "enum": list(values)}
     if defs is not None:
         defs.setdefault(def_name, schema)
         return {"$ref": f"{ref_base}{def_name}"}

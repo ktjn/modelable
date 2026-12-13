@@ -356,7 +356,8 @@ def test_compile_openapi_writes_single_document(tmp_path):
 
     out = tmp_path / "dist"
     runner = CliRunner()
-    result = runner.invoke(cli, ["compile", str(mdl), "--target", "openapi", "--out", str(out)])
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(mdl), "--target", "openapi", "--out", str(out)])
 
     assert result.exit_code == 0, result.output
     doc_path = out / "openapi.json"
@@ -364,3 +365,44 @@ def test_compile_openapi_writes_single_document(tmp_path):
     doc = json.loads(doc_path.read_text(encoding="utf-8"))
     assert doc["openapi"] == "3.1.0"
     assert "customer.CustomerRequest.v1" in doc["components"]["schemas"]
+
+
+def test_compile_openapi_supports_enum_projections(tmp_path):
+    mdl = tmp_path / "orders.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  semantic OrderStatus @ 1 (additive): enum(pending, active, blocked)
+  enum projection PublicStatus @ 1 (additive) from OrderStatus @ 1 pick(active, blocked)
+
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    status: PublicStatus
+  }
+
+  auto projections Order @ 1 {
+    reply
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "dist"
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            ["compile", str(mdl), "--target", "openapi", "--out", str(out)],
+        )
+
+    assert result.exit_code == 0, result.output
+    doc = json.loads((out / "openapi.json").read_text(encoding="utf-8"))
+    reply_schema = doc["components"]["schemas"]["orders.OrderReply.v1"]
+    assert reply_schema["properties"]["status"]["$ref"] == "#/components/schemas/OrdersPublicStatus"
+    assert doc["components"]["schemas"]["OrdersPublicStatus"] == {
+        "title": "PublicStatus",
+        "type": "string",
+        "enum": ["active", "blocked"],
+    }

@@ -5,7 +5,7 @@
 # The bounded compilation slice stays in compilation.yaml and is not duplicated here.
 system:
   id: modelable-product
-  version: "1.15.2"
+  version: "1.16.0"
   status: specified
   external_sources:
     - user-mdl-workspaces
@@ -77,7 +77,7 @@ capabilities:
     failure_modes: [server-start-failure]
 components:
   - id: semantic-toolchain
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [local-contract-toolchain]
     owns_data: [registry-id-ledger, enum-number-ledger, registry-index-db, registry-snapshot, usage-manifest]
@@ -92,37 +92,57 @@ components:
       - cli/src/modelable/emitters
       - cli/src/modelable/registry
       - cli/src/modelable/operations
+    formal_assessment:
+      applies: true
+      indicators: [concurrency, state-machine, protocol]
+      rationale: "Staged compilation promotion, workspace/ledger locks, and crash/compensation recovery are modeled in CompilationProtocol.tla; model lifecycle transitions are modeled in ModelLifecycle.tla."
+      evidence: [ev-mod-prod-10-tla, ev-mod-prod-11-tla]
   - id: native-cli
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [native-command-workflows]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/llm, cli/src/modelable/specs]
+    formal_assessment:
+      applies: false
+      rationale: "Synchronous CLI command wrapper delegating concurrency and state transitions to semantic-toolchain."
   - id: desktop-language-server
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [desktop-language-and-conversation]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/lsp, cli/src/modelable/language]
+    formal_assessment:
+      applies: false
+      rationale: "Single-session stdio JSON-RPC server; transaction promotion and lock ordering reside in semantic-toolchain."
   - id: browser-facade
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [browser-compiler-api]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/browser, cli/browser]
+    formal_assessment:
+      applies: false
+      rationale: "Stateless worker DTO translation adapter delegating compilation semantics to semantic-toolchain."
   - id: browser-playground
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [playground-workspace]
     requires: [browser-compiler-api]
     owns_data: [workspace-record, theme-preference]
     source_paths: [web/src, web/package.json]
+    formal_assessment:
+      applies: false
+      rationale: "Browser UI, single-worker request dispatch, and IndexedDB revision-guarded persistence without multi-writer consensus."
   - id: vscode-extension
-    version: "1.15.2"
+    version: "1.16.0"
     status: specified
     provides: [vscode-model-authoring]
     requires: [desktop-language-and-conversation]
     source_paths: [vscode/extension.js, vscode/package.json]
+    formal_assessment:
+      applies: false
+      rationale: "VS Code extension client delegating compilation and session locking to desktop-language-server and semantic-toolchain."
 data_models:
   - id: registry-id-ledger
     version: "1.0"
@@ -256,7 +276,7 @@ requirements:
       - The workspace repository does not overwrite a stored record with a greater revision.
   - id: MOD-PROD-06
     version: "1.0"
-    status: specified
+    status: verified
     target: vscode-model-authoring
     category: functional
     criteria:
@@ -308,7 +328,7 @@ risks:
   - {id: coarse-toolchain-boundary, target: modelable-product, treatment: mitigation, mitigated_by: [MOD-ADOPT-04], waives: context-budget, expires: release}
 evidence:
   - id: ev-mod-prod-01
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
     criteria:
       - Registry IDs are never reassigned once allocated.
     requirement_id: MOD-PROD-01
@@ -318,12 +338,12 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_allocate_never_reassigns_existing_ids"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_registry_ids.py: 24d66db6bac6e6b39c2d8f28a02c60c9a357acdcf04c164ed1954d7f30ba76c8
-    timestamp: "2026-11-05"
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+    timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
   - id: ev-mod-prod-02
@@ -384,7 +404,7 @@ evidence:
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
   - id: ev-mod-prod-05
-    environment: "Windows; Node v26.13.0; vitest 4.1.10; 28 passed (4 files)"
+    environment: "Windows; Node v26.13.0; vitest 4.1.10; 29 passed (4 files)"
     criteria:
       - The workspace repository does not overwrite a stored record with a greater revision.
     requirement_id: MOD-PROD-05
@@ -394,15 +414,52 @@ evidence:
     provenance: "web/src/workspace-repository.test.ts::a stale revision cannot overwrite a newer workspace"
     subject_id: playground-workspace
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/web-level2.txt: de7aa5fb8350d2b38760cf44a41f85e1c4b73c55384193f73621c714ac628c8f
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-web.txt: ac9b41c15fc51dcb20a5f80266925d7e5274f7414b3e6ef7a07c521acaf2c442
       web/src/workspace-repository.test.ts: 4e62b239f2ab4d4b8bc61eb6d18def7ca537aed62efe7d67c6ddbb3eecc8584f
-    timestamp: "2026-11-05"
+      web/src/usePersistentWorkspace.test.tsx: 03d1255e08f16521c270f0e28ac48be446e7220809b113bff1ed737a3056a9d0
+    timestamp: "2026-12-13"
     verifier: "Node v26.13.0; vitest 4.1.10; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
+    bounds: "Persistence subset (workspace-repository, usePersistentWorkspace, workspace, WorkspaceRecovery); historical web-level2.txt retained untouched."
+  - id: ev-mod-prod-06-start
+    environment: "Windows; Electron / VS Code 1.150.0; mocha 12.0.3; 38 passed"
+    criteria:
+      - A failed language-server start is reported to the user as an error message.
+    requirement_id: MOD-PROD-06
+    requirement_version: "1.0"
+    method: test
+    passed: true
+    provenance: "vscode/src/test/suite/activation.test.ts::reports a clear error message and disposes output channel when LSP start fails"
+    subject_id: vscode-model-authoring
+    subject_version: "1.0"
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    artifacts:
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-vscode.txt: 629c960486296d854a65cf91381a18a2e999341054839c80b3031dc84c0e85c6
+      vscode/src/test/suite/activation.test.ts: 120cefa3358db396a3af8860dd48e6343798a972d467490e2c55602f1900148c
+    timestamp: "2026-12-13"
+    verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
+    bounds: "Activation failure uses injected vscodeApi and FailingLanguageClient fakes inside the VS Code test host."
+  - id: ev-mod-prod-06-apply
+    environment: "Windows; Electron / VS Code 1.150.0; mocha 12.0.3; 38 passed"
+    criteria:
+      - Conversation apply crosses an explicit preview and confirm boundary in the extension.
+    requirement_id: MOD-PROD-06
+    requirement_version: "1.0"
+    method: test
+    passed: true
+    provenance: "vscode/src/test/suite/previewRecovery.test.ts::malformed-ledger: first-turn history, preserved preview, apply and reset cross real RPC"
+    subject_id: vscode-model-authoring
+    subject_version: "1.0"
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    artifacts:
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-vscode.txt: 629c960486296d854a65cf91381a18a2e999341054839c80b3031dc84c0e85c6
+      vscode/src/test/suite/previewRecovery.test.ts: b0977b043d59ed44f56078b942349fcfc75eec68b7bbb5f82810ccbcea8ee391
+    timestamp: "2026-12-13"
+    verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
+    bounds: "Real extension-host + stdio Python RPC preview/apply lifecycle test."
   - id: ev-mod-prod-07
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
     criteria:
       - The registry ID ledger round-trips through its JSON file sorted by id.
     requirement_id: MOD-PROD-07
@@ -412,16 +469,16 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_write_then_read_lock_file_round_trips_sorted_by_id"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_registry_ids.py: 24d66db6bac6e6b39c2d8f28a02c60c9a357acdcf04c164ed1954d7f30ba76c8
-    timestamp: "2026-11-05"
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+    timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
   - id: ev-mod-prod-08
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
     criteria:
       - Registry ID ledger access is serialized across processes by the ledger lock.
     requirement_id: MOD-PROD-08
@@ -431,16 +488,16 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_registry_id_lock_serializes_processes"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_registry_ids.py: 24d66db6bac6e6b39c2d8f28a02c60c9a357acdcf04c164ed1954d7f30ba76c8
-    timestamp: "2026-11-05"
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+    timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
   - id: ev-mod-prod-09
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
     criteria:
       - A promoted file whose hash does not verify is rolled back by the file transaction.
     requirement_id: MOD-PROD-09
@@ -450,16 +507,16 @@ evidence:
     provenance: "cli/tests/test_file_transaction.py::test_transaction_verifies_promoted_hash_and_rolls_back"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
       cli/tests/test_file_transaction.py: 7757da8d9f92b697d9eeda58aa71f372b84db762ee6f4e3f5c16476e056cabaa
-    timestamp: "2026-11-05"
+    timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
   - id: ev-mod-prod-10-tla
-    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5"
+    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
     criteria:
       - "Promotion of staged files is exclusive, and an apply based on a stale preview cannot commit alongside a conflicting direct compilation (bounded model: two processes, two files)."
     requirement_id: MOD-PROD-10
@@ -469,17 +526,17 @@ evidence:
     provenance: "tla+::docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
       docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: bcfd020946a0439f8b98c0bbfbe01da6cfbabb91743b7e350c4c28d000eace65
       docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: 3a047430c4b4260ce9ea0f867956515b39519a1025eb82d4314cce52b277bd21
       docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 1851cc2f6b8155f53f5ade855fcff0b669c41515c2026de0e5de94066ccbcb88
-      docs/superpowers/specs/system-spec/evidence/formal/tlc-output.txt: 562deb7f51390aff5da77cb028c35d0602ba7c4507f85ab389a4f1dd88b01097
-    timestamp: "2026-11-05"
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-1.16.0-tlc-output.txt: 28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499
+    timestamp: "2026-12-13"
     verifier: "TLC 2.19 model checker"
-    bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; configs A (no faults) and D (rollback may fail and crash; safety invariants only) explored exhaustively, 194 and 574 states. The model includes the promotion journal and recovery added in the working tree after this revision (file_transaction.py), so it describes that code, not the pinned revision. Abstraction assumptions are listed in the module header; this is a bounded model of the observed protocol, not a proof of the implementation."
+    bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; configs A (no faults) and D (rollback may fail and crash; safety invariants only) explored exhaustively. Abstraction assumptions are listed in the module header; this is a bounded model of the observed protocol, not a proof of the implementation."
   - id: ev-mod-prod-11-tla
-    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5"
+    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
     criteria:
       - Promotion leaves destination files consistent after a process crash or a failed compensation.
     requirement_id: MOD-PROD-11
@@ -489,23 +546,23 @@ evidence:
     provenance: "tla+::docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
       docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: bcfd020946a0439f8b98c0bbfbe01da6cfbabb91743b7e350c4c28d000eace65
       docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg: 5e4b8c38f379f2da6a5f5e645d8889aaff9afbd70fe049706e7f55129aeb83d9
       docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg: db56af8fab6ef072f2135020826e6efb3b9d823447d65b67022c0f0455baeaff
-      docs/superpowers/specs/system-spec/evidence/formal/tlc-output.txt: 562deb7f51390aff5da77cb028c35d0602ba7c4507f85ab389a4f1dd88b01097
-    timestamp: "2026-11-05"
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-1.16.0-tlc-output.txt: 28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499
+    timestamp: "2026-12-13"
     verifier: "TLC 2.19 model checker"
-    bounds: "Same bounds. Configs B (compensation may fail) and C (crash mid-promotion) pass exhaustively (300 and 422 states) with the promotion journal, recovery by the next lock holder, and direct compilation recovering before it stages. An earlier model without the pre-staging recovery had counterexamples in B and C; a mutant that removes that recovery violates FilesConsistent again. Not modeled: a crash during preparation or during recovery, more than two processes, PID reuse. A bounded model of the working-tree code, not a proof of the implementation."
+    bounds: "Same bounds. Configs B (compensation may fail) and C (crash mid-promotion) pass exhaustively with the promotion journal, recovery by the next lock holder, and direct compilation recovering before it stages. Not modeled: a crash during preparation or during recovery, more than two processes, PID reuse. A bounded model, not a proof of the implementation."
 subject_bindings:
   local-contract-toolchain:
     version: "1.0"
-    revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      cli/src/modelable/registry/ids.py: 7d0a7b260ae780ed338a6073c428407d84e56d88f0ec8e631b4538de6b801069
+      cli/src/modelable/registry/ids.py: 042ef31bd23d3ffba671230024bda53fdd3d756b4004cab5ae4b81d915bf59e8
       cli/src/modelable/operations/file_transaction.py: 882f5272e813eb0e5e74768d4c90551a3bcdf43b38339d5648913884414f6963
-      cli/src/modelable/operations/compilation.py: e97c6b06adf258771e272f6232f6596ee79f9d437699c52064be062566d24eaf
+      cli/src/modelable/operations/compilation.py: e6f0f90f261b3c20a0304dc53136cd6b742eaf1c1b8f3ffbcc3fa642f15e9779
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
@@ -525,7 +582,14 @@ subject_bindings:
       cli/src/modelable/browser/dispatch.py: f83e38aa01c9636f370d75c23b819e0912df654d763dc7fd9628c31e6e18fd13
   playground-workspace:
     version: "1.0"
-    revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
       web/src/workspace-repository.ts: f9604c1768e472faab787efb2192ceb40e3f614c5fe2b0a6d5ff74c3a970ac39
-      web/src/usePersistentWorkspace.ts: d6b68d38829618fdd1b943f35909c60d01ce895d685b2032bfb6cbfc2a35b7e3
+      web/src/usePersistentWorkspace.ts: c6bbe523e21857f978c327d07ed8762295d6e80feddda791e66ecb5e4558f493
+  vscode-model-authoring:
+    version: "1.0"
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    artifacts:
+      vscode/extension.js: 8d4c6e351bcee151dc5e1fa8ecfb5f452b018997aae073b2a5c5b57fb2228cd1
+      vscode/conversationClient.js: 6d371e835522db527f41b1f6453e367e0260e1a07b43859d1b340ba68b2070fd
+      vscode/conversationParticipant.js: d1a98581462cfce896b396c7c8075bfc1e7187c6725de826f0c41717b64ed5e4

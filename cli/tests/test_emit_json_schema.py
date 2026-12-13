@@ -694,3 +694,55 @@ domain orders {
     assert schema["required"] == ["orderId", "lineNumber", "quantity"]
     assert schema["properties"]["orderId"]["x-modelable-field"]["key"] is True
     assert schema["properties"]["lineNumber"]["x-modelable-field"]["key"] is True
+
+
+def test_emit_and_compile_json_schema_supports_enum_projections(tmp_path):
+    from click.testing import CliRunner
+
+    from modelable.cli import cli
+
+    mdl_file = tmp_path / "orders.mdl"
+    mdl_file.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  semantic OrderStatus @ 1 (additive): enum(pending, active, blocked)
+  enum projection PublicStatus @ 1 (additive) from OrderStatus @ 1 pick(active, blocked)
+
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    status: PublicStatus
+    secondaryStatus: PublicStatus @ 1
+  }
+
+  projection OrderReply @ 1
+    from orders.Order @ 1 as o
+  {
+    orderId <- o.orderId
+    status <- o.status
+    secondaryStatus <- o.secondaryStatus
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "dist"
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            ["compile", str(mdl_file), "--target", "json-schema", "--out", str(out)],
+        )
+
+    assert result.exit_code == 0, result.output
+    model_schema = json.loads((out / "orders.Order.v1.json").read_text(encoding="utf-8"))
+    proj_schema = json.loads((out / "orders.OrderReply.v1.json").read_text(encoding="utf-8"))
+    for schema in (model_schema, proj_schema):
+        assert schema["properties"]["status"]["$ref"] == "#/$defs/OrdersPublicStatus"
+        assert schema["properties"]["secondaryStatus"]["$ref"] == "#/$defs/OrdersPublicStatus"
+        assert schema["$defs"]["OrdersPublicStatus"] == {
+            "title": "PublicStatus",
+            "type": "string",
+            "enum": ["active", "blocked"],
+        }

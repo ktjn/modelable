@@ -143,6 +143,13 @@ components:
   - cli/src/modelable/operations/compilation.py
   - cli/src/modelable/operations/file_transaction.py
   - cli/src/modelable/operations/compilation_audit.py
+  formal_assessment:
+    applies: true
+    indicators:
+    - concurrency
+    - state-machine
+    - protocol
+    rationale: Promotion locking, freshness verification under locks, and rollback/recovery transitions are bounded-model-checked in CompilationProtocol.tla.
 data_models:
 - id: compilation-request
   version: '1.0'
@@ -325,20 +332,20 @@ evidence: []
 subject_bindings:
   direct-compilation:
     version: '2.0'
-    revision: deb6d668f4f0b3d3bafe60c715e1d3e6904f1609
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: &id001
-      cli/src/modelable/operations/compilation.py: e97c6b06adf258771e272f6232f6596ee79f9d437699c52064be062566d24eaf
+      cli/src/modelable/operations/compilation.py: e6f0f90f261b3c20a0304dc53136cd6b742eaf1c1b8f3ffbcc3fa642f15e9779
       cli/src/modelable/operations/file_transaction.py: 882f5272e813eb0e5e74768d4c90551a3bcdf43b38339d5648913884414f6963
       cli/src/modelable/operations/compilation_audit.py: bd899bd3b6d80a7641426dc892779f8bdd73987f5ba743a04b3cd164dce4a96f
   preview-compilation:
     version: '2.0'
-    revision: deb6d668f4f0b3d3bafe60c715e1d3e6904f1609
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: *id001
   apply-compilation:
     version: '2.0'
-    revision: deb6d668f4f0b3d3bafe60c715e1d3e6904f1609
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: *id001
   discard-compilation:
     version: '1.0'
-    revision: deb6d668f4f0b3d3bafe60c715e1d3e6904f1609
+    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: *id001

@@ -119,13 +119,27 @@ def test_capability_validation_accepts_all_required_capabilities() -> None:
 def test_builtin_targets_advertise_capabilities_they_implement() -> None:
     assert "unions" in get_codegen_target("json-schema").extension_descriptor().capabilities
     assert "unions" in get_codegen_target("openapi").extension_descriptor().capabilities
-    assert "unions" not in get_codegen_target("rust").extension_descriptor().capabilities
+    assert "unions" in get_codegen_target("rust").extension_descriptor().capabilities
+    assert "unions" not in get_codegen_target("avro").extension_descriptor().capabilities
+    assert "unions" not in get_codegen_target("typescript").extension_descriptor().capabilities
+    assert "enum-projections" in get_codegen_target("json-schema").extension_descriptor().capabilities
+    assert "enum-projections" in get_codegen_target("openapi").extension_descriptor().capabilities
     assert "enum-projections" in get_codegen_target("rust").extension_descriptor().capabilities
     assert "enum-projections" not in get_codegen_target("markdown").extension_descriptor().capabilities
 
 
 def test_structured_targets_advertise_composite_key_capability() -> None:
-    for target in ("json-schema", "openapi", "protobuf", "grpc", "sql-postgres", "sql-clickhouse"):
+    for target in (
+        "json-schema",
+        "openapi",
+        "protobuf",
+        "grpc",
+        "sql-postgres",
+        "sql-clickhouse",
+        "odcs",
+        "openmetadata",
+        "markdown",
+    ):
         assert "composite-keys" in get_codegen_target(target).extension_descriptor().capabilities
     assert "composite-keys" not in get_codegen_target("python").extension_descriptor().capabilities
 

@@ -1,7 +1,7 @@
 {
-  "recorded_date": "2026-11-09",
-  "source_revision": "deb6d668f4f0b3d3bafe60c715e1d3e6904f1609",
-  "product_version": "1.15.2",
+  "recorded_date": "2026-12-13",
+  "source_revision": "5c82de6f30fca78719bfed0718f810bafa9aaadc",
+  "product_version": "1.16.0",
   "system_spec_revision": "b187e43628c7dc89935d17c2c382094ad37eb2eb",
   "validator_sha256": "fd773d80d64938a66f0300a0067c86fbd014531bc5feef3933c35463723e3795",
   "schema_sha256": "68575c37f4adf8449e2ae1978ad78038c7c383ccef7953e7ce4b473aa1ed71ea",
@@ -11,18 +11,18 @@
     "modelable_commit_containing_original_artifacts": "5f48ed00654ed336bcce96acc954e7a7ebfe423c"
   },
   "source_sha256": {
-    "cli/src/modelable/operations/compilation.py": "e97c6b06adf258771e272f6232f6596ee79f9d437699c52064be062566d24eaf",
+    "cli/src/modelable/operations/compilation.py": "e6f0f90f261b3c20a0304dc53136cd6b742eaf1c1b8f3ffbcc3fa642f15e9779",
     "cli/src/modelable/operations/file_transaction.py": "882f5272e813eb0e5e74768d4c90551a3bcdf43b38339d5648913884414f6963",
     "cli/src/modelable/operations/compilation_audit.py": "bd899bd3b6d80a7641426dc892779f8bdd73987f5ba743a04b3cd164dce4a96f"
   },
   "dependency_sha256": {
-    "cli/uv.lock": "408d47014a4aa33b08e9391fe9d3812a02948eaccbbef5aec835d7d5110b48e2",
-    "cli/pyproject.toml": "028b8cd32882e2d14d930a363ad0471dc949b977b04dec8013e8d4c614b3255e"
+    "cli/uv.lock": "b4fc4dec0cfd7c1412189f1ebdde8258b78d661f830e5e35af343debd4c24d0c",
+    "cli/pyproject.toml": "8c004ea791f154b3e706fc49d54b2573917828f63103d7abfea4d17f3f9a8086"
   },
   "artifact_sha256": {
-    "compilation.yaml": "b2164a27c6351f239216941aa35534c17bdb7ff7916259d4a84762c6510c830a",
-    "inventory.yaml": "bd3627fe6aa59b6b4ecbed0c5f26235eb2768217057e705f04b225d9f7cb968e",
-    "schema.json": "84596ec00f8ed866bcce2d90d2e844ae16b46c980ba568a1ba0f7530a3486595",
+    "compilation.yaml": "d8452d9dd8d93b295e18d8f354a7823218dfd854a39a83ae7198e3efb3f822bd",
+    "inventory.yaml": "c66062f034400a4d93c3150d5a12b88fdf394319df6f0e727a3d12da093c5bb1",
+    "schema.json": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
     "schema-baseline.json": "3ae1d114cf78793e8573f97995a74befa56c6c9f9de45e547f5282e8af745d22",
     "evidence/characterization-current.txt": "8de6688dad28a3bb24e3291aafb08854d2a4fe26663de071cd91ac38ab563c88",
     "evidence/characterization-environment.json": "aaa032a3966d46f74dc03a774c62b15a1f5e4a1f75d10fe5f1d4018e2c1ec080",
@@ -32,7 +32,7 @@
     "evidence/symlink-linux-environment.json": "9392a4a10cdfd8bf07978e302a04470089ebaf9e731e430af67ddfb3429b5fad",
     "evidence/symlink-linux.Dockerfile": "2bfe404c5cf44c46593912ccd260561a0d661d6e025675c65e6362a7a1b835ae",
     "evidence/symlink-linux-run.py": "85426f57679981c501c57432cff48051d619b87ad8911f226e934eb93c0a420b",
-    "compilation-map.md": "307fdb9a9f3ad1c931b21adb78cdf4c497d77acc987cad4f1bd3c3b7cb4623b2",
+    "compilation-map.md": "c4421173432640d8f9bc08cc65c3c61c43940bd17e3bea2738647648a7ac5ce4",
     "compilation-discovery.json": "f4ad2e5147ae47a50f30a7cdd8d6cc8b1344d991f38355517699177ddc9ae243",
     "evidence/compilation-imports.tsv": "cab1f367338a1ed516d276825f2203b6dc23a354d97bb682b431aa67a2629d17",
     "evidence/compilation-types.json": "31fb11fb7a5380ee4da11302b16e67b1d0b54465e5d2b0e8b26f644cad190653",
@@ -51,8 +51,17 @@
     "evidence/compilation-before-recovery.yaml": "eb35b4f727f6f2aa3cea367d1258fe9ee99f675a32975ce2465caa44d8518486",
     "compilation-recovery.md": "4f3d8507e379c87b2fdb6a3e970eb472ea56632543f379ea169880fe51b9f85a",
     "evidence/recovery-validation.json": "fcd703e5809076897bf8c0372669cbd44587e69b4c950b09b30d94dd9eb02ab3",
-    "whole-product.yaml": "5ef86ded0f343cbacf54f25aa13b13246199d7451382d27d81b7c2585febe33a",
-    "compilation-contract-proposal.yaml": "d1b7d07c7c082fd0adb5e150f304423b6878b5dcd7f951f093e198ee1c13f6fe",
+    "whole-product.yaml": "935e5d15f77b18bda85139bda5fbb121edc9c3d2cf6c20b41a10e856096a5517",
+    "compilation-contract-proposal.yaml": "29e52c762b0bff70759b3a717a38b790af1d8dbfe9c5bb9e4e682f03f1104974",
+    "evidence/refresh-1.16.0-characterization.txt": "a83d89d07d0a97356f5cf1a5796ab234d6581a423f266fc17edf2b3c126bb7d9",
+    "evidence/refresh-1.16.0-characterization.xml": "be0a0619d4661a7228d0fa011ca0bf44b3bb5c949d8e3f8e10a715a3a4678567",
+    "evidence/refresh-1.16.0-environment.json": "a8b068d969a77689c70cca8df2fab3c0928e70e2d310c6ecd5f985dda726d4c5",
+    "evidence/refresh-1.16.0-linux.txt": "0f05a208ada0368f2732cebd491547aec8bc98fc35da4d3d6dcef6ca5e6b23cb",
+    "evidence/refresh-1.16.0-linux.xml": "47a56a09206a8e9613a079ae0f352c0fcd6fb84e72f4398bd5f6259e0bc33e9c",
+    "evidence/refresh-1.16.0-linux-environment.json": "6b1e5d2e9fa441e72bdce88039295a249247cdfa4de54b31d71ba8aef5a359eb",
+    "evidence/level2/refresh-1.16.0-toolchain.txt": "20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5",
+    "evidence/level2/refresh-1.16.0-toolchain.xml": "4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604",
+    "evidence/formal/refresh-1.16.0-tlc-output.txt": "28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499",
     "evidence/journal-characterization.txt": "0cfc69d1323b5b558d01f4d1aab1f21cc6d1145e53db89193fa09b4758dd1044",
     "evidence/journal-characterization.xml": "05ad0fa43d46d09120e4e444969fdd6fe9caf578ab544c86e1e5580407e3b53d",
     "evidence/journal-environment.json": "71aba5e1ef305964278d53be1630a803f425b1ebc85f963aaa9982312443c174",
@@ -68,13 +77,17 @@
   "scope": "Current bounded compilation evidence only; inventory.yaml and baseline.json preserve the original whole-product observation.",
   "classification_policy": "Existing restricted handling policy retained; observed product classification and full data mapping remain open.",
   "result": {
-    "passed": 240,
+    "passed": 448,
     "failed": 0,
-    "skipped": 2
+    "skipped": 6
   },
   "skipped": [
     "SKIPPED [1] tests\\test_compilation_service.py:422: directory symlinks are unavailable",
-    "SKIPPED [1] tests\\test_compilation_service.py:1136: directory symlinks are unavailable"
+    "SKIPPED [1] tests\\test_compilation_service.py:1136: directory symlinks are unavailable",
+    "SKIPPED [1] tests\\test_file_transaction.py:290: POSIX file metadata semantics",
+    "SKIPPED [1] tests\\test_file_transaction.py:308: POSIX file metadata semantics",
+    "SKIPPED [1] tests\\test_file_transaction.py:333: POSIX file metadata semantics",
+    "SKIPPED [1] tests\\test_lsp_conversation_service.py:486: platform cannot create symlinks"
   ],
   "byte_convention": "SHA-256 of exact worktree bytes including checkout line endings",
   "dto_field_sets_match_source": true,
@@ -109,10 +122,32 @@
       "skipped": 0,
       "source_revision": "deb6d668f4f0b3d3bafe60c715e1d3e6904f1609",
       "platform": "Linux Docker filesystem",
-      "scope": "Two symlink cases and two cleanup regressions against current promotion-journal source; only the named symlink cases establish MOD-COMP-10."
+      "scope": "Two symlink cases and two cleanup regressions against prior promotion-journal source; only the named symlink cases establish MOD-COMP-10.",
+      "historical": true
+    },
+    {
+      "requirement_id": "MOD-COMP-10",
+      "evidence_id": "ev-mod-comp-10-recovery-linux",
+      "environment": "evidence/refresh-1.16.0-linux-environment.json",
+      "passed": 4,
+      "skipped": 0,
+      "source_revision": "5c82de6f30fca78719bfed0718f810bafa9aaadc",
+      "platform": "Linux Docker filesystem",
+      "scope": "Two symlink cases and two cleanup regressions against refreshed 1.16.0 worktree source (operations/* match HEAD 5c82de6f); only the named symlink cases establish MOD-COMP-10."
     }
   ],
   "current_toolkit": {
+    "distribution": "system-spec-ref",
+    "version": "0.17.5",
+    "receipt": "evidence/toolkit-pypi-0.17.5.json",
+    "schema_sha256": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
+    "validator_sha256": "cea225a11660b321f38afa922ccfab059a2276645dc04a87bd1de3571a84a4e2",
+    "migration": "toolkit-upgrade-0.17.5.md",
+    "prior_manifest": "evidence/adoption-before-toolkit-0.17.5.json",
+    "prior_schema": "evidence/schema-before-toolkit-0.17.5.json",
+    "capture_policy": "Specifications validate across all five stage checks under 0.17.5 without metadata migration (schema and validator hashes unchanged from 0.17.4). Source/evidence pins and hashes reflect 1.16.0 Phases 1-6 worktree state."
+  },
+  "previous_toolkit_0_17_4": {
     "distribution": "system-spec-ref",
     "version": "0.17.4",
     "receipt": "evidence/toolkit-pypi-0.17.4.json",
@@ -121,7 +156,7 @@
     "migration": "toolkit-upgrade-0.17.4.md",
     "prior_manifest": "evidence/adoption-before-toolkit-0.17.4.json",
     "prior_schema": "evidence/schema-before-toolkit-0.17.4.json",
-    "capture_policy": "Specifications are unchanged: all five stage validations pass under 0.17.4 without metadata migration. Source/evidence pins and hashes remain as captured at deb6d668 (Windows byte convention); no evidence was re-captured and none is claimed for later source."
+    "capture_policy": "Specifications validate across all five stage checks under 0.17.4 without metadata migration. Source/evidence pins and hashes are refreshed for 1.16.0 (HEAD 5c82de6f operations/* plus Phase 1 worktree test changes)."
   },
   "previous_toolkit_0_5_0": {
     "distribution": "system-spec-ref",

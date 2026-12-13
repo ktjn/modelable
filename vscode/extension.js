@@ -22,8 +22,8 @@ let conversationClient;
  *   3. The repo-local `cli/.venv` next to this extension (development checkout of modelable itself).
  *   4. `modelable lsp` resolved from PATH (the CLI installed into the host project's environment).
  */
-function resolveServerOptions(context) {
-  const config = vscode.workspace.getConfiguration('modelable');
+function resolveServerOptions(context, vscodeApi = vscode) {
+  const config = vscodeApi.workspace.getConfiguration('modelable');
 
   const serverCommand = config.get('serverCommand');
   if (Array.isArray(serverCommand) && serverCommand.length > 0) {
@@ -95,9 +95,17 @@ function llmEnvironment(config = vscode.workspace.getConfiguration('modelable'))
   return env;
 }
 
-async function activate(context) {
-  const outputChannel = vscode.window.createOutputChannel('Modelable LSP', { log: true });
-  const { command, args, source, options } = resolveServerOptions(context);
+async function activate(context, deps = {}) {
+  const vscodeApi = deps.vscodeApi || vscode;
+  const LanguageClientCtor = deps.LanguageClientClass || LanguageClient;
+  const outputChannel = vscodeApi.window.createOutputChannel('Modelable LSP', { log: true });
+  const { command, args, source, options } = resolveServerOptions(context, vscodeApi);
+  if (deps.vscodeApi) {
+    const extraEnv = llmEnvironment(vscodeApi.workspace.getConfiguration('modelable'));
+    if (Object.keys(extraEnv).length > 0) {
+      options.env = { ...process.env, ...extraEnv };
+    }
+  }
   outputChannel.appendLine(`Starting Modelable language server via ${source}: ${command} ${args.join(' ')}`);
 
   const serverOptions = {
@@ -111,13 +119,13 @@ async function activate(context) {
       { scheme: 'file', language: 'mdl' },
     ],
     synchronize: {
-      fileEvents: vscode.workspace.createFileSystemWatcher('**/*.mdl'),
+      fileEvents: vscodeApi.workspace.createFileSystemWatcher('**/*.mdl'),
     },
     outputChannel,
     revealOutputChannelOn: RevealOutputChannelOn.Error,
   };
 
-  const nextClient = new LanguageClient(
+  const nextClient = new LanguageClientCtor(
     'modelable',
     'Modelable Language Server',
     serverOptions,
@@ -129,7 +137,7 @@ async function activate(context) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     outputChannel.dispose();
-    vscode.window.showErrorMessage(
+    vscodeApi.window.showErrorMessage(
       `Modelable LSP failed to start using "${command} ${args.join(' ')}" (${source}). ` +
       'Install the modelable CLI in this project (see docs/getting-started.md) so "modelable" ' +
       'is on PATH, or set "modelable.pythonPath"/"modelable.serverCommand" to point at an ' +

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from click.testing import CliRunner
 
 from modelable.cli import cli
@@ -11,6 +12,12 @@ from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
 from modelable.operations import compilation as compilation_module
 from modelable.registry.snapshot import resolve_workspace_snapshot
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+
 
 _TWO_DOMAIN_MDL = """
 domain logs {
@@ -191,11 +198,12 @@ domain customer {
         encoding="utf-8",
     )
     out = tmp_path / "dist" / "typescript"
-
-    result = CliRunner().invoke(
-        cli,
-        ["compile", str(source), "--target", "typescript", "--out", str(out), "--usage-manifest"],
-    )
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            ["compile", str(source), "--target", "typescript", "--out", str(out), "--usage-manifest"],
+        )
 
     assert result.exit_code == 0, result.output
     usage_path = out / "modelable-usage-manifest.json"

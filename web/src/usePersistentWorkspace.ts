@@ -138,6 +138,10 @@ export function usePersistentWorkspace({
       mountedRef.current = false;
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
+        timerRef.current = null;
+        if (dirtyRef.current) {
+          void repository.save(workspaceRef.current).catch(() => undefined);
+        }
       }
     };
   }, [applyLoadResult, defaultWorkspace.id, repository]);
@@ -188,6 +192,10 @@ export function usePersistentWorkspace({
 
   useEffect(() => {
     const handlePageHide = (): void => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
       if (dirtyRef.current) {
         void save(workspaceRef.current);
       }

@@ -71,15 +71,15 @@ def emit_rust_projection_plan(
             }
         )
 
-    needs_uuid = any("uuid::Uuid" in spec["annotation"] for spec in specs)
+    needs_uuid = _any_contains(specs, definitions, "uuid::Uuid")
     temporal_crates: set[str] = set()
     for spec in specs:
         temporal_crates |= crates_in(spec["annotation"])
     for definition in definitions.values():
         for line in definition:
             temporal_crates |= crates_in(line)
-    needs_json = any("serde_json::Value" in spec["annotation"] for spec in specs)
-    needs_hashmap = any("HashMap<" in spec["annotation"] for spec in specs)
+    needs_json = _any_contains(specs, definitions, "serde_json::Value")
+    needs_hashmap = _any_contains(specs, definitions, "HashMap<")
     lines = _header_lines(
         uuid=needs_uuid,
         temporal=temporal_crates,
@@ -204,35 +204,149 @@ def _base_annotation(
     if kind == "object":
         nested_name = _nested_type_name(owner_type, path)
         if nested_name not in definitions:
-            nested_specs: list[dict[str, Any]] = []
-            for index, field in enumerate(_mappings(field_type.get("fields"))):
-                nested_type = field.get("type")
-                optional = field.get("optional") is True or field.get("nullable") is True
-                omittable = field.get("optional") is True
-                annotation = "String"
-                if isinstance(nested_type, dict):
-                    annotation = _annotation(
-                        nested_type,
-                        owner_type=owner_type,
-                        path=[*path, _string(field, "name")],
-                        definitions=definitions,
-                        imports=imports,
-                        named_types=named_types,
-                        warnings=warnings,
-                    )
-                name = _string(field, "name")
-                attrs = []
-                if _field_name(name) != name:
-                    attrs.append(f'#[serde(rename = "{name}")]')
-                if omittable:
-                    attrs.insert(0, "#[serde(default)]")
-                nested_specs.append(
-                    {"index": index, "name": name, "annotation": annotation, "optional": optional, "attrs": attrs}
-                )
-            definitions[nested_name] = _render_struct(nested_name, nested_specs)
+            definitions[nested_name] = _render_struct(
+                nested_name,
+                _object_field_specs(
+                    _mappings(field_type.get("fields")),
+                    owner_type=owner_type,
+                    path=path,
+                    definitions=definitions,
+                    imports=imports,
+                    named_types=named_types,
+                    warnings=warnings,
+                ),
+            )
         return nested_name
+    if kind == "union":
+        union_name = _nested_type_name(owner_type, path)
+        if union_name not in definitions:
+            definitions[union_name] = _render_union(
+                union_name,
+                _string(field_type, "discriminator") or "type",
+                _mappings(field_type.get("variants")),
+                owner_type=owner_type,
+                path=path,
+                definitions=definitions,
+                imports=imports,
+                named_types=named_types,
+                warnings=warnings,
+            )
+        return union_name
     warnings.append(type_loss(f"{owner_type}.{'.'.join(path)}"))
     return "String"
+
+
+def _any_contains(specs: list[dict[str, Any]], definitions: dict[str, list[str]], token: str) -> bool:
+    if any(token in spec["annotation"] for spec in specs):
+        return True
+    return any(token in line for lines in definitions.values() for line in lines)
+
+
+def _object_field_specs(
+    fields: list[dict[str, Any]],
+    *,
+    owner_type: str,
+    path: list[str],
+    definitions: dict[str, list[str]],
+    imports: set[str],
+    named_types: dict[str, str],
+    warnings: list[str],
+) -> list[dict[str, Any]]:
+    nested_specs: list[dict[str, Any]] = []
+    for index, field in enumerate(fields):
+        nested_type = field.get("type")
+        optional = field.get("optional") is True or field.get("nullable") is True
+        omittable = field.get("optional") is True
+        annotation = "String"
+        if isinstance(nested_type, dict):
+            annotation = _annotation(
+                nested_type,
+                owner_type=owner_type,
+                path=[*path, _string(field, "name")],
+                definitions=definitions,
+                imports=imports,
+                named_types=named_types,
+                warnings=warnings,
+            )
+        name = _string(field, "name")
+        attrs = []
+        if _field_name(name) != name:
+            attrs.append(f'#[serde(rename = "{name}")]')
+        if omittable:
+            attrs.insert(0, "#[serde(default)]")
+        nested_specs.append(
+            {"index": index, "name": name, "annotation": annotation, "optional": optional, "attrs": attrs}
+        )
+    return nested_specs
+
+
+def _render_union(
+    type_name: str,
+    discriminator: str,
+    variants: list[dict[str, Any]],
+    *,
+    owner_type: str,
+    path: list[str],
+    definitions: dict[str, list[str]],
+    imports: set[str],
+    named_types: dict[str, str],
+    warnings: list[str],
+) -> list[str]:
+    tags = [_string(variant, "tag") for variant in variants]
+    for identifier, members in find_identifier_collisions(tags, _enum_member_name).items():
+        raise ValueError(
+            f"{owner_type}: Rust union '{type_name}' variant collision: "
+            + ", ".join(f"'{member}'" for member in members)
+            + f" all generate identifier '{identifier}'"
+        )
+
+    lines = [
+        "#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]",
+        f'#[serde(tag = "{discriminator}")]',
+        f"pub enum {type_name} {{",
+    ]
+    for variant in variants:
+        tag = _string(variant, "tag")
+        member = _enum_member_name(tag)
+        if member != tag:
+            lines.append(f'    #[serde(rename = "{tag}")]')
+        variant_type = _mapping(variant, "type")
+        variant_path = [*path, tag]
+        if variant_type.get("kind") == "object":
+            field_specs = _object_field_specs(
+                _mappings(variant_type.get("fields")),
+                owner_type=owner_type,
+                path=variant_path,
+                definitions=definitions,
+                imports=imports,
+                named_types=named_types,
+                warnings=warnings,
+            )
+            if not field_specs:
+                lines.append(f"    {member} {{}},")
+                continue
+            lines.append(f"    {member} {{")
+            for spec in sorted(field_specs, key=lambda item: (item["optional"], item["index"])):
+                for attr in spec.get("attrs", []):
+                    lines.append(f"        {attr}")
+                annotation = spec["annotation"]
+                if spec["optional"] and not annotation.startswith("Option<"):
+                    annotation = f"Option<{annotation}>"
+                lines.append(f"        {_field_name(spec['name'])}: {annotation},")
+            lines.append("    },")
+        else:
+            inner_type = _annotation(
+                variant_type,
+                owner_type=owner_type,
+                path=variant_path,
+                definitions=definitions,
+                imports=imports,
+                named_types=named_types,
+                warnings=warnings,
+            )
+            lines.append(f"    {member}({inner_type}),")
+    lines.append("}")
+    return lines
 
 
 def _header_lines(
@@ -345,6 +459,22 @@ def _append_collision_warnings(field_type: dict[str, Any], owner: str, warnings:
             nested = field.get("type")
             if isinstance(nested, dict):
                 _append_collision_warnings(nested, f"{owner}.{_string(field, 'name')}", warnings)
+    elif field_type.get("kind") == "union":
+        for variant in _mappings(field_type.get("variants")):
+            tag = _string(variant, "tag")
+            variant_type = _mapping(variant, "type")
+            variant_owner = f"{owner}.{tag}"
+            variant_kind = variant_type.get("kind")
+            unsafe_ref = variant_kind == "ref"
+            resolved_underlying = variant_type.get("resolved_underlying_type")
+            is_object_named = isinstance(variant_type.get("resolved_model"), dict) or (
+                isinstance(resolved_underlying, dict) and resolved_underlying.get("kind") == "object"
+            )
+            unsafe_named = variant_kind == "named" and not is_object_named
+            if unsafe_ref or unsafe_named:
+                kind_label = "ref<T>" if unsafe_ref else "named"
+                warnings.append(type_loss(f"{variant_owner} ({kind_label} union variant)"))
+            _append_collision_warnings(variant_type, variant_owner, warnings)
 
 
 def _primitive_to_rust(kind: str) -> str:

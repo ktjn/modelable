@@ -42,7 +42,6 @@ dependencies = [
     "jsonschema>=4.23",
     "referencing>=0.35",
     "pygls>=2.1.1,<4",
-    "psycopg[binary]>=3.2",
     "pyyaml>=6.0.3",
     "searchable>=2.1.1",
     "selectolax>=1.0.2,<1.1",
@@ -142,7 +141,6 @@ module = [
     "referencing.*",
     "pygls.*",
     "lsprotocol.*",
-    "psycopg.*",
     "yaml.*",
     "searchable.*",
 ]

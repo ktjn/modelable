@@ -155,5 +155,37 @@ def test_registry_id_lock_reclaims_dead_process_lock(tmp_path):
 
     with RegistryIdLock(ledger):
         assert lock_path.exists()
+        lines = lock_path.read_text(encoding="utf-8").splitlines()
+        assert len(lines) == 2
+        assert lines[0] == str(__import__("os").getpid())
+        assert len(lines[1]) == 32
 
     assert not lock_path.exists()
+
+
+def test_registry_id_lock_does_not_reclaim_if_lock_replaced_before_unlink(tmp_path, monkeypatch):
+    import os
+
+    ledger = tmp_path / "registry-ids.lock"
+    lock_path = ledger.with_name(".registry-ids.lock.lock")
+    lock_path.write_text("2147483647\nstale-token\n", encoding="utf-8")
+
+    import modelable.registry.ids as registry_ids
+
+    real_process_alive = registry_ids._process_alive
+    replaced = False
+
+    def swap_on_liveness_check(pid: int) -> bool:
+        nonlocal replaced
+        if not replaced and pid == 2147483647:
+            replaced = True
+            lock_path.write_text(f"{os.getpid()}\nlive-token\n", encoding="utf-8")
+            return False
+        return real_process_alive(pid)
+
+    monkeypatch.setattr(registry_ids, "_process_alive", swap_on_liveness_check)
+
+    with pytest.raises(RegistryIdLockContentionError), RegistryIdLock(ledger, timeout=0):
+        raise AssertionError("unreachable")
+
+    assert lock_path.read_text(encoding="utf-8") == f"{os.getpid()}\nlive-token\n"

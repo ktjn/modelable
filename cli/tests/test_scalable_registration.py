@@ -80,9 +80,11 @@ def test_scalable_consumer_registers_generated_contract_bundle(tmp_path: Path, m
 
     source = Path(__file__).parent / "fixtures" / "scalable_registration" / "workspace.mdl"
     output = tmp_path / "dist"
-    result = CliRunner().invoke(
-        cli, ["compile", str(source), "--target", "grpc", "--out", str(output), "--descriptor-set"]
-    )
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli, ["compile", str(source), "--target", "grpc", "--out", str(output), "--descriptor-set"]
+        )
 
     assert result.exit_code == 0, result.output
     registration = _register_scalable_contract(output, "marketplace.Order@1")

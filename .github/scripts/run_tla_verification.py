@@ -23,6 +23,25 @@ PINNED_TLA2TOOLS_URL = (
 PINNED_TLA2TOOLS_SHA256 = (
     "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 )
+DEFAULT_SPECS: tuple[tuple[Path, Path], ...] = (
+    (Path("formal/tla/ModelLifecycle.tla"), Path("formal/tla/ModelLifecycle.cfg")),
+    (
+        Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
+        Path("docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg"),
+    ),
+    (
+        Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
+        Path("docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg"),
+    ),
+    (
+        Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
+        Path("docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg"),
+    ),
+    (
+        Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
+        Path("docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg"),
+    ),
+)
 
 
 def verify_sha256(path: Path, expected_hash: str) -> bool:
@@ -132,14 +151,14 @@ def main() -> int:
     parser.add_argument(
         "--model",
         type=Path,
-        default=Path("formal/tla/ModelLifecycle.tla"),
-        help="Path to .tla specification",
+        default=None,
+        help="Path to .tla specification (requires --config; defaults to running all committed specs)",
     )
     parser.add_argument(
         "--config",
         type=Path,
-        default=Path("formal/tla/ModelLifecycle.cfg"),
-        help="Path to .cfg configuration",
+        default=None,
+        help="Path to .cfg configuration (requires --model; defaults to running all committed specs)",
     )
     parser.add_argument(
         "--timeout",
@@ -150,16 +169,27 @@ def main() -> int:
 
     args = parser.parse_args()
 
-    repo_root = Path(__file__).resolve().parent.parent.parent
-    model_path = (repo_root / args.model).resolve()
-    config_path = (repo_root / args.config).resolve()
+    if (args.model is None) != (args.config is None):
+        print("--model and --config must be provided together", file=sys.stderr)
+        return 2
 
-    if not model_path.is_file():
-        print(f"Model file not found: {model_path}", file=sys.stderr)
-        return 1
-    if not config_path.is_file():
-        print(f"Config file not found: {config_path}", file=sys.stderr)
-        return 1
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    specs = (
+        ((args.model, args.config),)
+        if args.model is not None and args.config is not None
+        else DEFAULT_SPECS
+    )
+    resolved_specs: list[tuple[Path, Path]] = []
+    for raw_model, raw_config in specs:
+        model_path = (repo_root / raw_model).resolve()
+        config_path = (repo_root / raw_config).resolve()
+        if not model_path.is_file():
+            print(f"Model file not found: {model_path}", file=sys.stderr)
+            return 1
+        if not config_path.is_file():
+            print(f"Config file not found: {config_path}", file=sys.stderr)
+            return 1
+        resolved_specs.append((model_path, config_path))
 
     try:
         jar = resolve_tla2tools_jar(
@@ -169,7 +199,11 @@ def main() -> int:
         print(f"Error resolving tla2tools.jar: {exc}", file=sys.stderr)
         return 1
 
-    return run_tlc(jar, model_path, config_path, timeout_seconds=args.timeout)
+    for model_path, config_path in resolved_specs:
+        exit_code = run_tlc(jar, model_path, config_path, timeout_seconds=args.timeout)
+        if exit_code != 0:
+            return exit_code
+    return 0
 
 
 if __name__ == "__main__":

@@ -255,3 +255,38 @@ assert emit_odcs_projection_plan
 
 def _custom_properties(node: dict) -> dict:
     return {entry["property"]: entry["value"] for entry in node["customProperties"]}
+
+
+def test_compile_odcs_preserves_ordered_composite_keys(tmp_path: Path) -> None:
+    from click.testing import CliRunner
+
+    from modelable.cli import cli
+
+    mdl = tmp_path / "orders.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity OrderLine @ 1 (additive) {
+    @key tenantId: uuid
+    @key orderId: uuid
+    quantity: int
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "dist"
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(mdl), "--target", "odcs", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    contract = yaml.safe_load((out / "orders.OrderLine.v1.odcs.yaml").read_text(encoding="utf-8"))
+    props = {p["name"]: p for p in contract["schema"][0]["properties"]}
+    assert props["tenantId"]["primaryKey"] is True
+    assert props["tenantId"]["primaryKeyPosition"] == 1
+    assert props["orderId"]["primaryKey"] is True
+    assert props["orderId"]["primaryKeyPosition"] == 2
+    assert "primaryKey" not in props["quantity"]

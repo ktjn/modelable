@@ -359,3 +359,32 @@ partially updated registry state.
 The `graph export` command emits deterministic canonical JSON suitable for
 catalogs and lineage tools. External systems may visualize or enrich that graph, but they do
 not replace Modelable's source definitions or compiler validation.
+
+## Target capability matrix
+
+| Target | Kind | Capabilities | validate-compat | Overlay |
+|---|---|---|---|---|
+| `json-schema` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes | no |
+| `markdown` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `typescript` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `csharp` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `java` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `python` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `rust` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | no | no |
+| `go` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `sql-postgres` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
+| `sql-clickhouse` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
+| `dbt-yaml` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `fhir-profile` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | yes | no |
+| `openmetadata` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `openlineage` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `odcs` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
+| `protobuf` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
+| `grpc` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
+| `openapi` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes | no |
+| `avro` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | yes | no |
+| `registry` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
+| `event-sink` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
+
+- `constraints` are enforced only on schema targets (`json-schema`, `openapi`) and rejected explicitly at admission on other targets.
+- ClickHouse `MergeTree()` DDL defaults to `ORDER BY tuple();` unless customized via overlay or migration.

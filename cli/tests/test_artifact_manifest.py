@@ -4,12 +4,18 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
 from modelable.registry.snapshot import resolve_workspace_snapshot
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
 
 
 def test_compile_writes_deterministic_artifact_manifest(tmp_path: Path) -> None:
@@ -28,7 +34,9 @@ domain customer {
         encoding="utf-8",
     )
     output = tmp_path / "dist"
-    result = CliRunner().invoke(cli, ["compile", str(source), "--target", "typescript", "--out", str(output)])
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(cli, ["compile", str(source), "--target", "typescript", "--out", str(output)])
 
     assert result.exit_code == 0, result.output
     manifest_path = output / "modelable-artifact-manifest.json"
@@ -119,19 +127,21 @@ table = "customers"
         encoding="utf-8",
     )
 
-    result = CliRunner().invoke(
-        cli,
-        [
-            "compile",
-            str(source),
-            "--target",
-            "sql-postgres",
-            "--overlay",
-            str(overlay),
-            "--out",
-            str(tmp_path / "dist"),
-        ],
-    )
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        result = runner.invoke(
+            cli,
+            [
+                "compile",
+                str(source),
+                "--target",
+                "sql-postgres",
+                "--overlay",
+                str(overlay),
+                "--out",
+                str(tmp_path / "dist"),
+            ],
+        )
 
     assert result.exit_code == 0, result.output
     manifest = json.loads((tmp_path / "dist" / "modelable-artifact-manifest.json").read_text(encoding="utf-8"))

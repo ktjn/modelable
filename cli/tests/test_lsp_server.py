@@ -329,3 +329,14 @@ def test_did_close_cancels_pending_debounce_task():
             assert debounce_publishes == []
 
     asyncio.run(_run())
+
+
+def test_patch_pygls_coroutine_check_handles_pygls_3_without_asyncio_attr():
+    import inspect
+
+    feature_mod = SimpleNamespace()
+    rpc_mod = SimpleNamespace(asyncio=SimpleNamespace(iscoroutinefunction=None))
+
+    lsp_server._patch_pygls_coroutine_check(feature_mod, rpc_mod)
+
+    assert rpc_mod.asyncio.iscoroutinefunction is inspect.iscoroutinefunction

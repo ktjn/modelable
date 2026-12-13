@@ -493,7 +493,8 @@ domain telemetry {
     art = next(a for a in artifacts if a.ref == "telemetry.SpanRow@1")
     assert "CREATE TABLE IF NOT EXISTS span_row" in art.content
     assert "ENGINE = MergeTree()" in art.content
-    assert "ORDER BY tuple()" in art.content
+    assert "ORDER BY tuple();" in art.content
+    assert "TODO" not in art.content
     # uuid clickhouse wire hint
     assert "tenant_id UUID" in art.content
     # u64 rust hint maps to UInt64

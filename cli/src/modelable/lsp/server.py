@@ -40,8 +40,15 @@ from modelable.lsp.semantic_tokens import build_semantic_tokens, semantic_tokens
 from modelable.lsp.workspace import LspWorkspaceIndex, find_workspace_root, uri_to_path
 from modelable.lsp.workspace_symbols import build_workspace_symbols
 
-feature_manager.asyncio.iscoroutinefunction = inspect.iscoroutinefunction  # type: ignore[attr-defined]
-json_rpc.asyncio.iscoroutinefunction = inspect.iscoroutinefunction  # type: ignore[attr-defined]
+
+def _patch_pygls_coroutine_check(feature_mod: object, rpc_mod: object) -> None:
+    for module in (feature_mod, rpc_mod):
+        asyncio_mod = getattr(module, "asyncio", None)
+        if asyncio_mod is not None:
+            asyncio_mod.iscoroutinefunction = inspect.iscoroutinefunction
+
+
+_patch_pygls_coroutine_check(feature_manager, json_rpc)
 
 _DEBOUNCE_DELAY = 0.2
 

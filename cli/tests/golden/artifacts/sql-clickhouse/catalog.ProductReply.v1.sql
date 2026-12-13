@@ -5,4 +5,4 @@ CREATE TABLE IF NOT EXISTS product_reply
     product_id UUID,
     name String
 ) ENGINE = MergeTree()
-ORDER BY tuple(); -- TODO: set ORDER BY for production use
+ORDER BY tuple();

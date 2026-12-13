@@ -347,7 +347,7 @@ def test_compile_rejects_target_when_browser_model_requires_unsupported_capabili
         version=1,
     )
 
-    result = BrowserCompiler().compile((source,), "rust")
+    result = BrowserCompiler().compile((source,), "typescript")
 
     assert result.artifacts == ()
     assert len(result.diagnostics) == 1

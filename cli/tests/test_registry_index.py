@@ -388,3 +388,74 @@ domain platform {
 
     with sqlite3.connect(registry_path) as conn:
         assert conn.execute("select name, allocated_id from registry_ids").fetchall() == [("platform.SchemaId", 1)]
+
+
+def test_build_registry_atomic_replace_preserves_existing_db_on_failure(tmp_path, monkeypatch):
+    source = tmp_path / "platform.mdl"
+    source.write_text(
+        """
+domain platform {
+  owner: "test-team"
+  entity Item @ 1 (additive) {
+    @key id: uuid
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(source)
+    modelable_dir = tmp_path / ".modelable"
+    registry_path = build_registry(workspace, modelable_dir)
+    original_bytes = registry_path.read_bytes()
+
+    import modelable.registry.index as registry_index
+
+    def fail_insert(*args, **kwargs):
+        raise RuntimeError("simulated rebuild failure")
+
+    monkeypatch.setattr(registry_index, "_insert_workspace", fail_insert)
+
+    import pytest
+
+    with pytest.raises(RuntimeError, match="simulated rebuild failure"):
+        build_registry(workspace, modelable_dir)
+
+    assert registry_path.read_bytes() == original_bytes
+    assert list(modelable_dir.glob("*.tmp")) == []
+
+
+def test_local_registry_push_and_pull_are_atomic_and_preserve_dest_on_failure(tmp_path, monkeypatch):
+    from modelable.registry.local import LocalRegistry
+
+    src = tmp_path / "src.db"
+    src.write_bytes(b"new-registry-bytes")
+    remote = tmp_path / "remote" / "registry.db"
+    remote.parent.mkdir(parents=True)
+    remote.write_bytes(b"existing-remote-bytes")
+
+    registry = LocalRegistry(remote)
+
+    import pytest
+
+    import modelable.registry.local as registry_local
+
+    def fail_copy(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(registry_local, "copy2", fail_copy)
+    with pytest.raises(OSError, match="disk full"):
+        registry.push(src)
+
+    assert remote.read_bytes() == b"existing-remote-bytes"
+    assert list(remote.parent.glob("*.tmp")) == []
+
+    monkeypatch.undo()
+    registry.push(src)
+    assert remote.read_bytes() == b"new-registry-bytes"
+
+    pulled = tmp_path / "pulled" / "registry.db"
+    pulled.parent.mkdir(parents=True)
+    pulled.write_bytes(b"existing-local-bytes")
+    registry.pull(pulled)
+    assert pulled.read_bytes() == b"new-registry-bytes"
+    assert list(pulled.parent.glob("*.tmp")) == []

@@ -1,0 +1,1019 @@
+
+> modelable-vscode@1.16.0 test
+> node ./out/test/runTests.js
+
+- Resolving version...
+✔ Validated version: 1.150.0
+✔ Found existing install in C:\git\modelable\vscode\.vscode-test\vscode-win32-x64-archive-1.150.0
+
+[main 2026-12-13T07:08:54.852Z] [node-compile-cache] main: packaged cache enabled (status: enabled, configured: C:\git\modelable\vscode\.vscode-test\vscode-win32-x64-archive-1.150.0\c1c08d4bc3\resources\app\node-compile-cache\main, active: C:\git\modelable\vscode\.vscode-test\vscode-win32-x64-archive-1.150.0\c1c08d4bc3\resources\app\node-compile-cache\main\v24.22.3-x64-c7cbf323)
+[main 2026-12-13T07:08:54.903Z] StorageMainService: creating application shared storage
+[main 2026-12-13T07:08:54.948Z] [shared storage] Creating shared storage database at ':memory:' (wasCreated: true)
+[main 2026-12-13T07:08:54.948Z] [shared storage] Initializing fallback application storage (path: in-memory)
+[main 2026-12-13T07:08:54.963Z] [shared storage] Fallback application storage initialized with 3 items
+[main 2026-12-13T07:08:54.964Z] update#setState disabled
+[main 2026-12-13T07:08:54.964Z] update#ctor - updates are disabled by the environment
+Via 'product.json#extensionEnabledApiProposals' extension 'ms-vscode.remote-repositories' wants API proposal 'timeline' but that proposal DOES NOT EXIST. Likely, the proposal has been finalized (check 'vscode.d.ts') or was abandoned.
+Via 'product.json#extensionEnabledApiProposals' extension 'github.vscode-pull-request-github' wants API proposal 'agentsWindowActivation' but that proposal DOES NOT EXIST. Likely, the proposal has been finalized (check 'vscode.d.ts') or was abandoned.
+Via 'product.json#extensionEnabledApiProposals' extension 'github.remotehub' wants API proposal 'timeline' but that proposal DOES NOT EXIST. Likely, the proposal has been finalized (check 'vscode.d.ts') or was abandoned.
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[AgentHost:renderer] Acquiring MessagePort to agent host...
+[main 2026-12-13T07:08:56.207Z] AgentHostProcessManager: agent host started
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[AgentHost:renderer] MessagePort acquired, creating client...
+Started local extension host with pid 18408.
+Loading development extension at c:\git\modelable\vscode
+[RemoteAgentHostProtocol] Sending initialize: address=local clientId=6cbcad7c-30a3-4963-b112-348525ed7cb6 requestId=1
+[RemoteAgentHostProtocol] Initialized: address=local clientId=6cbcad7c-30a3-4963-b112-348525ed7cb6 durationMs=894
+[AgentHost:renderer] Protocol connection established; clientId=6cbcad7c-30a3-4963-b112-348525ed7cb6
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey=undefined conversationKey=undefined modelTarget=undefined storageKey="chat.currentLanguageModel.panel" widgetViewKind="view"
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="agent-host-copilotcli" conversationKey="agent-host-copilotcli:/untitled-0afd39be-e3a9-48b3-a7c3-cd0c344cb205" modelTarget="agent-host-copilotcli" storageKey="chat.currentLanguageModel.panel.agent-host-copilotcli" widgetViewKind="view"
+[RemoteAgentHostProtocol] Request 9 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="agent-host-copilotcli" conversationKey="agent-host-copilotcli:/untitled-0afd39be-e3a9-48b3-a7c3-cd0c344cb205" modelTarget="agent-host-copilotcli" storageKey="chat.currentLanguageModel.panel.agent-host-copilotcli" widgetViewKind="view"
+[RemoteAgentHost] Reconciling: desired=[], current=[]
+Settings Sync: Account status changed from uninitialized to unavailable
+[RemoteAgentHostProtocol] Request 16 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 17 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 24 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 25 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 26 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 31 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 36 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 37 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 38 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 43 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 44 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[main 2026-12-13T07:08:58.947Z] [AgentHost:stderr] (node:22972) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `Code --trace-deprecation ...` to show where the warning was created)
+System.Management.Automation.RemoteException
+[RemoteAgentHostProtocol] Request 49 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 94 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 97 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 98 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 99 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 100 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 101 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 102 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 103 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 104 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 105 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 106 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 107 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 108 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 109 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 111 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 110 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 113 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 112 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 114 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 115 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 116 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 117 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 118 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 161 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 162 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 163 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 164 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[0m[0m
+[0m  Modelable extension activation failure handling[0m
+  [32m  [32m✔[39m[0m[90m reports a clear error message and disposes output channel when LSP start fails[0m
+[0m  Modelable conversation participant[0m
+  [32m  [32m✔[39m[0m[90m manifest contributes the native chat participant[0m
+  [32m  [32m✔[39m[0m[90m recovers only compatible Modelable session metadata[0m
+[RemoteAgentHostProtocol] Request 165 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 166 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 167 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 168 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 169 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 170 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 171 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 173 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 172 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 174 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 175 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 176 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+  [32m  [32m✔[39m[0m[90m active model selects its folder and reports every dirty file there[0m
+  [32m  [32m✔[39m[0m[90m workspace containment canonicalizes missing descendants without admitting symlink escapes[0m
+  [32m  [32m✔[39m[0m[90m one manifest folder is selected without an active model[0m
+  [32m  [32m✔[39m[0m[90m reports ambiguous and missing workspace context[0m
+  [32m  [32m✔[39m[0m[90m participant streams replies and returns namespaced metadata[0m
+  [32m  [32m✔[39m[0m[90m native compile command forwards exact deterministic parser input[0m
+  [32m  [32m✔[39m[0m[90m participant reports capability and request failures as chat errors[0m
+  [32m  [32m✔[39m[0m[90m conversation client sends exact turn and lifecycle payloads[0m
+  [32m  [32m✔[39m[0m[90m recovered sessions cannot silently switch workspaces[0m
+  [32m  [32m✔[39m[0m[90m preview store retains exact before and after snapshots[0m
+  [32m  [32m✔[39m[0m[90m preview store represents a new file with an empty before snapshot[0m
+  [32m  [32m✔[39m[0m[90m structured preview rendering caches snapshots, anchors refs, and adds one safe button[0m
+  [32m  [32m✔[39m[0m[90m compile preview stores generated text snapshots and renders operational details[0m
+  [32m  [32m✔[39m[0m[90m compile preview offers multiple generated diffs and applied audit link[0m
+  [32m  [32m✔[39m[0m[90m plain answers do not cache preview content[0m
+  [32m  [32m✔[39m[0m[90m preview results offer native apply and discard followups[0m
+  [32m  [32m✔[39m[0m[90m apply, discard, and reset route exact metadata and clean successful previews[0m
+  [32m  [32m✔[39m[0m[90m failed apply retains cached preview content[0m
+  [32m  [32m✔[39m[0m[90m cancelled turns close and invalidate the session before the next turn[0m
+  [32m  [32m✔[39m[0m[90m conversation logs contain lifecycle fields but no prompt or reply content[0m
+  [32m  [32m✔[39m[0m[90m participant cancellation clears previews and returns no stale metadata[0m
+  [32m  [32m✔[39m[0m[90m expired recovered sessions clear previews and request a fresh turn[0m
+[0m  Modelable LSP Smoke Tests[0m
+(node:18408) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `Code --trace-deprecation ...` to show where the warning was created)
+[CloudSandboxApi] No 'github' session with scopes [read:user, user:email, repo, workflow]
+[CloudSandboxAgentHost] Discovery failed: Connecting to a cloud sandbox requires a signed-in GitHub account.
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[RemoteAgentHostProtocol] Request 177 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 178 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 179 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 180 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 181 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 182 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[ChatModelSelection] event=no-model-at-toolbar-build surface="workbench" sessionKey="agent-host-copilotcli" conversationKey="agent-host-copilotcli:/untitled-0afd39be-e3a9-48b3-a7c3-cd0c344cb205" modelTarget="agent-host-copilotcli" storageKey="chat.currentLanguageModel.panel.agent-host-copilotcli" widgetViewKind="view"
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[RemoteAgentHostProtocol] Request 187 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[RemoteAgentHostProtocol] Request 188 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[AgentHost] No signed-in session resolved for resource: https://api.github.com/repos
+[RemoteAgentHostProtocol] Request 217 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 218 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 219 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 220 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 221 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 222 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 223 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 224 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 225 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 226 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at runNextTicks (node:internal/process/task_queues:65:5)\n' +
+    '    at process.processImmediate (node:internal/timers:541:9)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 228 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 227 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 229 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+[RemoteAgentHostProtocol] Request 230 failed: {
+  code: -32603,
+  message: 'Error: Could not list installed MCP servers. (refused: policy-context-unavailable)\n' +
+    '    at DK.resultError (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:50765)\n' +
+    '    at DK.getMcpInstallations (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:47702)\n' +
+    '    at DK.list (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:654:24310)\n' +
+    '    at async Kl._handleCatalogManagementRequest (file:///c:/git/modelable/vscode/.vscode-test/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/platform/agentHost/node/agentHostMain.js:1687:180797)'
+}
+[AgentHostCustomizationMarketplace] Unable to load session-bound SDK installation receipts { code: -32603 }
+  [32m  [32m✔[39m[0m[90m extension activates without error[0m
+[AccountPolicyGate] apply: state=inactive, reason=undefined, isRestricted=false
+  [32m  [32m✔[39m[0m[90m conversation question and reset cross the real language-client boundary[0m[31m (938ms)[0m
+  [32m  [32m✔[39m[0m[90m hover returns content for a cross-domain type reference[0m
+  [32m  [32m✔[39m[0m[90m go-to-definition resolves cross-file reference to lending.mdl[0m
+  [32m  [32m✔[39m[0m[90m completion suggests projection fields in a body[0m
+  [32m  [32m✔[39m[0m[90m document symbols include the current projection fields[0m[31m (645ms)[0m
+  [32m  [32m✔[39m[0m[90m rename returns a workspace edit for an aliased field reference[0m
+  [32m  [32m✔[39m[0m[90m formatting returns normalized indentation for a messy document[0m[33m (63ms)[0m
+  [32m  [32m✔[39m[0m[90m references include model declarations and usages[0m
+  [32m  [32m✔[39m[0m[90m inlay hints include direct field types[0m
+  [32m  [32m✔[39m[0m[90m no unresolved model reference diagnostics on ml-credit-risk.mdl[0m
+[0m  Native conversation preview recovery[0m
+  [32m  [32m✔[39m[0m[90m malformed-ledger: first-turn history, preserved preview, apply and reset cross real RPC[0m[31m (1450ms)[0m
+  [32m  [32m✔[39m[0m[90m sqlite-operational: first-turn history, preserved preview, apply and reset cross real RPC[0m[31m (1440ms)[0m
+[92m [0m[32m 38 passing[0m[90m (7s)[0m
+[main 2026-12-13T07:09:06.585Z] Extension host with pid 18408 exited with code: 0, signal: unknown.
+[GitService][openRepository] GitExtension delegate is not set after 10 seconds. Cannot open repository.
+Exit code:   0
