@@ -247,7 +247,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/characterization-current.txt: 8de6688dad28a3bb24e3291aafb08854d2a4fe26663de071cd91ac38ab563c88
       docs/superpowers/specs/system-spec/evidence/characterization-environment.json: aaa032a3966d46f74dc03a774c62b15a1f5e4a1f75d10fe5f1d4018e2c1ec080
-      cli/tests/test_compilation_service.py: d43d0b0ca8a350a3176143c0290eea0c00b1e768515978b90bb9730e453dcae6
+      cli/tests/test_compilation_service.py: 8c983953fcfb2390f8a90ee204f200e63ae2e44c24ec46b2112b72a31d8fb339
       cli/tests/test_identity.py: 2f48e98b3cfc1f2468ccf48973759b8c4d47fd7663e285c0b7e9803f42b6de9a
       cli/tests/test_plan_protocol.py: 83910924c73df0297482d44d11418756b14f1f0c98d54bea7ff306c279625401
       cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
@@ -281,11 +281,11 @@ evidence:
       cli/tests/support/lsp_compilation_fault_server.py: aec77bd1cc1e689f22e4db901aa53c60a981e896e981e326a66838099d417427
       cli/tests/test_browser_api.py: 531a5d6de5ade7acee1910291c61fdfdcf29e33f15b94416aeab3055aa2ccabb
       cli/tests/test_capabilities.py: 7dc24cb0335860aa26862254281a6ddee381b97cdd8de8c52259a718ab52cff3
-      cli/tests/test_cli.py: a1aac7c33984825784cb0850668bab4605fdda3df9d1b0033b42159ac43285f7
+      cli/tests/test_cli.py: 07dd96e4be0cd4ab2c92d4dff7e2be2812c98f45e35539ae5cde86e451a2f81e
       cli/tests/test_cli_compilation_errors.py: f50ac380689c416c54999bd5b106fa3e8dbc42056a5f44c39b718531b1d3e820
       cli/tests/test_cli_compile.py: 11b236749181b78cd6080000b92ac8816526c267a34e6a1fc3135a522b08b8d1
       cli/tests/test_compilation_cleanup_outcome.py: 863139fcf35b724cc43829237a90f94ddaf955c04578f43b9b4d7b3191730534
-      cli/tests/test_compilation_service.py: d43d0b0ca8a350a3176143c0290eea0c00b1e768515978b90bb9730e453dcae6
+      cli/tests/test_compilation_service.py: 8c983953fcfb2390f8a90ee204f200e63ae2e44c24ec46b2112b72a31d8fb339
       cli/tests/test_conversation.py: 082d22811ede92d07b910f3543d1c3d2db79d7badadadbe7ef138796fc03460c
       cli/tests/test_file_transaction.py: 7757da8d9f92b697d9eeda58aa71f372b84db762ee6f4e3f5c16476e056cabaa
       cli/tests/test_identity.py: 2f48e98b3cfc1f2468ccf48973759b8c4d47fd7663e285c0b7e9803f42b6de9a
@@ -481,7 +481,7 @@ subject_bindings:
     version: '1.0'
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: &compilation-source
-      cli/src/modelable/operations/compilation.py: 457fe42e68e7d60ed45cbfd62e5ace877e181400942d69fa7ac93ced8721dac6
+      cli/src/modelable/operations/compilation.py: 92c1e840894e777f6391b5008df4311180ca1f1e5098f80674e923c0de180f70
       cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
       cli/src/modelable/operations/compilation_audit.py: bd899bd3b6d80a7641426dc892779f8bdd73987f5ba743a04b3cd164dce4a96f
   preview-compilation:

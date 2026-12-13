@@ -1182,8 +1182,16 @@ def _resolve_projection_field_type(
 
 
 def _resolve_field_type_from_version(
-    mdl: MdlFile, version: ModelVersion | ProjectionVersion, field_name: str
+    mdl: MdlFile,
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    *,
+    visited: frozenset[tuple[int, str]] = frozenset(),
 ) -> FieldType | None:
+    visit_key = (id(version), field_name)
+    if visit_key in visited:
+        return None
+    next_visited = visited | {visit_key}
     if hasattr(version, "fields"):
         field = next((item for item in version.fields if item.name == field_name), None)
         if field is None:
@@ -1204,7 +1212,7 @@ def _resolve_field_type_from_version(
             resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", version.source.version)
         except LookupError:
             return None
-        return _resolve_field_type_from_version(mdl, resolved.version, mapping.source_field)
+        return _resolve_field_type_from_version(mdl, resolved.version, mapping.source_field, visited=next_visited)
     return None
 
 

@@ -509,7 +509,59 @@ def _validate_merged_workspace(sources: list[WorkspaceSource], merged: MdlFile) 
         Diagnostic(code="SEM", message=error, severity="error", path="<workspace>")
         for error in validate_references(merged)
     )
+    errors.extend(_validate_projection_cycles(merged))
     errors.extend(_validate_bindings(merged))
+    return errors
+
+
+def _validate_projection_cycles(merged: MdlFile) -> list[Diagnostic]:
+    """Detect cycles across projection source/join graphs before expansion or lineage walks."""
+    edges: dict[tuple[str, str, int], list[tuple[str, str, int]]] = {}
+    for domain in merged.domains:
+        for proj_name, versions in domain.projections.items():
+            for pv in versions:
+                node = (domain.name, proj_name, pv.version)
+                targets: list[tuple[str, str, int]] = []
+                for ref_model, ref_version in (
+                    (pv.source.model, pv.source.version),
+                    *((join.model, join.version) for join in pv.joins),
+                ):
+                    try:
+                        resolved = resolve_model_ref(merged, ref_model, ref_version)
+                    except LookupError:
+                        continue
+                    targets.append((resolved.domain_name, resolved.name, resolved.version.version))
+                edges[node] = targets
+
+    state: dict[tuple[str, str, int], int] = {}  # 1 = visiting, 2 = visited
+    reported: set[tuple[str, str, int]] = set()
+    errors: list[Diagnostic] = []
+
+    def dfs(node: tuple[str, str, int], trail: list[tuple[str, str, int]]) -> None:
+        state[node] = 1
+        for nxt in edges.get(node, ()):
+            nxt_state = state.get(nxt, 0)
+            if nxt_state == 1:
+                cycle_start = trail.index(nxt) if nxt in trail else 0
+                cycle_nodes = [*trail[cycle_start:], nxt]
+                if min(cycle_nodes[:-1]) not in reported:
+                    reported.add(min(cycle_nodes[:-1]))
+                    rendered = " -> ".join(f"{d}.{n}@{v}" for d, n, v in cycle_nodes)
+                    errors.append(
+                        Diagnostic(
+                            code="SEM",
+                            message=f"cyclic projection dependency: {rendered}",
+                            severity="error",
+                            path="<workspace>",
+                        )
+                    )
+            elif nxt_state == 0 and nxt in edges:
+                dfs(nxt, [*trail, nxt])
+        state[node] = 2
+
+    for node in sorted(edges):
+        if state.get(node, 0) == 0:
+            dfs(node, [node])
     return errors
 
 

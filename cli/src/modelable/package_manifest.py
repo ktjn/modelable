@@ -108,7 +108,7 @@ def package_content_hash(manifest: PackageManifest) -> str:
 
 
 def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageResolution:
-    """Resolve explicit local package candidates into a deterministic closure."""
+    """Resolve explicit local package candidates into a deterministic single-version closure."""
     candidates: dict[str, list[PackageManifest]] = {}
     for manifest in manifests:
         candidates.setdefault(manifest.identity.name, []).append(manifest)
@@ -118,45 +118,93 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
         if len(identities) != len(set(identities)):
             raise PackageManifestError(f"duplicate package identity: {name}@{identities[0]}")
 
-    selected: dict[str, PackageManifest] = {}
-    dependency_map: dict[str, tuple[str, ...]] = {}
-    visiting: set[str] = set()
+    referenced_by_others: set[str] = {
+        dep.name for manifest in manifests for dep in manifest.dependencies if dep.name != manifest.identity.name
+    }
+    roots = [name for name in sorted(candidates) if name not in referenced_by_others]
+    if candidates and not roots:
+        first_pkg = next(iter(sorted(candidates)))
+        raise PackageManifestError(f"package dependency cycle at {first_pkg}")
 
-    def visit(manifest: PackageManifest) -> None:
-        identity = _package_identity(manifest)
-        existing = selected.get(identity)
-        if existing is not None:
-            return
-        if identity in visiting:
-            raise PackageManifestError(f"package dependency cycle at {identity}")
-        visiting.add(identity)
-        resolved: list[str] = []
-        for dependency in manifest.dependencies:
-            options = candidates.get(dependency.name, [])
-            match = next(
-                (
-                    candidate
-                    for candidate in options
-                    if package_version_satisfies(candidate.identity.version, dependency.constraint)
-                ),
-                None,
-            )
-            if match is None:
-                raise PackageManifestError(
-                    f"no local package satisfies {dependency.name!r} {dependency.constraint!r} required by {identity}"
-                )
-            visit(match)
-            resolved.append(_package_identity(match))
-        visiting.remove(identity)
-        selected[identity] = manifest
-        dependency_map[identity] = tuple(sorted(resolved))
+    def _satisfies_all(pkg_name: str, version: str, constraints: dict[str, list[str]]) -> bool:
+        return all(package_version_satisfies(version, expr) for expr in constraints.get(pkg_name, ()))
 
-    for values in candidates.values():
-        manifest = values[0]
-        visit(manifest)
+    def _collect_reachable(selected_map: dict[str, PackageManifest]) -> dict[str, PackageManifest]:
+        visited: dict[str, PackageManifest] = {}
+        visiting: set[str] = set()
+
+        def walk(pkg_name: str) -> None:
+            if pkg_name in visited:
+                return
+            if pkg_name in visiting:
+                pkg = selected_map[pkg_name]
+                raise PackageManifestError(f"package dependency cycle at {_package_identity(pkg)}")
+            visiting.add(pkg_name)
+            pkg = selected_map[pkg_name]
+            for dep in pkg.dependencies:
+                walk(dep.name)
+            visiting.remove(pkg_name)
+            visited[pkg_name] = pkg
+
+        for root in roots:
+            walk(root)
+        return visited
+
+    def _solve(
+        pending: list[str],
+        selected_map: dict[str, PackageManifest],
+        constraints: dict[str, list[str]],
+    ) -> dict[str, PackageManifest] | None:
+        if not pending:
+            return selected_map
+        pkg_name = pending[0]
+        rest = pending[1:]
+        if pkg_name in selected_map:
+            return _solve(rest, selected_map, constraints)
+        for option in candidates.get(pkg_name, ()):
+            if not _satisfies_all(pkg_name, option.identity.version, constraints):
+                continue
+            new_constraints = {k: list(v) for k, v in constraints.items()}
+            conflict = False
+            next_pending = list(rest)
+            for dep in option.dependencies:
+                if dep.name == pkg_name:
+                    raise PackageManifestError(f"package dependency cycle at {_package_identity(option)}")
+                if dep.name not in candidates:
+                    raise PackageManifestError(
+                        f"no local package satisfies {dep.name!r} {dep.constraint!r} required by {_package_identity(option)}"
+                    )
+                if dep.name in selected_map and not package_version_satisfies(
+                    selected_map[dep.name].identity.version, dep.constraint
+                ):
+                    conflict = True
+                    break
+                new_constraints.setdefault(dep.name, []).append(dep.constraint)
+                if dep.name not in selected_map and dep.name not in next_pending:
+                    next_pending.append(dep.name)
+            if conflict:
+                continue
+            new_selected = dict(selected_map)
+            new_selected[pkg_name] = option
+            result = _solve(next_pending, new_selected, new_constraints)
+            if result is not None:
+                return result
+        return None
+
+    solved = _solve(list(roots), {}, {}) if candidates else {}
+    if solved is None:
+        raise PackageManifestError(
+            "conflicting dependency constraints cannot be satisfied by a single version per package"
+        )
+
+    reachable = _collect_reachable(solved)
+    dependency_map: dict[str, tuple[str, ...]] = {
+        _package_identity(pkg): tuple(sorted(_package_identity(reachable[dep.name]) for dep in pkg.dependencies))
+        for pkg in reachable.values()
+    }
     return PackageResolution(
         manifests=tuple(
-            sorted(selected.values(), key=lambda item: (item.identity.name, _version_key(item.identity.version)))
+            sorted(reachable.values(), key=lambda item: (item.identity.name, _version_key(item.identity.version)))
         ),
         dependencies=dependency_map,
     )
@@ -165,37 +213,49 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
 def package_version_satisfies(version: str, constraint: str) -> bool:
     """Return whether a strict package version satisfies a validated constraint."""
     candidate = _version_key(version)
-    if constraint == "*":
+    if constraint.strip() == "*":
         return True
     for raw_part in constraint.split(","):
-        match = _CONSTRAINT_PART.fullmatch(raw_part)
+        part = raw_part.strip()
+        match = _CONSTRAINT_PART.fullmatch(part)
         if match is None:
             return False
         operator = match.group("operator") or "="
         version_text = match.group("version")
-        bound_parts = tuple(int(part) for part in version_text.split("-", 1)[0].split("."))
+        bound_core_text, _, bound_pre_text = version_text.partition("-")
+        bound_parts = tuple(int(piece) for piece in bound_core_text.split("."))
         bound: tuple[int, int, int] = (
             bound_parts[0],
             bound_parts[1] if len(bound_parts) > 1 else 0,
             bound_parts[2] if len(bound_parts) > 2 else 0,
         )
+        bound_key = _version_key_parts(bound[0], bound[1], bound[2], bound_pre_text)
         if operator == "=":
             if len(bound_parts) == 1:
-                if candidate[0] != bound[0]:
+                if candidate[0] != bound[0] or candidate[3] == 0:
                     return False
             elif len(bound_parts) == 2:
-                if candidate[:2] != bound[:2]:
+                if candidate[:2] != bound[:2] or candidate[3] == 0:
                     return False
-            elif candidate[:3] != bound:
+            elif candidate != bound_key:
                 return False
         elif operator in {">=", ">", "<", "<="}:
-            if not _compare_bound(candidate, bound, operator):
+            if not _compare_bound(candidate, bound_key, operator):
                 return False
         elif operator in {"^", "~"}:
-            if not _compare_bound(candidate, bound, ">="):
+            if not _compare_bound(candidate, bound_key, ">="):
                 return False
-            upper = (bound[0] + 1, 0, 0) if operator == "^" else (bound[0], bound[1] + 1, 0)
-            if not _compare_bound(candidate, upper, "<"):
+            if operator == "^":
+                if bound[0] == 0 and bound[1] == 0 and len(bound_parts) >= 3:
+                    upper_core = (0, 0, bound[2] + 1)
+                elif bound[0] == 0 and len(bound_parts) >= 2:
+                    upper_core = (0, bound[1] + 1, 0)
+                else:
+                    upper_core = (bound[0] + 1, 0, 0)
+            else:
+                upper_core = (bound[0], bound[1] + 1, 0)
+            upper_key = (upper_core[0], upper_core[1], upper_core[2], 0, ())
+            if not _compare_bound(candidate, upper_key, "<"):
                 return False
     return True
 
@@ -204,27 +264,34 @@ def _package_identity(manifest: PackageManifest) -> str:
     return f"{manifest.identity.name}@{manifest.identity.version}"
 
 
-def _version_key(version: str) -> tuple[int, int, int, tuple[tuple[int, object], ...]]:
-    core, _, prerelease = version.partition("-")
-    numbers = [int(part) for part in core.split(".")]
-    major, minor, patch = numbers
+def _version_key_parts(
+    major: int, minor: int, patch: int, prerelease: str
+) -> tuple[int, int, int, int, tuple[tuple[int, object], ...]]:
     identifiers: list[tuple[int, object]] = []
     for identifier in prerelease.split(".") if prerelease else []:
         identifiers.append((0, int(identifier)) if identifier.isdigit() else (1, identifier))
-    return major, minor, patch, tuple(identifiers)
+    return major, minor, patch, (1 if not prerelease else 0), tuple(identifiers)
+
+
+def _version_key(version: str) -> tuple[int, int, int, int, tuple[tuple[int, object], ...]]:
+    core, _, prerelease = version.partition("-")
+    numbers = [int(part) for part in core.split(".")]
+    major, minor, patch = numbers
+    return _version_key_parts(major, minor, patch, prerelease)
 
 
 def _compare_bound(
-    candidate: tuple[int, int, int, tuple[tuple[int, object], ...]], bound: tuple[int, int, int], operator: str
+    candidate: tuple[int, int, int, int, tuple[tuple[int, object], ...]],
+    bound: tuple[int, int, int, int, tuple[tuple[int, object], ...]],
+    operator: str,
 ) -> bool:
-    candidate_core = candidate[:3]
     if operator == ">=":
-        return candidate_core >= bound
+        return candidate >= bound
     if operator == ">":
-        return candidate_core > bound
+        return candidate > bound
     if operator == "<":
-        return candidate_core < bound
-    return candidate_core <= bound
+        return candidate < bound
+    return candidate <= bound
 
 
 def _parse_manifest(raw: Mapping[str, Any]) -> PackageManifest:
@@ -297,12 +364,12 @@ def _require_string(value: Any, label: str) -> str:
 
 
 def _validate_constraint(name: str, constraint: str) -> None:
-    if constraint == "*":
+    if constraint.strip() == "*":
         return
     lower: tuple[tuple[int, int, int], bool] | None = None
     upper: tuple[tuple[int, int, int], bool] | None = None
     for raw_part in constraint.split(","):
-        match = _CONSTRAINT_PART.fullmatch(raw_part)
+        match = _CONSTRAINT_PART.fullmatch(raw_part.strip())
         if match is None:
             raise PackageManifestError(f"invalid dependency constraint for {name!r}: {constraint!r}")
         operator = match.group("operator") or "="

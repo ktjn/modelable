@@ -146,10 +146,13 @@ def compile(
     """Compile Modelable definitions and write the local registry index."""
     try:
         source_root = source if source.is_dir() else source.parent
+        cache_dir = (source_root / ".modelable") if registry_path.startswith("oci://") else Path(registry_path).parent
         if registry_ids_path is None:
-            registry_ids_path = source_root / "registry-ids.lock"
+            legacy_ids = source_root / "registry-ids.lock"
+            registry_ids_path = legacy_ids if legacy_ids.exists() else cache_dir / "registry-ids.lock"
         if enum_numbers_path is None:
-            enum_numbers_path = source_root / "enum-numbers.lock"
+            legacy_enums = source_root / "enum-numbers.lock"
+            enum_numbers_path = legacy_enums if legacy_enums.exists() else cache_dir / "enum-numbers.lock"
         with use_legacy_numeric_json(True if legacy_ts_numbers else None):
             result = CompilationService().execute_direct(
                 CompilationRequest(
@@ -191,6 +194,13 @@ def compile(
         sqlite3.OperationalError,
     ) as error:
         raise click.ClickException(str(error)) from error
+
+    if not registry_path.startswith("oci://"):
+        registry_dir = Path(registry_path).parent
+        registry_dir.mkdir(parents=True, exist_ok=True)
+        gitignore_path = registry_dir / ".gitignore"
+        if not gitignore_path.exists():
+            gitignore_path.write_text("*\n", encoding="utf-8")
 
     for event in result.events:
         render_compilation_event(event, console)

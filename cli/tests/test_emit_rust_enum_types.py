@@ -252,12 +252,12 @@ domain orders {
     # Hand-written impls exist and encode the locked numbers as the wire tag.
     assert "impl serde::Serialize for OrderStatus {" in content
     assert "impl<'de> serde::Deserialize<'de> for OrderStatus {" in content
-    assert "OrderStatus::Pending => 1," in content
-    assert "OrderStatus::Active => 2," in content
-    assert "OrderStatus::Done => 3," in content
+    assert "OrderStatus::Pending => 392780536," in content
+    assert "OrderStatus::Active => 179651732," in content
+    assert "OrderStatus::Done => 405229841," in content
     # JSON round-trip is unaffected: the variant name string is still used.
     assert 'OrderStatus::Pending => "pending",' in content
-    assert "1 => Ok(__Field::Pending)," in content
+    assert "392780536 => Ok(__Field::Pending)," in content
     assert '"pending" => Ok(__Field::Pending),' in content
 
 
@@ -337,5 +337,5 @@ domain orders {
     artifacts = emit_rust(workspace, tmp_path / "out", enum_numbers=enum_numbers)
 
     projection_artifact = next(a for a in artifacts if a.ref == "orders.PublicStatus")
-    assert "PublicStatus::Active => 2," in projection_artifact.content
-    assert "PublicStatus::Done => 3," in projection_artifact.content
+    assert "PublicStatus::Active => 179651732," in projection_artifact.content
+    assert "PublicStatus::Done => 405229841," in projection_artifact.content

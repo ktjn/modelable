@@ -342,7 +342,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
@@ -473,7 +473,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
@@ -492,7 +492,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 8a317194356724ca6e69a01136936f36f4e83a176818fce4108b8df7329c6978
+      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
@@ -560,14 +560,14 @@ subject_bindings:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      cli/src/modelable/registry/ids.py: 042ef31bd23d3ffba671230024bda53fdd3d756b4004cab5ae4b81d915bf59e8
+      cli/src/modelable/registry/ids.py: 4ec549157d709b469d4395ffad3a0c5e7f72902bf5101fa239a6f0c1fbe61795
       cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
-      cli/src/modelable/operations/compilation.py: 457fe42e68e7d60ed45cbfd62e5ace877e181400942d69fa7ac93ced8721dac6
+      cli/src/modelable/operations/compilation.py: 92c1e840894e777f6391b5008df4311180ca1f1e5098f80674e923c0de180f70
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/commands/compile.py: 80c11b85bc1a8a60adcee1e3342261dad880ab632acc83e6dd5d3d710c57eea7
+      cli/src/modelable/commands/compile.py: 3c44d4f633052f393d0736049b900c72bba54a2f334b8cf5d951226f824f93b1
   desktop-language-and-conversation:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb

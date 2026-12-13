@@ -318,21 +318,43 @@ def resolve_model_ref(
 
     selected = resolved.declaration
 
-    # If using a range or min spec, ensure no breaking change exists between
-    # the requested start and the selected version.
     if isinstance(version_spec, (VersionRange, VersionMin)):
-        min_v = version_spec.min_inclusive
-        # Check all versions from min_v + 1 up to selected.version
-        versions = _find_model_versions(mdl, domain_name, model_name)
-        for v in versions:
-            if min_v < v.version <= selected.version:
-                from modelable.parser.ir import ChangeKind
+        from modelable.parser.ir import ChangeKind
 
-                if isinstance(v, ModelVersion) and v.change_kind == ChangeKind.breaking:
-                    raise LookupError(
-                        f"unresolved model reference {model_ref}@{_format_version_spec(version_spec)}: "
-                        f"breaking change at version {v.version} blocks automatic resolution"
-                    )
+        min_v = version_spec.min_inclusive
+        versions = _find_model_versions(mdl, domain_name, model_name)
+        breaking_versions = [
+            v.version
+            for v in versions
+            if v.version > min_v and isinstance(v, ModelVersion) and v.change_kind == ChangeKind.breaking
+        ]
+        if breaking_versions and selected.version >= min(breaking_versions):
+            earliest_breaking = min(breaking_versions)
+            matching_before = [
+                candidate
+                for candidate in _iter_declaration_candidates(mdl)
+                if candidate.domain_name == domain_name
+                and candidate.name == model_name
+                and candidate.kind in {"model", "projection"}
+                and _matches_declaration(candidate, version_spec, domain_name, model_name)
+                and candidate.version_number < earliest_breaking
+            ]
+            if not matching_before:
+                raise LookupError(
+                    f"unresolved model reference {model_ref}@{_format_version_spec(version_spec)}: "
+                    f"breaking change at version {earliest_breaking} blocks automatic resolution"
+                )
+            selected_candidate = max(matching_before, key=lambda candidate: candidate.version_number)
+            return ResolvedDeclaration(
+                domain_name=selected_candidate.domain_name,
+                name=selected_candidate.name,
+                declaration=selected_candidate.declaration,
+                kind=selected_candidate.kind,
+                version_number=selected_candidate.version_number,
+                domain_owner=selected_candidate.domain_owner,
+                domain_contact=selected_candidate.domain_contact,
+                domain_description=selected_candidate.domain_description,
+            )
 
     return resolved
 

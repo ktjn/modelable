@@ -11,6 +11,7 @@ from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace
 from modelable.registry.enum_numbers import (
     EnumNumberAllocation,
     EnumNumberConflictError,
+    _deterministic_enum_number,
     allocate_enum_numbers,
     orphaned_declarations,
     read_lock_file,
@@ -37,7 +38,7 @@ domain orders {
 """
     )
     allocation = allocate_enum_numbers(workspace.mdl, {})["orders.OrderStatus"]
-    assert allocation.members == (("pending", 1), ("active", 2), ("done", 3))
+    assert allocation.members == (("active", 179651732), ("pending", 392780536), ("done", 405229841))
     assert allocation.reservations == ()
 
 
@@ -68,7 +69,12 @@ domain orders {
         v1,
     )
     allocation = v2["orders.OrderStatus"]
-    assert dict(allocation.members) == {"pending": 1, "active": 2, "done": 3, "cancelled": 4}
+    assert dict(allocation.members) == {
+        "pending": 392780536,
+        "active": 179651732,
+        "done": 405229841,
+        "cancelled": 338783915,
+    }
     assert allocation.reservations == ()
 
 
@@ -99,8 +105,8 @@ domain orders {
         v1,
     )
     allocation = v2["orders.OrderStatus"]
-    assert dict(allocation.members) == {"active": 2, "cancelled": 4}
-    assert dict(allocation.reservations) == {"pending": 1, "done": 3}
+    assert dict(allocation.members) == {"active": 179651732, "cancelled": 338783915}
+    assert dict(allocation.reservations) == {"pending": 392780536, "done": 405229841}
 
 
 def test_reintroducing_a_removed_member_name_is_rejected():
@@ -160,8 +166,19 @@ domain orders {
 """
     )
     allocation = allocate_enum_numbers(workspace.mdl, {})
-    assert dict(allocation["orders.OrderStatus"].members) == {"pending": 1, "active": 2, "done": 3}
-    assert dict(allocation["orders.PaymentStatus"].members) == {"unpaid": 1, "paid": 2}
+    assert dict(allocation["orders.OrderStatus"].members) == {
+        "pending": 392780536,
+        "active": 179651732,
+        "done": 405229841,
+    }
+    assert dict(allocation["orders.PaymentStatus"].members) == {
+        "unpaid": _deterministic_enum_number("orders.PaymentStatus", "unpaid", {0}),
+        "paid": _deterministic_enum_number(
+            "orders.PaymentStatus",
+            "paid",
+            {0, _deterministic_enum_number("orders.PaymentStatus", "unpaid", {0})},
+        ),
+    }
 
 
 def test_lock_file_round_trips(tmp_path):
@@ -183,9 +200,9 @@ domain orders {
 
     payload = json.loads(lock_path.read_text(encoding="utf-8"))
     assert payload["orders.OrderStatus"]["members"] == [
-        {"name": "pending", "number": 1},
-        {"name": "active", "number": 2},
-        {"name": "done", "number": 3},
+        {"name": "active", "number": 179651732},
+        {"name": "pending", "number": 392780536},
+        {"name": "done", "number": 405229841},
     ]
 
 
@@ -230,4 +247,4 @@ domain orders {
     from modelable.registry.enum_numbers import resolve_projection_numbers
 
     numbers = resolve_projection_numbers(projection, source_allocation)
-    assert numbers == {"active": 2, "done": 3}
+    assert numbers == {"active": 179651732, "done": 405229841}

@@ -305,7 +305,7 @@ domain platform {
     schema = json.loads((out / "platform" / "Schema.v1" / "schema-manifest.json").read_text(encoding="utf-8"))[
         "schemas"
     ][0]
-    assert schema["semantic_types"][0]["registry_id"] == 1
+    assert schema["semantic_types"][0]["registry_id"] == 69558852
     assert (out / "platform" / "semantic-types.proto").exists()
 
 

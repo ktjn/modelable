@@ -79,7 +79,6 @@ from modelable.registry.enum_numbers import write_lock_file as write_enum_number
 from modelable.registry.factory import get_registry
 from modelable.registry.ids import RegistryIdLock, allocate_registry_ids, read_lock_file, write_lock_file
 from modelable.registry.index import build_registry
-from modelable.registry.oci import OCIRegistryError
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration
 from modelable.registry.snapshot import load_snapshot_extension_pins, load_workspace_with_snapshot
 from modelable.registry.usage import build_usage_manifest
@@ -1458,7 +1457,10 @@ def _run_compilation(
         raise CompilationError(str(exc)) from exc
     write_enum_numbers_lock_file(request.enum_numbers_path, enum_numbers)
 
-    registry = get_registry(request.registry_path)
+    try:
+        registry = get_registry(request.registry_path)
+    except ValueError as exc:
+        raise CompilationError(str(exc)) from exc
     if request.registry_path.startswith("oci://"):
         built_registry_path = build_registry(
             workspace,
@@ -1472,10 +1474,7 @@ def _run_compilation(
             local_registry_path.parent,
             registry_ids=registry_ids,
         )
-    try:
-        registry.push(built_registry_path)
-    except OCIRegistryError as exc:
-        raise CompilationError(str(exc)) from exc
+    registry.push(built_registry_path)
 
     events = [CompilationEvent("ok", f"wrote {request.registry_path}")]
     written_paths = [request.registry_ids_path, request.enum_numbers_path]

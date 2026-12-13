@@ -40,6 +40,9 @@ def build_registry(
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
+    gitignore_path = output_path / ".gitignore"
+    if not gitignore_path.exists():
+        gitignore_path.write_text("*\n", encoding="utf-8")
     registry_path = output_path / "registry.db"
     tmp_path = output_path / f".registry.db.{uuid.uuid4().hex}.tmp"
 

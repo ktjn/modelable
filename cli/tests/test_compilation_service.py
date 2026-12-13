@@ -798,7 +798,7 @@ def test_preview_classifies_registry_as_binary_and_reports_new_registry_ids(tmp_
     assert registry.before_text is None
     assert registry.after_text is None
     assert registry.diff_text is None
-    assert pending.registry_id_changes == (compilation.RegistryIdChange("platform.SchemaId", 1),)
+    assert pending.registry_id_changes == (compilation.RegistryIdChange("platform.SchemaId", 69558852),)
 
 
 def test_preview_classifies_descriptor_as_binary(

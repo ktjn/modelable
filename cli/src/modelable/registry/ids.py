@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -123,14 +124,23 @@ def _qualified_registry_names(mdl: MdlFile) -> list[str]:
     )
 
 
+def _deterministic_hash_id(name: str, used: set[int]) -> int:
+    digest = int.from_bytes(hashlib.sha256(name.encode("utf-8")).digest()[:4], "big")
+    candidate = (digest & 0x7FFFFFFF) or 1
+    while candidate in used:
+        candidate = (candidate % 0x7FFFFFFF) + 1
+    return candidate
+
+
 def allocate_registry_ids(
     mdl: MdlFile,
     existing: dict[str, int],
     *,
     allow_orphaned: bool = False,
 ) -> dict[str, int]:
-    """Allocate deterministic small-integer ids for every `registry: true`
-    semantic type, never reassigning or reusing an id already in `existing`.
+    """Allocate deterministic hash-derived positive 31-bit integer ids for every
+    `registry: true` semantic type, never reassigning or reusing an id already in
+    `existing`.
     """
     declared = set(_qualified_registry_names(mdl))
     orphaned = sorted(name for name in existing if name not in declared)
@@ -143,10 +153,11 @@ def allocate_registry_ids(
         )
 
     updated = dict(existing)
-    next_id = max(existing.values(), default=0) + 1
+    used = set(updated.values())
     for name in sorted(declared - existing.keys()):
-        updated[name] = next_id
-        next_id += 1
+        allocated = _deterministic_hash_id(name, used)
+        updated[name] = allocated
+        used.add(allocated)
     return updated
 
 

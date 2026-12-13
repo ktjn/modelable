@@ -29,7 +29,6 @@ from modelable.operations.compilation import (
 )
 from modelable.operations.file_transaction import FileTransaction, LockContentionError
 from modelable.registry.ids import RegistryIdLock, RegistryIdLockContentionError
-from modelable.registry.oci import OCIRegistryError
 
 
 @pytest.fixture
@@ -220,7 +219,7 @@ def test_unsupported_oci_is_wrapped_as_compilation_error_without_remote_io(catal
     with pytest.raises(CompilationError, match="not implemented") as raised:
         service.execute_direct(request)
 
-    assert isinstance(raised.value.__cause__, OCIRegistryError)
+    assert isinstance(raised.value.__cause__, ValueError)
     assert list(stages.iterdir()) == []
     assert_no_publication(root)
 

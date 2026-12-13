@@ -772,7 +772,7 @@ domain orders {
     assert allocation == {
         "name": "orders.OrderStatus",
         "unspecified": 0,
-        "members": [{"name": "pending", "number": 1}, {"name": "active", "number": 2}],
+        "members": [{"name": "active", "number": 179651732}, {"name": "pending", "number": 392780536}],
         "reservations": [],
         "content_hash": allocation["content_hash"],
     }
@@ -859,7 +859,7 @@ domain platform {
 
     allocation = lock["allocations"]["registry_ids"][0]
     assert allocation["name"] == "platform.CommandId"
-    assert allocation["id"] == 1
+    assert allocation["id"] == 2122964473
     assert len(allocation["content_hash"]) == 64
     assert verify_snapshot(result.lock_path.parent) == []
 
