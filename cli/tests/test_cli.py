@@ -252,7 +252,7 @@ domain customer {
         )
 
         assert result.exit_code == 0
-        assert Path(".modelable/registry.db").exists()
+        assert (tmp_path / ".modelable" / "registry.db").exists()
         assert "registry.db" in result.output
 
 
@@ -339,8 +339,9 @@ domain platform {
 
         assert result.exit_code == 0
         assert not (tmp_path / "registry-ids.lock").exists()
-        lock_path = Path(fs_root) / ".modelable" / "registry-ids.lock"
+        lock_path = tmp_path / ".modelable" / "registry-ids.lock"
         assert lock_path.exists()
+        assert not (Path(fs_root) / ".modelable" / "registry-ids.lock").exists()
         allocated = json.loads(lock_path.read_text(encoding="utf-8"))
         assert set(allocated) == {"platform.SchemaId"}
         schema_id = allocated["platform.SchemaId"]
@@ -362,7 +363,7 @@ domain platform {
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem(temp_dir=tmp_path) as fs_root:
+    with runner.isolated_filesystem(temp_dir=tmp_path):
         for _ in range(2):
             result = runner.invoke(
                 cli,
@@ -370,7 +371,7 @@ domain platform {
             )
             assert result.exit_code == 0
 
-        assert json.loads((Path(fs_root) / ".modelable" / "registry-ids.lock").read_text(encoding="utf-8")) == {
+        assert json.loads((tmp_path / ".modelable" / "registry-ids.lock").read_text(encoding="utf-8")) == {
             "platform.SchemaId": 69558852
         }
 

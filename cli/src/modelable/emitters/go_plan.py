@@ -284,10 +284,18 @@ def _plan_field_needs_json_string_tag(field_type: dict[str, Any], field: dict[st
                 encoding = targets["json"].get("encoding")
     if encoding == "number":
         return False
-    kind = field_type.get("kind")
-    if kind in {"i64", "u64"} or (kind == "primitive" and field_type.get("type") in {"i64", "u64"}):
+    resolved = field_type
+    for _ in range(16):
+        if resolved.get("kind") != "named":
+            break
+        underlying = resolved.get("resolved_underlying_type")
+        if not isinstance(underlying, dict):
+            break
+        resolved = underlying
+    kind = resolved.get("kind")
+    if kind in {"i64", "u64"} or (kind == "primitive" and resolved.get("type") in {"i64", "u64"}):
         return True
-    return encoding == "string" and (kind == "int" or field_type.get("type") == "int")
+    return encoding == "string" and (kind == "int" or resolved.get("type") == "int")
 
 
 def _module_path(domain: str, type_name: str) -> Path:

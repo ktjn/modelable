@@ -71,10 +71,15 @@ def migrate_plan(document: object, target_schema: str) -> PlanDocument:
     return validate_plan(migrated)
 
 
+def _require_identifier(value: str, label: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", value):
+        raise PlanProtocolError(f"{label} must be a valid identifier without path separators: {value!r}")
+
+
 def _validate_plan_shape(document: dict[str, object], schema: str) -> PlanDocument:
     _require_string(document, "$schema", expected=schema)
-    _require_string(document, "domain")
-    _require_string(document, "projection")
+    _require_identifier(_require_string(document, "domain"), "domain")
+    _require_identifier(_require_string(document, "projection"), "projection")
     _require_integer(document, "version")
     _require_boolean(document, "auto_generated")
     _require_boolean(document, "requires_revalidation")

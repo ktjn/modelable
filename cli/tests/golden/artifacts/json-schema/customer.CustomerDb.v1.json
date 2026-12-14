@@ -147,14 +147,10 @@
     "customerId",
     "displayName",
     "email",
-    "internalRiskNotes",
     "status",
     "tags",
     "metadata",
-    "address",
-    "favoriteProduct",
-    "createdAt",
-    "updatedAt"
+    "createdAt"
   ],
   "$defs": {
     "Address": {

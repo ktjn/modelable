@@ -338,7 +338,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
+      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
@@ -432,7 +432,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
+      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
@@ -451,7 +451,7 @@ evidence:
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
       docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_registry_ids.py: 21e04d1571d370d978d12e09eab7f20338e19f06388dfa8712e934cb47cd10f4
+      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
     timestamp: "2026-12-13"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
@@ -519,25 +519,25 @@ subject_bindings:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      cli/src/modelable/registry/ids.py: 4ec549157d709b469d4395ffad3a0c5e7f72902bf5101fa239a6f0c1fbe61795
-      cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
-      cli/src/modelable/operations/compilation.py: 69497694ed7b6902caa4f593ece08914c0e215405a3b2914752c3d3594a9fd86
+      cli/src/modelable/registry/ids.py: ec72ddd3cfd41131b872fedb2d6bd02b1a89aee7987aa8881616f13d1a44e58a
+      cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
+      cli/src/modelable/operations/compilation.py: 0842e39ab6065707d32ab18c41ad263e4158b342d1fe8b7e570f6d7f02d4c7c3
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/commands/compile.py: 3c44d4f633052f393d0736049b900c72bba54a2f334b8cf5d951226f824f93b1
+      cli/src/modelable/commands/compile.py: 2bb176e272e1e1ffddf6a0cc1f58591965f38194b7e027ab63c2d887dcc2a625
   desktop-language-services:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/lsp/server.py: cb87105f00357c00b5c3f583e4f68499b9d9410879338e227ed92a8ed391bab7
+      cli/src/modelable/lsp/server.py: 444f50a573c3bd43cad6772e1b2036247d0d842e95baf8fadb8a95e2e7c2121b
   browser-compiler-api:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
     artifacts:
-      cli/src/modelable/browser/api.py: 14809c52756998824fa5df32c165f1ed6fc1f8952df5f9ab3d7857eb3b811ac8
-      cli/src/modelable/browser/dispatch.py: b8d57abbf496d0809543f3ffd9fd00f7f69955f818ad25171fe3984b4c76927b
+      cli/src/modelable/browser/api.py: bbc76e017ad9843fd08d5c42f3ccb98380d92fbf9f2b196f107ab70d80dcc52d
+      cli/src/modelable/browser/dispatch.py: 42b0cb1d242797f91b1870a6caf83cb953c5e267b658ca0dad59f94c4bdda030
   playground-workspace:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
@@ -548,4 +548,4 @@ subject_bindings:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      vscode/extension.js: c1afb66b8e76da1e44983efa1355e599f70bc3ed84add00b8b4f4c6191192a8c
+      vscode/extension.js: 8e4deb3ab86462d89d6c1b776ed4edfb0c0f1dc35011210d455ef28192f21c63

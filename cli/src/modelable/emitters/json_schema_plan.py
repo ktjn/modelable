@@ -104,7 +104,8 @@ def emit_json_schema_plan(
         )
         _add_lineage(prop, field, source)
         properties[_string(field, "name")] = prop
-        required.append(_string(field, "name"))
+        if not field.get("optional"):
+            required.append(_string(field, "name"))
     schema["properties"] = properties
     if required:
         schema["required"] = required
@@ -171,6 +172,17 @@ def _field_schema(
         prop["x-modelable-wire"] = {
             target: _wire_hint(_mapping_value(hint, "wire hint")) for target, hint in sorted(wire_targets.items())
         }
+
+    # Propagate effective (lineage/nested) PII & classification computed during planning
+    # when explicit field annotations omitted or downgraded sensitivity.
+    if field.get("pii") is True:
+        prop["x-modelable-field"] = {**_mapping_or_empty(prop.get("x-modelable-field")), "pii": True}
+    plan_cls = field.get("classification")
+    if isinstance(plan_cls, str) and plan_cls:
+        cls_order = {"open": 0, "internal": 1, "confidential": 2, "restricted": 3, "secret": 4}
+        existing_cls = prop.get("x-modelable-classification")
+        if not isinstance(existing_cls, str) or cls_order.get(plan_cls, -1) > cls_order.get(existing_cls, -1):
+            prop["x-modelable-classification"] = plan_cls
 
     for constraint in [*inherited_constraints, *_constraints(field)]:
         kind = _string(constraint, "kind")

@@ -159,7 +159,7 @@ projection TopView @ 1 from d.E @ 1 as e {
 """,
     )
     top_ws = load_workspace_from_sources([top_src])
-    assert any(w.code == "DEFERRED" and "projection" in w.message and "domain" in w.message for w in top_ws.warnings)
+    assert any(e.code == "SEM" and "projection" in e.message and "domain" in e.message for e in top_ws.errors)
 
     scoped_src = WorkspaceDocumentSource(
         path=Path("scoped_proj.mdl"),

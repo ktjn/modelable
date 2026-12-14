@@ -55,16 +55,35 @@ def emit_csharp_projection_plan(
         properties.append(f'    [JsonPropertyName("{name}")]')
         if is_optional and not is_nullable:
             properties.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
-        if isinstance(field_type, dict) and _plan_type_needs_string_number_handling(field_type, field):
-            properties.append(
-                "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
-            )
+        if isinstance(field_type, dict):
+            resolved_ft = _unwrap_plan_type(field_type)
+            if resolved_ft.get("kind") == "decimal":
+                json_hint: dict[str, Any] = next(
+                    (
+                        ann["targets"]["json"]
+                        for ann in _mappings(field.get("annotations"))
+                        if ann.get("kind") == "wire"
+                        and isinstance(ann.get("targets"), dict)
+                        and isinstance(ann["targets"].get("json"), dict)
+                    ),
+                    {},
+                )
+                if json_hint.get("encoding") != "number":
+                    properties.append("    [JsonConverter(typeof(ModelableDecimalJsonConverter))]")
+            elif _plan_type_needs_string_number_handling(field_type, field):
+                properties.append(
+                    "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
+                )
         prefix = "required " if required else ""
         properties.append(f"    public {prefix}{csharp_type} {_pascalize(name)} {{ get; init; }}")
 
     lines = _header_lines(domain, imports)
     lines.extend([f"public sealed record {type_name}", "{", *properties, "}"])
     lines.extend(render_nested_definitions(definitions))
+    if any("ModelableDecimalJsonConverter" in line for line in properties) or any(
+        "ModelableDecimalJsonConverter" in line for defs in definitions.values() for line in defs
+    ):
+        lines.extend(_decimal_converter_lines())
     content = "\n".join(lines) + "\n"
     return EmittedArtifact(
         target="csharp",
@@ -217,6 +236,18 @@ def _base_annotation(
     return "object"
 
 
+def _unwrap_plan_type(field_type: dict[str, Any]) -> dict[str, Any]:
+    cur = field_type
+    for _ in range(16):
+        if cur.get("kind") != "named":
+            break
+        underlying = cur.get("resolved_underlying_type")
+        if not isinstance(underlying, dict):
+            break
+        cur = underlying
+    return cur
+
+
 def _plan_type_needs_string_number_handling(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
     encoding = None
     for ann in _mappings(field.get("annotations")):
@@ -226,12 +257,31 @@ def _plan_type_needs_string_number_handling(field_type: dict[str, Any], field: d
                 encoding = targets["json"].get("encoding")
     if encoding == "number":
         return False
-    kind = field_type.get("kind")
-    if kind in {"decimal", "i64", "u64", "i128", "u128"}:
+    resolved = _unwrap_plan_type(field_type)
+    kind = resolved.get("kind")
+    if kind == "decimal":
         return True
-    if kind == "primitive" and field_type.get("type") in {"i64", "u64", "i128", "u128"}:
+    if kind in {"i64", "u64", "i128", "u128"}:
         return True
-    return encoding == "string" and (kind in {"int", "float"} or field_type.get("type") in {"int", "float"})
+    if kind == "primitive" and resolved.get("type") in {"i64", "u64", "i128", "u128"}:
+        return True
+    return encoding == "string" and (kind in {"int", "float"} or resolved.get("type") in {"int", "float"})
+
+
+def _decimal_converter_lines() -> list[str]:
+    return [
+        "",
+        "file sealed class ModelableDecimalJsonConverter : JsonConverter<decimal>",
+        "{",
+        "    public override decimal Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>",
+        "        reader.TokenType == JsonTokenType.String",
+        "            ? decimal.Parse(reader.GetString()!, System.Globalization.CultureInfo.InvariantCulture)",
+        "            : reader.GetDecimal();",
+        "",
+        "    public override void Write(Utf8JsonWriter writer, decimal value, JsonSerializerOptions options) =>",
+        "        writer.WriteStringValue(value.ToString(System.Globalization.CultureInfo.InvariantCulture));",
+        "}",
+    ]
 
 
 def _header_lines(domain: str, imports: set[str]) -> list[str]:
@@ -239,6 +289,7 @@ def _header_lines(domain: str, imports: set[str]) -> list[str]:
         "#nullable enable",
         "using System;",
         "using System.Collections.Generic;",
+        "using System.Text.Json;",
         "using System.Text.Json.Serialization;",
         *sorted(imports),
         "",

@@ -51,11 +51,12 @@ from modelable.registry.resolver import (
 )
 from modelable.validation.deferred_syntax import find_deferred_syntax_diagnostics
 from modelable.validation.semantic import (
-    _validate_change_kind,
+    _VALID_IDENTIFIER_RE,
     _validate_index_decls_against_evolved_versions,
     _validate_models,
     validate_diagnostics,
     validate_ref_type_field,
+    validate_workspace_model_compatibility,
 )
 
 
@@ -91,6 +92,7 @@ class WorkspaceDocumentSource:
 def discover_mdl_files(path: str | Path) -> list[Path]:
     """Return .mdl files from a file or directory in deterministic order."""
     root = Path(path)
+    root_resolved = root.resolve(strict=False)
     if root.is_file():
         if root.suffix != ".mdl":
             raise FileNotFoundError(f"{root} is not a .mdl file")
@@ -99,6 +101,10 @@ def discover_mdl_files(path: str | Path) -> list[Path]:
     files = sorted(root.rglob("*.mdl"), key=lambda item: item.as_posix())
     if not files:
         raise FileNotFoundError(f"No .mdl files found under {root}")
+    for candidate in files:
+        resolved = candidate.resolve(strict=False)
+        if not resolved.is_relative_to(root_resolved):
+            raise ValueError(f"symlinked .mdl file escapes workspace root: {candidate}")
     return files
 
 
@@ -183,8 +189,12 @@ def load_workspace_from_sources(
         else:
             source_location = str(source.path) if source.path is not None else source.uri
             raw_mdl, tree = parse_text_to_ir_with_tree(source.text, path=source_location)
-            source_errors = validate_diagnostics(raw_mdl, path=source_location)
-            source_warnings = find_deferred_syntax_diagnostics(tree, path=source_location)
+            source_errors = validate_diagnostics(
+                raw_mdl, path=source_location, check_compatibility=True, defer_cross_scope_compat=True
+            )
+            syntax_diags = find_deferred_syntax_diagnostics(tree, path=source_location)
+            source_errors.extend(d for d in syntax_diags if d.severity == "error")
+            source_warnings = [d for d in syntax_diags if d.severity != "error"]
             cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
             mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
             ws_source = WorkspaceSource(
@@ -205,6 +215,15 @@ def load_workspace_from_sources(
         merged.imports.extend(mdl.imports)
         if mdl.workspace is not None:
             merged.workspace = mdl.workspace
+
+    domain_source_counts: dict[str, int] = {}
+    for ws_source in workspace_sources:
+        for domain in ws_source.mdl.domains:
+            domain_source_counts[domain.name] = domain_source_counts.get(domain.name, 0) + 1
+    multi_source_domains = {name for name, count in domain_source_counts.items() if count > 1}
+    if multi_source_domains:
+        multi_prefixes = tuple(f"{name}." for name in multi_source_domains)
+        errors = [err for err in errors if not (err.code == "COMPAT" and err.message.startswith(multi_prefixes))]
 
     errors.extend(_expand_model_evolutions(merged))
     for domain in merged.domains:
@@ -236,6 +255,13 @@ def load_workspace_from_sources(
     enum_projection_errors, enum_projection_warnings = _expand_enum_projections(merged)
     errors.extend(enum_projection_errors)
     warnings.extend(enum_projection_warnings)
+    errors.extend(
+        validate_workspace_model_compatibility(
+            merged,
+            multi_source_domains=multi_source_domains,
+            only_deferred=True,
+        )
+    )
     errors.extend(_validate_api_bindings(merged))
 
     selection_errors = expand_projection_selections(merged)
@@ -635,16 +661,15 @@ def _validate_named_field_types(merged: MdlFile) -> tuple[list[Diagnostic], list
     opaque_names = {"bytes"}
     errors: list[Diagnostic] = []
     warnings: list[Diagnostic] = []
+    model_names = {model_name for domain in merged.domains for model_name in domain.models}
+    qualified_models = {(domain.name, model_name) for domain in merged.domains for model_name in domain.models}
 
     def visit(field_type: FieldType, domain_name: str, context: str) -> None:
         if isinstance(field_type, NamedType):
             if "." in field_type.name:
                 qualified_domain, _, model_name = field_type.name.partition(".")
-                is_model_reference = any(
-                    domain.name == qualified_domain and model_name in domain.models for domain in merged.domains
-                )
+                is_model_reference = (qualified_domain, model_name) in qualified_models
             else:
-                model_names = {model_name for domain in merged.domains for model_name in domain.models}
                 is_model_reference = field_type.name in model_names
             if is_model_reference or field_type.name in opaque_names:
                 return
@@ -921,8 +946,13 @@ def _expand_model_evolutions(merged: MdlFile) -> list[Diagnostic]:
                 access=copy.deepcopy(evolution.access) if evolution.access is not None else highest_lower.access,
                 protobuf_reservations=evolution.protobuf_reservations,
             )
-            _validate_models(domain.name, {evolution.name: [expanded]}, errors, "<workspace>")
-            _validate_change_kind(f"{domain.name}.{evolution.name}", highest_lower, expanded, errors, "<workspace>")
+            _validate_models(
+                domain.name,
+                {evolution.name: [expanded]},
+                errors,
+                "<workspace>",
+                check_compatibility=False,
+            )
             domain.models.setdefault(evolution.name, []).append(expanded)
     return errors
 
@@ -1406,6 +1436,8 @@ _BLOCKING_GOVERNANCE_CODES = frozenset(
         "missing_classification_metadata",
         "lowered_classification",
         "sensitive_where_filter",
+        "sensitive_join_filter",
+        "sensitive_group_by",
     }
 )
 
@@ -1417,8 +1449,15 @@ def _validate_projection_governance(merged: MdlFile) -> list[Diagnostic]:
     errors: list[Diagnostic] = []
     for domain in merged.domains:
         for projection_name, versions in domain.projections.items():
+            if not _VALID_IDENTIFIER_RE.fullmatch(projection_name):
+                continue
             for pv in versions:
                 if pv.auto_generated:
+                    continue
+                referenced_names = [pv.source.model.rsplit(".", 1)[-1]] + [
+                    join.model.rsplit(".", 1)[-1] for join in pv.joins
+                ]
+                if any(not _VALID_IDENTIFIER_RE.fullmatch(name) for name in referenced_names):
                     continue
                 for finding in build_projection_governance_findings(domain.name, projection_name, pv, merged):
                     is_explicit_access_mismatch = pv.access is not None and finding.code in {

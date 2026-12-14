@@ -579,12 +579,19 @@ _PG_PRIMITIVE: dict[str, str] = {
 _PG_UNSIGNED_KINDS = frozenset({"u8", "u16", "u32", "u64", "u128"})
 
 
+_SAFE_SQL_WIRE_TYPE_RE = re.compile(
+    r"^[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)*(?:\(\s*\d+(?:\s*,\s*\d+)*\s*\))?(?:\[\])?$"
+)
+
+
 def _pg_base_type(field_type: Any, wire: dict[str, Any], mdl: MdlFile | None = None) -> str:
     pg_hint = wire.get("postgres")
     if pg_hint and getattr(pg_hint, "type", None):
         hint_type = pg_hint.type
         if isinstance(hint_type, str):
-            return hint_type
+            if not _SAFE_SQL_WIRE_TYPE_RE.fullmatch(hint_type.strip()):
+                raise ValueError(f"unsafe SQL wire type override: {hint_type!r}")
+            return hint_type.strip()
     if isinstance(field_type, PrimitiveType):
         rust_hint = wire.get("rust")
         if rust_hint and getattr(rust_hint, "type", None) == "u64":

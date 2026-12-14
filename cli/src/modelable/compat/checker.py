@@ -572,6 +572,22 @@ def _format_projection_finding(change: ProjectionChange) -> str:
     return f"{change.kind} {subject} ({change.dimension}): {change.message}"
 
 
+def _iter_ref_types_in_field(field_type: object) -> list[RefType]:
+    from modelable.parser.ir import ArrayType, MapType, ObjectType, UnionType
+
+    if isinstance(field_type, RefType):
+        return [field_type]
+    if isinstance(field_type, ArrayType):
+        return _iter_ref_types_in_field(field_type.item)
+    if isinstance(field_type, MapType):
+        return [*_iter_ref_types_in_field(field_type.key), *_iter_ref_types_in_field(field_type.value)]
+    if isinstance(field_type, ObjectType):
+        return [ref for item in field_type.fields for ref in _iter_ref_types_in_field(item.type)]
+    if isinstance(field_type, UnionType):
+        return [ref for variant in field_type.variants for ref in _iter_ref_types_in_field(variant.type)]
+    return []
+
+
 def _check_ref_target_compatibility(
     mdl: MdlFile,
     old_version: ModelVersion,
@@ -581,37 +597,37 @@ def _check_ref_target_compatibility(
     old_fields = {field.name: field for field in old_version.fields}
     new_fields = {field.name: field for field in new_version.fields}
     for name in sorted(set(old_fields) & set(new_fields)):
-        old_type = old_fields[name].type
-        new_type = new_fields[name].type
-        if not (isinstance(old_type, RefType) and isinstance(new_type, RefType)):
-            continue
-        if old_type.target != new_type.target:
-            continue
-        try:
-            old_target = resolve_ref_type(old_type, mdl)
-            new_target = resolve_ref_type(new_type, mdl)
-        except LookupError:
-            continue
-        if old_target.version.version >= new_target.version.version:
-            continue
-        target_report = check_model_version_compatibility(
-            mdl,
-            old_target.domain_name,
-            old_target.model_name,
-            old_target.version.version,
-            new_target.version.version,
-        )
-        if target_report.status == "breaking":
-            changes.append(
-                FieldChange(
-                    kind="ref_target_breaking",
-                    field_name=name,
-                    from_type=f"{old_type.target}@{old_target.version.version}",
-                    to_type=f"{new_type.target}@{new_target.version.version}",
-                    breaking_override=True,
-                    note="; ".join(target_report.findings),
-                )
+        old_refs = _iter_ref_types_in_field(old_fields[name].type)
+        new_refs = _iter_ref_types_in_field(new_fields[name].type)
+        for old_type, new_type in zip(old_refs, new_refs, strict=False):
+            if old_type.target != new_type.target:
+                continue
+            try:
+                old_target = resolve_ref_type(old_type, mdl)
+                new_target = resolve_ref_type(new_type, mdl)
+            except LookupError:
+                continue
+            if old_target.version.version >= new_target.version.version:
+                continue
+            target_report = check_model_version_compatibility(
+                mdl,
+                old_target.domain_name,
+                old_target.model_name,
+                old_target.version.version,
+                new_target.version.version,
             )
+            if target_report.status == "breaking":
+                changes.append(
+                    FieldChange(
+                        kind="ref_target_breaking",
+                        field_name=name,
+                        from_type=f"{old_type.target}@{old_target.version.version}",
+                        to_type=f"{new_type.target}@{new_target.version.version}",
+                        breaking_override=True,
+                        note="; ".join(target_report.findings),
+                    )
+                )
+                break
     return changes
 
 
@@ -625,16 +641,19 @@ def _trace_transitive_source_fields(
     """Walk upstream projections until reaching properties on ``source_model_ref``."""
     needed_by_proj: dict[tuple[str, str, int], set[str] | None] = {(start_domain, start_proj, start_pv.version): None}
     queue: list[tuple[str, str, int, ProjectionVersion]] = [(start_domain, start_proj, start_pv.version, start_pv)]
-    visited: set[tuple[str, str, int]] = set()
+    processed_wanted: dict[tuple[str, str, int], frozenset[str] | None] = {}
     root_fields: set[str] = set()
 
     while queue:
         cur_domain, cur_proj, cur_ver, cur_pv = queue.pop(0)
         key = (cur_domain, cur_proj, cur_ver)
-        if key in visited:
-            continue
-        visited.add(key)
         wanted = needed_by_proj.get(key)
+        wanted_snap: frozenset[str] | None = None if wanted is None else frozenset(wanted)
+        if key in processed_wanted:
+            prev_snap = processed_wanted[key]
+            if prev_snap is None or (wanted_snap is not None and wanted_snap <= prev_snap):
+                continue
+        processed_wanted[key] = wanted_snap
         for dep in build_projection_dependencies(mdl, cur_domain, cur_proj, cur_pv):
             if wanted is not None and dep.target_property is not None and dep.target_property not in wanted:
                 continue
@@ -651,12 +670,16 @@ def _trace_transitive_source_fields(
             except LookupError, ValueError:
                 continue
             up_key = (up_domain, up_name, up_pv.version)
-            existing = needed_by_proj.get(up_key)
+            expanded = False
             if up_key not in needed_by_proj:
                 needed_by_proj[up_key] = {dep.source_property}
-            elif existing is not None:
-                existing.add(dep.source_property)
-            if up_key not in visited:
+                expanded = True
+            else:
+                existing = needed_by_proj[up_key]
+                if existing is not None and dep.source_property not in existing:
+                    existing.add(dep.source_property)
+                    expanded = True
+            if expanded or up_key not in processed_wanted:
                 queue.append((up_domain, up_name, up_pv.version, up_pv))
     return root_fields
 
@@ -689,6 +712,13 @@ def analyze_impact(
     breaking_impacted: list[str] = []
     non_breaking_impacted: list[str] = []
     for change in report.changes:
+        if change.kind in {
+            "field_order_changed",
+            "identity_order_changed",
+            "access_grant_removed",
+        } and is_field_change_breaking(change):
+            breaking_impacted.append(f"{change.kind} ({change.field_name})")
+            continue
         if change.field_name not in dependency_source_fields:
             continue
         if is_field_change_breaking(change):

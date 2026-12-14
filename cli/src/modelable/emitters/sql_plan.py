@@ -55,6 +55,10 @@ _CH_PRIMITIVE = {
     "i128": "Int128",
 }
 _PG_UNSIGNED = {"u8", "u16", "u32", "u64", "u128"}
+_SAFE_SQL_COLUMN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SAFE_SQL_WIRE_TYPE_RE = re.compile(
+    r"^[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)*(?:\(\s*\d+(?:\s*,\s*\d+)*\s*\))?(?:\[\])?$"
+)
 
 
 def emit_sql_projection_plan(
@@ -75,6 +79,9 @@ def emit_sql_projection_plan(
     if dialect not in {"postgres", "clickhouse"}:
         raise ValueError(f"unsupported SQL dialect: {dialect!r}")
     names = column_names or {field["name"]: _snake_case(field["name"]) for field in _fields(document)}
+    for col_name in names.values():
+        if not _SAFE_SQL_COLUMN_RE.fullmatch(col_name):
+            raise ValueError(f"unsafe SQL column identifier: {col_name!r}")
     columns, checks, warnings = render_sql_projection_columns(document, dialect, names, wire_by_field)
     table = table_name or _snake_case(projection)
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,2}", table):
@@ -125,7 +132,7 @@ def render_sql_projection_columns(
         field_type = _source_or_field_type(document, field)
         column = column_names.get(name, _snake_case(name))
         wire = (wire_by_field or {}).get(name, {})
-        optional = field.get("optional") is not False
+        optional = bool(field.get("optional") or field.get("nullable"))
         if field_type is None:
             warnings.append(type_loss(f"{domain}.{projection}.{name}"))
             col_type = "TEXT" if dialect == "postgres" else "String"
@@ -168,7 +175,9 @@ def _pg_col_type(field_type: dict[str, Any], wire: dict[str, Any], optional: boo
 def _pg_base_type(field_type: dict[str, Any], wire: dict[str, Any]) -> str:
     hint = _hint(wire.get("postgres"), "type")
     if hint:
-        return hint
+        if not _SAFE_SQL_WIRE_TYPE_RE.fullmatch(hint.strip()):
+            raise ValueError(f"unsafe SQL wire type override: {hint!r}")
+        return hint.strip()
     kind = field_type.get("kind")
     if kind == "decimal":
         return f"NUMERIC({field_type.get('precision')}, {field_type.get('scale')})"

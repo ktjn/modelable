@@ -121,16 +121,20 @@ def _is_excluded(field: FieldDef, target: AutoProjectionTarget) -> bool:
     if target.kind == "request" and _has_annotation(field, AnnServer):
         return True
 
-    # Fail-closed public exposure default: @pii and confidential+ fields are excluded
-    # from reply and event projections unless manually modeled with explicit grants.
+    # Fail-closed public exposure default: @pii and confidential+ fields (including nested object fields)
+    # are excluded from reply and event projections unless manually modeled with explicit grants.
     if target.kind in {"reply", "event"}:
-        if _has_annotation(field, AnnPii):
-            return True
-        if field.classification in {
+        from modelable.governance.checker import field_type_effective_governance
+
+        nested_pii, nested_cls = field_type_effective_governance(field.type)
+        sensitive_levels = {
             ClassificationLevel.confidential,
             ClassificationLevel.restricted,
             ClassificationLevel.secret,
-        }:
+        }
+        if _has_annotation(field, AnnPii) or nested_pii:
+            return True
+        if field.classification in sensitive_levels or nested_cls in sensitive_levels:
             return True
 
     # Check excluded annotations

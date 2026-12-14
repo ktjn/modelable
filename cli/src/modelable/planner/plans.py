@@ -426,17 +426,30 @@ def _resolve_named_model_ref(mdl: MdlFile, current_domain: str, type_name: str) 
 
 
 def _resolve_projection_field_nullable(
-    field: ProjectionField, projection: ProjectionVersion, mdl: MdlFile
+    field: ProjectionField,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
 ) -> bool | None:
     if not isinstance(field.mapping, DirectMapping):
+        return None
+    key = (id(projection), field.name)
+    if key in _visiting:
         return None
     resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
     if resolved is None:
         return None
-    return _resolve_field_nullable(resolved.version, field.mapping.source_field, mdl)
+    return _resolve_field_nullable(resolved.version, field.mapping.source_field, mdl, _visiting=_visiting | {key})
 
 
-def _resolve_field_nullable(version: ModelVersion | ProjectionVersion, field_name: str, mdl: MdlFile) -> bool | None:
+def _resolve_field_nullable(
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> bool | None:
     if isinstance(version, ModelVersion):
         model_field: FieldDef | None = next(
             (candidate for candidate in version.fields if candidate.name == field_name), None
@@ -447,7 +460,7 @@ def _resolve_field_nullable(version: ModelVersion | ProjectionVersion, field_nam
     )
     if projection_field is None or not isinstance(projection_field.mapping, DirectMapping):
         return None
-    return _resolve_projection_field_nullable(projection_field, version, mdl)
+    return _resolve_projection_field_nullable(projection_field, version, mdl, _visiting=_visiting)
 
 
 def _projection_governance_facts(

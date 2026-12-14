@@ -93,6 +93,32 @@ class LspWorkspaceIndex:
             return
         self._replace_document(uri, text)
 
+    def load_background_documents(self, items: list[tuple[str, str]] | tuple[tuple[str, str], ...]) -> Workspace | None:
+        """Load a batch of background documents in a single workspace synchronization."""
+        documents_by_uri = dict(self.language.documents)
+        changed = False
+        for uri, text in items:
+            if uri in self._user_opened:
+                continue
+            source = WorkspaceDocumentSource(
+                path=uri_to_path(uri),
+                uri=uri,
+                text=text,
+            )
+            current = self.language.current_document(uri)
+            if current is not None and current.text == source.text:
+                self._documents._store(uri, source)
+                continue
+            version = self._versions.get(uri, 0) + 1
+            self._versions[uri] = version
+            replacement = LanguageDocument.from_text(uri, source.text, version)
+            self._documents._store(uri, source)
+            documents_by_uri[uri] = replacement
+            changed = True
+        if not changed:
+            return self.workspace
+        return self._synchronize(tuple(documents_by_uri.values()))
+
     def close_document(self, uri: str) -> Workspace | None:
         """Called when the user closes a tab — revert to on-disk content if available."""
         self._user_opened.discard(uri)

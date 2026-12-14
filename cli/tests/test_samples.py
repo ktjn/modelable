@@ -20,17 +20,37 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
         markdown_out = cwd / "dist" / "docs"
         typescript_out = cwd / "dist" / "types"
 
+        registry_db = cwd / ".modelable" / "registry.db"
+
         jsonschema_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "json-schema", "--out", str(jsonschema_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "json-schema",
+                "--out",
+                str(jsonschema_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert jsonschema_result.exit_code == 0, jsonschema_result.output
-        assert (cwd / ".modelable" / "registry.db").exists()
+        assert registry_db.exists()
         assert jsonschema_out.exists()
 
         markdown_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "markdown", "--out", str(markdown_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "markdown",
+                "--out",
+                str(markdown_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert markdown_result.exit_code == 0, markdown_result.output
         assert markdown_out.exists()
@@ -38,7 +58,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         typescript_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "typescript", "--out", str(typescript_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "typescript",
+                "--out",
+                str(typescript_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert typescript_result.exit_code == 0, typescript_result.output
         assert typescript_out.exists()
@@ -52,7 +81,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         csharp_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "csharp", "--out", str(csharp_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "csharp",
+                "--out",
+                str(csharp_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert csharp_result.exit_code == 0, csharp_result.output
         assert csharp_out.exists()
@@ -60,7 +98,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         java_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "java", "--out", str(java_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "java",
+                "--out",
+                str(java_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert java_result.exit_code == 0, java_result.output
         assert java_out.exists()
@@ -68,7 +115,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         python_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "python", "--out", str(python_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "python",
+                "--out",
+                str(python_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert python_result.exit_code == 0, python_result.output
         assert python_out.exists()
@@ -76,7 +132,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         rust_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "rust", "--out", str(rust_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "rust",
+                "--out",
+                str(rust_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert rust_result.exit_code == 0, rust_result.output
         assert rust_out.exists()
@@ -84,7 +149,16 @@ def test_mvp_smoke_validates_and_compiles_all_phase_1_targets(tmp_path):
 
         go_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "go", "--out", str(go_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "go",
+                "--out",
+                str(go_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert go_result.exit_code == 0, go_result.output
         assert go_out.exists()
@@ -139,7 +213,7 @@ def test_all_sample_files_parse():
 
 # Scenarios with known intentional SEM errors (event @key, missing aggregate key).
 # Any CEL error reaching this set means a new function/syntax needs adding to the validator.
-_KNOWN_SEM_ONLY_ERRORS = set()
+_KNOWN_SEM_ONLY_ERRORS = {"08-distributed-multi-registry"}
 
 
 def test_all_scenarios_have_no_cel_errors():
@@ -248,16 +322,35 @@ def test_ecommerce_scenario_reports_validation_gaps_and_compiles_targets(tmp_pat
 
         markdown_out = cwd / "dist" / "scenario01-docs"
         jsonschema_out = cwd / "dist" / "scenario01-jsonschema"
+        registry_db = cwd / ".modelable" / "registry.db"
 
         markdown_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "markdown", "--out", str(markdown_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "markdown",
+                "--out",
+                str(markdown_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert markdown_result.exit_code == 0, markdown_result.output
 
         jsonschema_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "json-schema", "--out", str(jsonschema_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "json-schema",
+                "--out",
+                str(jsonschema_out),
+                "--registry",
+                str(registry_db),
+            ],
         )
         assert jsonschema_result.exit_code == 0, jsonschema_result.output
 
@@ -275,6 +368,15 @@ def test_partner_marketplace_scenario_reports_aggregate_key_validation_gap(tmp_p
         markdown_out = cwd / "dist" / "scenario05-docs"
         compile_result = runner.invoke(
             cli,
-            ["compile", str(sample_path), "--target", "markdown", "--out", str(markdown_out)],
+            [
+                "compile",
+                str(sample_path),
+                "--target",
+                "markdown",
+                "--out",
+                str(markdown_out),
+                "--registry",
+                str(cwd / ".modelable" / "registry.db"),
+            ],
         )
         assert compile_result.exit_code == 0, compile_result.output

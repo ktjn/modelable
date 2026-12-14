@@ -123,6 +123,15 @@ class LanguageWorkspace:
     def _parse_failure(self) -> LanguageSynchronization:
         diagnostics: list[Diagnostic] = []
         for source in self._sources():
+            document = self.documents.get(source.uri)
+            cached = self._cached_sources.get(source.uri)
+            if (
+                document is not None
+                and cached is not None
+                and cached.content_hash == document.content_hash
+                and cached.path == source.path
+            ):
+                continue
             try:
                 load_workspace_from_sources([source])
             except ParseError as error:

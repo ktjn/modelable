@@ -971,6 +971,11 @@ def _emit_semantic_type(
         )
     rust_hint = decl.wire_targets().get("rust")
     rust_type_override = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
+    if rust_type_override is not None:
+        from modelable.validation.semantic import is_safe_rust_wire_type
+
+        if not is_safe_rust_wire_type(rust_type_override):
+            raise ValueError(f"unsafe rust.type wire override on {domain.name}.{decl.name}: {rust_type_override!r}")
     rust_type, base_derives, use_statement = _rust_type_for_semantic_underlying(
         decl.underlying,
         mdl=mdl,
@@ -984,8 +989,18 @@ def _emit_semantic_type(
     needs_uuid = rust_type == "uuid::Uuid"
     needs_serde_json = rust_type == "serde_json::Value"
     field_attr = None if rust_type_override is not None else _semantic_temporal_serde_attr(decl.underlying)
+    json_hint = decl.wire_targets().get("json")
+    json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    needs_json_str = (
+        field_attr is None
+        and rust_type_override is None
+        and json_encoding != "number"
+        and rust_type in {"i64", "u64", "i128", "u128"}
+    )
+    if needs_json_str:
+        field_attr = '#[serde(with = "modelable_json_str")]'
     temporal_crates = crates_in(rust_type)
-    if field_attr is not None:
+    if field_attr is not None and not needs_json_str:
         temporal_crates |= crates_in(field_attr) | {current_backend().name}
     lines = _header_lines(
         uuid=needs_uuid,
@@ -993,8 +1008,10 @@ def _emit_semantic_type(
         temporal=temporal_crates,
         extra_uses=[use_statement] if use_statement else None,
     )
-    if field_attr is not None:
+    if field_attr is not None and not needs_json_str:
         lines.extend(_render_temporal_serde_helpers_for(field_attr))
+    if needs_json_str:
+        lines.extend(_render_json_str_serde_module())
     if allocated_id is not None:
         lines.append(f"/// registry id: {allocated_id}")
     lines.append(f"#[derive({', '.join(derives)})]")
@@ -2594,6 +2611,10 @@ def _shape_base_annotation(
         if rust_hint is not None:
             rust_type = rust_hint.type
             if isinstance(rust_type, str):
+                from modelable.validation.semantic import is_safe_rust_wire_type
+
+                if not is_safe_rust_wire_type(rust_type):
+                    raise ValueError(f"unsafe rust.type wire override on {owner_type}.{'.'.join(path)}: {rust_type!r}")
                 return rust_type
         if shape.ref == "json" and clickhouse_string:
             return "String"

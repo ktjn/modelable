@@ -323,6 +323,8 @@ def _find_field_location(
 ) -> LanguageLocation | None:
     current_domain: str | None = None
     active = False
+    brace_depth = 0
+    seen_open = False
     lines = document_lines(text)
     pattern = _MODEL_FIELD_PATTERN if kind == "model" else _PROJECTION_FIELD_PATTERN
 
@@ -331,6 +333,8 @@ def _find_field_location(
         if domain_match:
             current_domain = domain_match.group("quoted") or domain_match.group("name")
             active = False
+            brace_depth = 0
+            seen_open = False
             continue
         decl_match = _DECL_PATTERN.match(line)
         if decl_match and current_domain == domain_name:
@@ -340,22 +344,36 @@ def _find_field_location(
                 and decl_match.group("name") == name
                 and int(decl_match.group("version")) == version
             )
+            if active:
+                seen_open = "{" in line
+                brace_depth = line.count("{") - line.count("}")
+                if seen_open and brace_depth <= 0:
+                    active = False
+            else:
+                brace_depth = 0
+                seen_open = False
             continue
         if not active:
             continue
-        field_match = pattern.match(line)
-        if field_match and field_match.group("name") == field_name:
-            return LanguageLocation(
-                uri=uri,
-                range=LanguageRange.at(
-                    line_no,
-                    codepoint_to_utf16(line, field_match.start("name")),
-                    line_no,
-                    codepoint_to_utf16(line, field_match.end("name")),
-                ),
-            )
-        if line.strip() == "}":
+        if not seen_open and "{" in line:
+            seen_open = True
+        if seen_open and brace_depth == 1:
+            field_match = pattern.match(line)
+            if field_match and field_match.group("name") == field_name:
+                return LanguageLocation(
+                    uri=uri,
+                    range=LanguageRange.at(
+                        line_no,
+                        codepoint_to_utf16(line, field_match.start("name")),
+                        line_no,
+                        codepoint_to_utf16(line, field_match.end("name")),
+                    ),
+                )
+        brace_depth += line.count("{") - line.count("}")
+        if seen_open and brace_depth <= 0:
             active = False
+            brace_depth = 0
+            seen_open = False
     return None
 
 

@@ -71,6 +71,7 @@ def write_snapshots(fixture_root: Path, output: Path) -> None:
             )
             + "\n",
             encoding="utf-8",
+            newline="\n",
         )
 
 

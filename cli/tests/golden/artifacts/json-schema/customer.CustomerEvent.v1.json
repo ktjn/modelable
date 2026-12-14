@@ -129,10 +129,7 @@
     "status",
     "tags",
     "metadata",
-    "address",
-    "favoriteProduct",
-    "createdAt",
-    "updatedAt"
+    "createdAt"
   ],
   "$defs": {
     "Address": {

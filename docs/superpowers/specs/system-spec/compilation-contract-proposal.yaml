@@ -334,8 +334,8 @@ subject_bindings:
     version: '2.0'
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts: &id001
-      cli/src/modelable/operations/compilation.py: 69497694ed7b6902caa4f593ece08914c0e215405a3b2914752c3d3594a9fd86
-      cli/src/modelable/operations/file_transaction.py: 58333b2adce4e21af8c738c43ed354ed795bea20351f1dc309db5066a680d0f0
+      cli/src/modelable/operations/compilation.py: 0842e39ab6065707d32ab18c41ad263e4158b342d1fe8b7e570f6d7f02d4c7c3
+      cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
       cli/src/modelable/operations/compilation_audit.py: bd899bd3b6d80a7641426dc892779f8bdd73987f5ba743a04b3cd164dce4a96f
   preview-compilation:
     version: '2.0'

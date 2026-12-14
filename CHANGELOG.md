@@ -6,6 +6,19 @@ releases could contain breaking changes when called out explicitly.
 
 ## [Unreleased]
 
+### Changed
+
+- Default `modelable compile --registry` to `<source-root>/.modelable/registry.db` when omitted and derive `--cache-dir` inside `<source-root>/.modelable/`, writing `.modelable/.gitignore` only for `.modelable` cache directories rather than caller working directories (`F-016`).
+- Escalated top-level `projection` declarations outside `domain {}` from a non-blocking `DEFERRED` warning to a blocking `SEM` error (`F-013`).
+
+### Fixed
+
+- Hardened workspace discovery, `LocalSourceAdapter` registry imports (`"."`), plan directory targets, emitter artifact output confinement, and `FileTransaction` recovery journals/backups against symlink escapes and path traversal; added comment sanitization in TypeScript JSDoc emitters, recursive-descent Rust `@wire(rust.type)` validation, and Postgres/ClickHouse `@wire(postgres.type)` + `column_names` SQL identifier checks (`F-001`–`F-004`).
+- Extended recursive PII/classification propagation across `object`, `array`, `map`, and `union` nested types in both `governance/checker.py` and `auto projections` exclusions, fixed `where` redaction checks against target entity access grants, blocked unredacted sensitive `join on` (non-surrogate-key) and `group by` references (`GOV` errors), propagated plan `pii`/`classification` fields into `json-schema` and `openapi`, and wired optional `MODELABLE_POR_SIGNING_KEY` signing into `build_por_reference` (`F-004`–`F-005`).
+- Fixed `json-schema` optional projection field omission from `"required"` and populated `$defs` for `ref<>` targets pointing to `ProjectionVersion` contracts; fixed `sql` nullable/optional projection columns; unwrapped semantic `NamedType` wrappers around `i64`/`u64`/`i128`/`u128`/`decimal` in Go, Rust, C#, and TypeScript plan emitters (including `using System.Text.Json;` in C# plan outputs); and aligned `docs/wire-format-contract.md` (`F-007`–`F-009`, `F-024`).
+- Fixed compatibility analysis for `positional_index_shifted` warnings on middle field insertions, projection source model swaps and inherited constraint changes, forward-compatibility of widened types/loosened constraints and enum references, recursive `ref<>` and cross-file validation, asymmetric-diamond `"broken"` impact preservation, and cyclic projection recursion guards (`F-010`–`F-012`, `F-018`).
+- Fixed SemVer 2.0.0 prerelease/build-metadata handling and backtracking across missing dependency edges in `package_manifest.py`, rejected explicit `@ 0` on non-`value` declarations and hyphenated model/projection names as `SEM` errors, rejected unexpected characters in CEL tokenization, fixed brace depth in `language/definition.py` `_find_field_location`, indexed browser graph facets once per graph, cached unchanged valid files across parse failures, and batched/debounced LSP indexing (`F-013`–`F-014`, `F-017`, `F-019`–`F-020`).
+
 ## [2.0.0] - 2026-12-13
 
 ### Added
