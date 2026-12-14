@@ -126,8 +126,15 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
         first_pkg = next(iter(sorted(candidates)))
         raise PackageManifestError(f"package dependency cycle at {first_pkg}")
 
-    def _satisfies_all(pkg_name: str, version: str, constraints: dict[str, list[str]]) -> bool:
-        return all(package_version_satisfies(version, expr) for expr in constraints.get(pkg_name, ()))
+    def _satisfies_all(
+        pkg_name: str,
+        version: str,
+        constraints: dict[str, list[tuple[str, str]]],
+    ) -> str | None:
+        for requirer, expr in constraints.get(pkg_name, ()):
+            if not package_version_satisfies(version, expr):
+                return f"{pkg_name}@{version} rejected by {requirer} ({expr})"
+        return None
 
     def _collect_reachable(selected_map: dict[str, PackageManifest]) -> dict[str, PackageManifest]:
         visited: dict[str, PackageManifest] = {}
@@ -150,10 +157,13 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
             walk(root)
         return visited
 
+    nogoods: set[tuple[str, frozenset[tuple[str, str, str]]]] = set()
+    conflict_reasons: list[str] = []
+
     def _solve(
         pending: list[str],
         selected_map: dict[str, PackageManifest],
-        constraints: dict[str, list[str]],
+        constraints: dict[str, list[tuple[str, str]]],
     ) -> dict[str, PackageManifest] | None:
         if not pending:
             return selected_map
@@ -161,25 +171,41 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
         rest = pending[1:]
         if pkg_name in selected_map:
             return _solve(rest, selected_map, constraints)
+        state_key = (
+            pkg_name,
+            frozenset((dep, req, expr) for dep, items in constraints.items() for req, expr in items),
+        )
+        if state_key in nogoods:
+            return None
         for option in candidates.get(pkg_name, ()):
-            if not _satisfies_all(pkg_name, option.identity.version, constraints):
+            rejection = _satisfies_all(pkg_name, option.identity.version, constraints)
+            if rejection is not None:
+                if rejection not in conflict_reasons and len(conflict_reasons) < 8:
+                    conflict_reasons.append(rejection)
                 continue
             new_constraints = {k: list(v) for k, v in constraints.items()}
             conflict = False
             next_pending = list(rest)
+            option_id = _package_identity(option)
             for dep in option.dependencies:
                 if dep.name == pkg_name:
-                    raise PackageManifestError(f"package dependency cycle at {_package_identity(option)}")
+                    raise PackageManifestError(f"package dependency cycle at {option_id}")
                 if dep.name not in candidates:
                     raise PackageManifestError(
-                        f"no local package satisfies {dep.name!r} {dep.constraint!r} required by {_package_identity(option)}"
+                        f"no local package satisfies {dep.name!r} {dep.constraint!r} required by {option_id}"
                     )
                 if dep.name in selected_map and not package_version_satisfies(
                     selected_map[dep.name].identity.version, dep.constraint
                 ):
+                    reason = (
+                        f"{dep.name}@{selected_map[dep.name].identity.version} "
+                        f"incompatible with {option_id} ({dep.name} {dep.constraint})"
+                    )
+                    if reason not in conflict_reasons and len(conflict_reasons) < 8:
+                        conflict_reasons.append(reason)
                     conflict = True
                     break
-                new_constraints.setdefault(dep.name, []).append(dep.constraint)
+                new_constraints.setdefault(dep.name, []).append((option_id, dep.constraint))
                 if dep.name not in selected_map and dep.name not in next_pending:
                     next_pending.append(dep.name)
             if conflict:
@@ -189,13 +215,16 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
             result = _solve(next_pending, new_selected, new_constraints)
             if result is not None:
                 return result
+        nogoods.add(state_key)
         return None
 
     solved = _solve(list(roots), {}, {}) if candidates else {}
     if solved is None:
-        raise PackageManifestError(
-            "conflicting dependency constraints cannot be satisfied by a single version per package"
-        )
+        detail = "; ".join(conflict_reasons)
+        message = "conflicting dependency constraints cannot be satisfied by a single version per package"
+        if detail:
+            message = f"{message}: {detail}"
+        raise PackageManifestError(message)
 
     reachable = _collect_reachable(solved)
     dependency_map: dict[str, tuple[str, ...]] = {

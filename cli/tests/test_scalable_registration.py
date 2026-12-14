@@ -78,7 +78,8 @@ def test_scalable_consumer_registers_generated_contract_bundle(tmp_path: Path, m
     _write_python_fake_protoc(bin_dir, source=_fake_protoc_source())
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
 
-    source = Path(__file__).parent / "fixtures" / "scalable_registration" / "workspace.mdl"
+    source = tmp_path / "workspace.mdl"
+    source.write_bytes((Path(__file__).parent / "fixtures" / "scalable_registration" / "workspace.mdl").read_bytes())
     output = tmp_path / "dist"
     runner = CliRunner()
     with runner.isolated_filesystem(temp_dir=tmp_path):
