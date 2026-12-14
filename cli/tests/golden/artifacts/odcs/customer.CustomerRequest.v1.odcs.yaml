@@ -110,9 +110,9 @@ schema:
     required: false
     customProperties:
     - property: modelableType
-      value: ref<catalog.Product>
+      value: ref<catalog.ProductReply>
     - property: modelableRef
-      value: catalog.Product
+      value: catalog.ProductReply
     - property: modelableMapping
       value: direct
     - property: modelableLineage

@@ -53,9 +53,9 @@ domain orders {
     bundle = _semantic_bundle(artifacts)
     assert "enum OrderStatus {" in bundle
     assert "ORDER_STATUS_UNSPECIFIED = 0;" in bundle
-    assert "ORDER_STATUS_PENDING = 1;" in bundle
-    assert "ORDER_STATUS_ACTIVE = 2;" in bundle
-    assert "ORDER_STATUS_DONE = 3;" in bundle
+    assert "ORDER_STATUS_ACTIVE = 179651732;" in bundle
+    assert "ORDER_STATUS_PENDING = 392780536;" in bundle
+    assert "ORDER_STATUS_DONE = 405229841;" in bundle
 
     model_proto = next(art for art in artifacts if art.path.name == "Order.v1.proto")
     assert 'import "orders/semantic-types.proto";' in model_proto.content
@@ -90,10 +90,10 @@ domain orders {
     artifacts = emit_protobuf(v2_workspace, tmp_path / "out", enum_numbers=v2_allocation)
     bundle = _semantic_bundle(artifacts)
 
-    assert "ORDER_STATUS_PENDING = 1;" in bundle
-    assert "ORDER_STATUS_ACTIVE = 2;" in bundle
-    assert "ORDER_STATUS_DONE = 3;" in bundle
-    assert "ORDER_STATUS_CANCELLED = 4;" in bundle
+    assert "ORDER_STATUS_ACTIVE = 179651732;" in bundle
+    assert "ORDER_STATUS_CANCELLED = 338783915;" in bundle
+    assert "ORDER_STATUS_PENDING = 392780536;" in bundle
+    assert "ORDER_STATUS_DONE = 405229841;" in bundle
 
 
 def test_removed_member_is_reserved_and_never_renumbers_survivors(tmp_path):
@@ -122,10 +122,10 @@ domain orders {
     artifacts = emit_protobuf(v2_workspace, tmp_path / "out", enum_numbers=v2_allocation)
     bundle = _semantic_bundle(artifacts)
 
-    assert "reserved 1, 3;" in bundle
+    assert "reserved 392780536, 405229841;" in bundle
     assert 'reserved "pending", "done";' in bundle
-    assert "ORDER_STATUS_ACTIVE = 2;" in bundle
-    assert "ORDER_STATUS_CANCELLED = 4;" in bundle
+    assert "ORDER_STATUS_ACTIVE = 179651732;" in bundle
+    assert "ORDER_STATUS_CANCELLED = 338783915;" in bundle
     assert "ORDER_STATUS_PENDING" not in bundle.split("reserved")[-1]
 
 
@@ -159,8 +159,8 @@ domain orders {
     payload = json.loads(manifest.content)
     field = next(f for f in payload["schemas"][0]["fields"] if f["name"] == "status")
     assert field["enum_type"] == "orders.OrderStatus"
-    assert field["enum_numbers"] == {"active": 2, "cancelled": 4}
-    assert field["enum_reservations"] == {"pending": 1, "done": 3}
+    assert field["enum_numbers"] == {"active": 179651732, "cancelled": 338783915}
+    assert field["enum_reservations"] == {"pending": 392780536, "done": 405229841}
 
 
 def test_schema_fingerprint_changes_when_enum_numbers_change(tmp_path):

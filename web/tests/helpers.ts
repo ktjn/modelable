@@ -50,7 +50,7 @@ export async function replaceSource(page: Page, text: string): Promise<void> {
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Backspace');
   await expect(sourceOutput(page)).toHaveText('');
-  await page.keyboard.type(text);
+  await page.keyboard.insertText(text);
 }
 
 export async function waitForReady(page: Page): Promise<void> {

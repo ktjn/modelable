@@ -40,17 +40,12 @@ from modelable.compiler.workspace import (
 )
 from modelable.diagnostics.model import Diagnostic
 from modelable.emitters.base import render_artifact_text
-from modelable.emitters.csharp import emit_csharp
-from modelable.emitters.go import emit_go
-from modelable.emitters.java import emit_java
-from modelable.emitters.json_schema import emit_json_schema_artifacts
-from modelable.emitters.markdown import emit_markdown
-from modelable.emitters.protobuf import emit_protobuf
-from modelable.emitters.python import emit_python
-from modelable.emitters.rust import emit_rust
-from modelable.emitters.sql import emit_sql
-from modelable.emitters.targets import get_codegen_target
-from modelable.emitters.typescript import emit_typescript
+from modelable.emitters.targets import (
+    emit_target,
+    get_codegen_target,
+    media_type_for_target,
+    resolve_target_name,
+)
 from modelable.extensions import ExtensionDescriptorError, validate_extension_admission
 from modelable.facets import FacetSubject, FacetSubjectKind, facets_for_subject
 from modelable.language.completion import complete
@@ -472,12 +467,12 @@ class BrowserCompiler:
         from pathlib import Path
 
         out = Path(".")
-        media_type = "text/plain"
-        target_name = "json-schema" if target == "jsonSchema" else target
+        target_name = resolve_target_name(target)
         try:
-            target_descriptor = get_codegen_target(target_name).extension_descriptor()
+            target_obj = get_codegen_target(target_name)
         except KeyError as error:
             raise BrowserRequestValidationError(f"Unknown compile target: {target}") from error
+        target_descriptor = target_obj.extension_descriptor()
         try:
             validate_extension_admission(target_descriptor, workspace.mdl, plan_version=PLAN_V1_SCHEMA)
         except ExtensionDescriptorError as error:
@@ -499,7 +494,7 @@ class BrowserCompiler:
 
         overlay_document: OverlayDocument | None = None
         if overlay is not None:
-            if target not in ("sql-postgres", "sql-clickhouse"):
+            if target_name not in ("sql-postgres", "sql-clickhouse"):
                 return BrowserCompileResult(
                     diagnostics=(
                         _overlay_diagnostic("Overlays are currently supported only for SQL targets.", sources[0].uri),
@@ -519,53 +514,14 @@ class BrowserCompiler:
                     artifacts=(),
                 )
 
-        if target == "jsonSchema":
-            emitted = emit_json_schema_artifacts(workspace)
-            media_type = "application/schema+json"
-        elif target == "typescript":
-            emitted = emit_typescript(workspace, out)
-            media_type = "application/typescript"
-        elif target == "sql-postgres":
-            try:
-                emitted = emit_sql(workspace, out, "postgres", overlay_document)
-            except OverlayError as error:
-                return BrowserCompileResult(
-                    diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
-                    artifacts=(),
-                )
-            media_type = "application/sql"
-        elif target == "sql-clickhouse":
-            try:
-                emitted = emit_sql(workspace, out, "clickhouse", overlay_document)
-            except OverlayError as error:
-                return BrowserCompileResult(
-                    diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
-                    artifacts=(),
-                )
-            media_type = "application/sql"
-        elif target == "protobuf":
-            emitted = emit_protobuf(workspace, out)
-            media_type = "text/x-protobuf"
-        elif target == "rust":
-            emitted = emit_rust(workspace, out)
-            media_type = "text/x-rust"
-        elif target == "java":
-            emitted = emit_java(workspace, out)
-            media_type = "text/x-java-source"
-        elif target == "go":
-            emitted = emit_go(workspace, out)
-            media_type = "text/x-go"
-        elif target == "csharp":
-            emitted = emit_csharp(workspace, out)
-            media_type = "text/x-csharp"
-        elif target == "markdown":
-            emitted = emit_markdown(workspace, out)
-            media_type = "text/markdown"
-        elif target == "python":
-            emitted = emit_python(workspace, out)
-            media_type = "text/x-python"
-        else:
-            raise BrowserRequestValidationError(f"Unknown compile target: {target}")
+        media_type = media_type_for_target(target_name)
+        try:
+            emitted = emit_target(target_name, workspace, out, overlay=overlay_document)
+        except OverlayError as error:
+            return BrowserCompileResult(
+                diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
+                artifacts=(),
+            )
 
         emitted = sorted(
             emitted,

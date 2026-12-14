@@ -7,9 +7,8 @@ CREATE TABLE IF NOT EXISTS customer_reply (
     tags TEXT[] NOT NULL,
     metadata JSONB NOT NULL,
     address JSONB,
-    favorite_product TEXT,
+    favorite_product UUID,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ,
-    FOREIGN KEY (favorite_product) REFERENCES product_db (product_id)
+    updated_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS customer_reply_by_status ON customer_reply (status);

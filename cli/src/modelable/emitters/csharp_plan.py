@@ -33,7 +33,8 @@ def emit_csharp_projection_plan(
     for field in _mappings(document.get("fields")):
         name = _string(field, "name")
         field_type = _source_type(document, field)
-        optional = field.get("optional") is True or field.get("nullable") is True
+        is_optional = field.get("optional") is True
+        is_nullable = field.get("nullable") is True
         if field_type is None:
             warnings.append(type_loss(f"{domain}.{projection}.{name}"))
             csharp_type = "object"
@@ -41,7 +42,7 @@ def emit_csharp_projection_plan(
         else:
             csharp_type = _annotation(
                 field_type,
-                optional=optional,
+                optional=is_optional or is_nullable,
                 owner_type=type_name,
                 path=[name],
                 definitions=definitions,
@@ -50,7 +51,14 @@ def emit_csharp_projection_plan(
                 named_types=names,
                 current_domain=domain,
             )
-            required = not optional
+            required = not is_optional
+        properties.append(f'    [JsonPropertyName("{name}")]')
+        if is_optional and not is_nullable:
+            properties.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
+        if isinstance(field_type, dict) and _plan_type_needs_string_number_handling(field_type, field):
+            properties.append(
+                "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
+            )
         prefix = "required " if required else ""
         properties.append(f"    public {prefix}{csharp_type} {_pascalize(name)} {{ get; init; }}")
 
@@ -179,12 +187,13 @@ def _base_annotation(
             for field in _mappings(field_type.get("fields")):
                 name = _string(field, "name")
                 nested_type = field.get("type")
-                nested_optional = field.get("optional") is True or field.get("nullable") is True
+                nested_optional = field.get("optional") is True
+                nested_nullable = field.get("nullable") is True
                 annotation = "object"
                 if isinstance(nested_type, dict):
                     annotation = _annotation(
                         nested_type,
-                        optional=nested_optional,
+                        optional=nested_optional or nested_nullable,
                         owner_type=owner_type,
                         path=[*path, name],
                         definitions=definitions,
@@ -192,6 +201,13 @@ def _base_annotation(
                         warnings=warnings,
                         named_types=named_types,
                         current_domain=current_domain,
+                    )
+                lines.append(f'    [JsonPropertyName("{name}")]')
+                if nested_optional and not nested_nullable:
+                    lines.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
+                if isinstance(nested_type, dict) and _plan_type_needs_string_number_handling(nested_type, field):
+                    lines.append(
+                        "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
                     )
                 prefix = "required " if not nested_optional else ""
                 lines.append(f"    public {prefix}{annotation} {_pascalize(name)} {{ get; init; }}")
@@ -201,11 +217,29 @@ def _base_annotation(
     return "object"
 
 
+def _plan_type_needs_string_number_handling(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+    encoding = None
+    for ann in _mappings(field.get("annotations")):
+        if ann.get("kind") == "wire":
+            targets = ann.get("targets")
+            if isinstance(targets, dict) and isinstance(targets.get("json"), dict):
+                encoding = targets["json"].get("encoding")
+    if encoding == "number":
+        return False
+    kind = field_type.get("kind")
+    if kind in {"decimal", "i64", "u64", "i128", "u128"}:
+        return True
+    if kind == "primitive" and field_type.get("type") in {"i64", "u64", "i128", "u128"}:
+        return True
+    return encoding == "string" and (kind in {"int", "float"} or field_type.get("type") in {"int", "float"})
+
+
 def _header_lines(domain: str, imports: set[str]) -> list[str]:
     return [
         "#nullable enable",
         "using System;",
         "using System.Collections.Generic;",
+        "using System.Text.Json.Serialization;",
         *sorted(imports),
         "",
         f"namespace Modelable.{_pascalize(domain)};",

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 _TOKEN_SPEC: list[tuple[str, str]] = [
     ("STRING", r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\''),
+    ("LINE_COMMENT", r"//[^\n]*"),
     ("FLOAT", r"\d+\.\d+"),
     ("INT", r"\d+"),
     ("AND", r"&&"),
@@ -56,15 +57,11 @@ class CelParseError(Exception):
 
 
 def _tokenize(expr: str) -> list[Token]:
-    # Strip inline comments before tokenizing
-    comment_pos = expr.find("//")
-    if comment_pos != -1:
-        expr = expr[:comment_pos]
     tokens: list[Token] = []
     for m in _MASTER_RE.finditer(expr):
         kind = m.lastgroup
         assert kind is not None
-        if kind == "WS":
+        if kind in {"WS", "LINE_COMMENT"}:
             continue
         value = m.group()
         pos = m.start()

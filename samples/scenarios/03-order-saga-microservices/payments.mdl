@@ -5,8 +5,8 @@ domain payments {
 
   event PaymentAuthorisation @ 2 (additive) {
                paymentId:          uuid
-               orderId:            ref<commerce.OrderCreated>
-               reservationId:      ref<inventory.InventoryReservation>
+               orderId:            ref<commerce.OrderCreatedReply>
+               reservationId:      ref<inventory.InventoryReservationReply>
                outcome:            enum(authorised, captured, declined, refunded, voided)
                amountCents:        int
                currencyCode:       string
@@ -31,5 +31,9 @@ domain payments {
       fromOffset:      "earliest"
       deadLetterTopic: "payments-service-capture-sub.dlq"
     }
+  }
+
+  auto projections PaymentAuthorisation @ 2 {
+    reply
   }
 }

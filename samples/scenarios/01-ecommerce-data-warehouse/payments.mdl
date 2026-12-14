@@ -5,8 +5,8 @@ domain payments {
 
   event PaymentTransaction @ 2 (additive) {
                transactionId:      uuid(7)   // timestamp-ordered: matches the settlement ledger's append order
-               orderId:            ref<commerce.Order>
-               customerId:         uuid // Could be ref<customer.Customer>
+               orderId:            ref<commerce.OrderReply>
+               customerId:         uuid // Could be ref<customer.CustomerReply>
                amountCents:        int
                currencyCode:       commerce.CurrencyCode
                paymentMethod:      enum(card, bank_transfer, wallet, buy_now_pay_later, crypto, gift_card)

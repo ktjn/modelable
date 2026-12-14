@@ -6,14 +6,8 @@ const {
   LanguageClient,
   RevealOutputChannelOn,
 } = require('vscode-languageclient/node');
-const { ConversationClient } = require('./conversationClient');
-const {
-  registerConversationParticipant,
-} = require('./conversationParticipant');
-const { PreviewStore } = require('./conversationPreview');
 
 let client;
-let conversationClient;
 
 /**
  * Resolution order:
@@ -58,41 +52,9 @@ function resolveServerOptions(context, vscodeApi = vscode) {
   });
 }
 
-/**
- * Build a server launch descriptor, attaching any `modelable.llm.*` settings
- * to the child process environment so the language server's own LLM config
- * resolution picks them up (as MODELABLE_LLM_PROVIDER / _MODEL / _BASE_URL).
- */
 function server(command, args, { cwd, source }) {
   const options = cwd ? { cwd } : {};
-  const env = llmEnvironment();
-  if (Object.keys(env).length > 0) {
-    options.env = { ...process.env, ...env };
-  }
-  return { command, args, cwd, env, source, options };
-}
-
-const LLM_ENV_VARIABLES = {
-  'llm.provider': 'MODELABLE_LLM_PROVIDER',
-  'llm.model': 'MODELABLE_LLM_MODEL',
-  'llm.baseUrl': 'MODELABLE_LLM_BASE_URL',
-};
-
-/**
- * Read the `modelable.llm.*` settings and return the environment variables to
- * forward to the language server. Empty/unset settings are omitted so the
- * server can fall back to its own resolution (workspace `ai:` block or the
- * ambient process environment).
- */
-function llmEnvironment(config = vscode.workspace.getConfiguration('modelable')) {
-  const env = {};
-  for (const [setting, variable] of Object.entries(LLM_ENV_VARIABLES)) {
-    const value = config.get(setting);
-    if (typeof value === 'string' && value.trim().length > 0) {
-      env[variable] = value.trim();
-    }
-  }
-  return env;
+  return { command, args, cwd, source, options };
 }
 
 async function activate(context, deps = {}) {
@@ -100,12 +62,6 @@ async function activate(context, deps = {}) {
   const LanguageClientCtor = deps.LanguageClientClass || LanguageClient;
   const outputChannel = vscodeApi.window.createOutputChannel('Modelable LSP', { log: true });
   const { command, args, source, options } = resolveServerOptions(context, vscodeApi);
-  if (deps.vscodeApi) {
-    const extraEnv = llmEnvironment(vscodeApi.workspace.getConfiguration('modelable'));
-    if (Object.keys(extraEnv).length > 0) {
-      options.env = { ...process.env, ...extraEnv };
-    }
-  }
   outputChannel.appendLine(`Starting Modelable language server via ${source}: ${command} ${args.join(' ')}`);
 
   const serverOptions = {
@@ -147,72 +103,13 @@ async function activate(context, deps = {}) {
   }
 
   client = nextClient;
-  conversationClient = new ConversationClient(
-    nextClient,
-    vscode,
-    undefined,
-    outputChannel,
-  );
-  const previewStore = new PreviewStore(vscode);
-  const participant = registerConversationParticipant(
-    vscode,
-    conversationClient,
-    nextClient.initializeResult,
-    previewStore,
-  );
-  const previewProvider = vscode.workspace.registerTextDocumentContentProvider(
-    'modelable-preview',
-    previewStore,
-  );
-  const viewDiffCommand = vscode.commands.registerCommand(
-    'modelable.conversation.viewDiff',
-    args => previewStore.showDiff(args.sessionId, args.changeSetId),
-  );
-  const testConversationCommand = (
-    context.extensionMode === vscode.ExtensionMode.Test
-  )
-    ? vscode.commands.registerCommand(
-        'modelable.test.conversationTurn',
-        async args => {
-          if (args.resetSessionId) {
-            await conversationClient.close(args.resetSessionId);
-            previewStore.deleteSession(args.resetSessionId);
-            return { kind: 'reset' };
-          }
-          const tokenSource = new vscode.CancellationTokenSource();
-          try {
-            return await conversationClient.turn(
-              { prompt: args.prompt },
-              { history: [] },
-              tokenSource.token,
-            );
-          } finally {
-            tokenSource.dispose();
-          }
-        },
-      )
-    : undefined;
-  const conversationCleanup = {
-    dispose() {
-      void conversationClient?.closeAll();
-    },
-  };
   context.subscriptions.push(
     client,
     outputChannel,
-    participant,
-    previewProvider,
-    viewDiffCommand,
-    ...(testConversationCommand ? [testConversationCommand] : []),
-    conversationCleanup,
   );
 }
 
 async function deactivate() {
-  if (conversationClient) {
-    await conversationClient.closeAll();
-    conversationClient = undefined;
-  }
   if (client) {
     await client.stop();
     client = undefined;

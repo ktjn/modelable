@@ -22,6 +22,7 @@ def emit_typescript_projection_plan(
     named_imports: dict[str, str] | None = None,
     named_enum_imports: dict[str, str] | None = None,
     wire_by_field: dict[str, object] | None = None,
+    legacy_numeric_json: bool = False,
 ) -> EmittedArtifact:
     """Emit a TypeScript projection from plan facts and optional import context."""
     document = validate_plan(plan)
@@ -51,7 +52,10 @@ def emit_typescript_projection_plan(
             ref_names or {},
             named_imports or {},
             named_enum_imports or {},
+            legacy_numeric_json=legacy_numeric_json,
         )
+        if field.get("nullable") is True:
+            type_name = f"{type_name} | null"
         optional = field.get("optional") is True
         lines.append(f"  {field_name}{'?' if optional else ''}: {type_name};")
     lines.extend(["}", f"export type {projection} = {interface_name};"])
@@ -92,10 +96,13 @@ def _type_to_ts(
     ref_names: dict[str, str],
     named_imports: dict[str, str],
     named_enum_imports: dict[str, str],
+    *,
+    legacy_numeric_json: bool = False,
 ) -> str:
     if field_type is None:
         return "unknown"
     kind = field_type.get("kind")
+    encoding = _hint(wire, "encoding")
     if kind in {
         "string",
         "int",
@@ -119,8 +126,10 @@ def _type_to_ts(
         "i64",
         "i128",
     }:
-        if kind in {"int", "float"} and _hint(wire, "encoding") == "string":
+        if kind in {"int", "float"} and encoding == "string":
             return "string"
+        if str(kind) in {"u64", "u128", "i64", "i128"}:
+            return "number" if (legacy_numeric_json or encoding == "number") else "string"
         return {
             "string": "string",
             "int": "number",
@@ -136,21 +145,33 @@ def _type_to_ts(
             "u8": "number",
             "u16": "number",
             "u32": "number",
-            "u64": "bigint",
-            "u128": "bigint",
             "i8": "number",
             "i16": "number",
             "i32": "number",
-            "i64": "bigint",
-            "i128": "bigint",
         }.get(str(kind), "unknown")
-    if kind in {"decimal", "fixed_binary"}:
+    if kind == "decimal":
+        return "number" if (legacy_numeric_json or encoding == "number") else "string"
+    if kind == "fixed_binary":
         return "string"
     if kind == "array":
-        item = _type_to_ts(_mapping(field_type, "item"), {}, ref_names, named_imports, named_enum_imports)
+        item = _type_to_ts(
+            _mapping(field_type, "item"),
+            {},
+            ref_names,
+            named_imports,
+            named_enum_imports,
+            legacy_numeric_json=legacy_numeric_json,
+        )
         return f"({item})[]" if _mapping(field_type, "item").get("kind") == "enum" else f"{item}[]"
     if kind == "map":
-        value = _type_to_ts(_mapping(field_type, "value"), {}, ref_names, named_imports, named_enum_imports)
+        value = _type_to_ts(
+            _mapping(field_type, "value"),
+            {},
+            ref_names,
+            named_imports,
+            named_enum_imports,
+            legacy_numeric_json=legacy_numeric_json,
+        )
         return f"Record<string, {value}>"
     if kind == "enum":
         values = _enum_values(field_type, wire)
@@ -172,7 +193,8 @@ def _type_to_ts(
     if kind == "object":
         inner = "; ".join(
             f"{_string(item, 'name')}{'?' if item.get('optional') is True else ''}: "
-            f"{_type_to_ts(item.get('type'), item.get('annotations', []), ref_names, named_imports, named_enum_imports)}"
+            f"{_type_to_ts(item.get('type'), item.get('annotations', []), ref_names, named_imports, named_enum_imports, legacy_numeric_json=legacy_numeric_json)}"
+            f"{' | null' if item.get('nullable') is True else ''}"
             for item in _mappings(field_type.get("fields"))
         )
         return f"{{ {inner} }}"

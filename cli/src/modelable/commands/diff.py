@@ -11,8 +11,8 @@ from modelable.compat.checker import (
     check_projection_version_compatibility,
 )
 from modelable.compiler.workspace import Workspace, load_workspace
-from modelable.llm.context import parse_model_ref_version_spec
 from modelable.parser.ir import ProjectionVersion
+from modelable.refs import parse_model_ref_version_spec
 from modelable.registry.resolver import ResolvedDeclaration, find_dependents, resolve_declaration
 
 

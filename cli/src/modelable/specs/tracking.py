@@ -9,9 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from modelable.llm.engine import AttachResult, attach_external_version
+from modelable.specs.attach import AttachResult, attach_external_version
 
-SUPPORTED_SPEC_KINDS = {"dbt", "fhir", "odcs"}
+SUPPORTED_SPEC_KINDS = {"dbt", "odcs"}
 
 
 class SpecSourceError(RuntimeError):

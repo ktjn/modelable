@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import base64
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 from uuid import UUID
 
 @dataclass(frozen=True, slots=True)
@@ -17,7 +19,48 @@ class CustomerCustomerRequestV1:
     address: Optional[CustomerCustomerRequestV1Address] = None
     favoriteProduct: Optional[str] = None
 
+    def to_json_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        out['customerId'] = str(self.customerId)
+        out['displayName'] = self.displayName
+        out['email'] = self.email
+        out['status'] = self.status
+        out['tags'] = [_item for _item in self.tags]
+        out['metadata'] = {str(_k): _v for _k, _v in self.metadata.items()}
+        if self.address is not None:
+            out['address'] = self.address.to_json_dict()
+        if self.favoriteProduct is not None:
+            out['favoriteProduct'] = self.favoriteProduct
+        return out
+
+    @classmethod
+    def from_json_dict(cls, data: Mapping[str, Any]) -> CustomerCustomerRequestV1:
+        return cls(
+            customerId=data['customerId'] if isinstance(data['customerId'], UUID) else UUID(str(data['customerId'])),
+            displayName=data['displayName'],
+            email=data['email'],
+            status=data['status'],
+            tags=[_item for _item in data['tags']],
+            metadata={str(_k): _v for _k, _v in data['metadata'].items()},
+            address=None if data.get('address') is None else data['address'] if isinstance(data['address'], CustomerCustomerRequestV1Address) else CustomerCustomerRequestV1Address.from_json_dict(data['address']),
+            favoriteProduct=None if data.get('favoriteProduct') is None else data['favoriteProduct'],
+        )
+
 @dataclass(frozen=True, slots=True)
 class CustomerCustomerRequestV1Address:
     line1: str
     line2: Optional[str] = None
+
+    def to_json_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        out['line1'] = self.line1
+        if self.line2 is not None:
+            out['line2'] = self.line2
+        return out
+
+    @classmethod
+    def from_json_dict(cls, data: Mapping[str, Any]) -> CustomerCustomerRequestV1Address:
+        return cls(
+            line1=data['line1'],
+            line2=None if data.get('line2') is None else data['line2'],
+        )

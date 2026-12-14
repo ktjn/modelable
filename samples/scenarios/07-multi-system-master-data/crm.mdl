@@ -14,8 +14,8 @@ domain crm {
                      countryCode:          string    // format: iso3166_alpha2
                      preferredLocale:      string    // format: bcp47
                      defaultCurrencyCode:  string    // format: iso4217
-                     assignedSalesRepId?:  ref<iam.InternalUser>
-                     priceTierId:          ref<cpq.PriceTier>
+                     assignedSalesRepId?:  ref<iam.InternalUserReply>
+                     priceTierId:          ref<cpq.PriceTierReply>
                      acquisitionChannel:   enum(organic, paid_search, social, referral, partner, direct, import)
                      acquisitionDate:      date
                      status:               enum(prospect, active, churned, blocked)
@@ -32,8 +32,8 @@ domain crm {
                      region:               string
                      countryCode:          string    // format: iso3166_alpha2
                      creditLimitCents?:    int       // 0 = no credit extended
-                     priceTierId:          ref<cpq.PriceTier>
-                     assignedSalesRepId?:  ref<iam.InternalUser>
+                     priceTierId:          ref<cpq.PriceTierReply>
+                     assignedSalesRepId?:  ref<iam.InternalUserReply>
                      status:               enum(prospect, active, suspended, closed)
                      createdAt:            timestamp
                      updatedAt:            timestamp
@@ -44,7 +44,7 @@ domain crm {
                      customerId:           ref<crm.Customer>
                      previousStatus:       string
                      newStatus:            string
-                     changedByUserId:      ref<iam.InternalUser>
+                     changedByUserId:      ref<iam.InternalUserReply>
                      reason?:              string
                      occurredAt:           timestamp
   }
@@ -54,16 +54,24 @@ domain crm {
                      accountId:            ref<crm.Account>
                      previousLimitCents?:  int
                      newLimitCents?:       int
-                     approvedByUserId:     ref<iam.InternalUser>
+                     approvedByUserId:     ref<iam.InternalUserReply>
                      occurredAt:           timestamp
   }
 
   event SalesRepReassigned @ 1 (additive) {
                      eventId:              uuid
                      customerId:           ref<crm.Customer>
-                     previousRepId?:       ref<iam.InternalUser>
-                     newRepId:             ref<iam.InternalUser>
-                     reassignedByUserId:   ref<iam.InternalUser>
+                     previousRepId?:       ref<iam.InternalUserReply>
+                     newRepId:             ref<iam.InternalUserReply>
+                     reassignedByUserId:   ref<iam.InternalUserReply>
                      occurredAt:           timestamp
+  }
+
+  auto projections Account @ 1 {
+    reply
+  }
+
+  auto projections Customer @ 2 {
+    reply
   }
 }

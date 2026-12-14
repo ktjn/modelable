@@ -1,7 +1,6 @@
 from modelable.parser.ir import (
     AccessBlock,
     AccessGrant,
-    AiConfig,
     AnnClassification,
     AnnDeprecated,
     AnnKey,
@@ -49,7 +48,6 @@ from modelable.parser.parse import parse_file, parse_file_to_ir, parse_text, par
 __all__ = [
     "AccessBlock",
     "AccessGrant",
-    "AiConfig",
     "AnnClassification",
     "AnnDeprecated",
     "AnnKey",

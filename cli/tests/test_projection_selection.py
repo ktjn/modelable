@@ -269,7 +269,8 @@ def test_classification_exclude_is_level_sensitive_in_auto_projection(tmp_path: 
     reply = workspace.mdl.domains[0].projections["CustomerReply"][0]
     names = {f.name for f in reply.fields}
     assert "ssn" not in names
-    assert names == {"customerId", "internalNote", "billingDetail", "legalName"}
+    assert "billingDetail" not in names
+    assert names == {"customerId", "internalNote", "legalName"}
 
 
 def test_combined_field_name_and_annotation_selectors():

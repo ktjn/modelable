@@ -772,7 +772,7 @@ domain orders {
     assert allocation == {
         "name": "orders.OrderStatus",
         "unspecified": 0,
-        "members": [{"name": "pending", "number": 1}, {"name": "active", "number": 2}],
+        "members": [{"name": "active", "number": 179651732}, {"name": "pending", "number": 392780536}],
         "reservations": [],
         "content_hash": allocation["content_hash"],
     }
@@ -859,7 +859,7 @@ domain platform {
 
     allocation = lock["allocations"]["registry_ids"][0]
     assert allocation["name"] == "platform.CommandId"
-    assert allocation["id"] == 1
+    assert allocation["id"] == 2122964473
     assert len(allocation["content_hash"]) == 64
     assert verify_snapshot(result.lock_path.parent) == []
 
@@ -2765,18 +2765,18 @@ domain orders {
     rebuild_consequences = [
         consequence
         for consequence in snapshot_diff.usage["consequences"]
-        if consequence["action"] == "projection_rebuild"
+        if str(consequence["subject"]).startswith("projection-rebuild:")
     ]
     assert rebuild_consequences == [
         {
-            "action": "projection_rebuild",
+            "action": "breaking",
             "causal_path": [
                 "orders.OrderView@1",
                 "orders.OrderView@2",
                 "projection-rebuild:orders.OrderView:expression_changed",
             ],
             "reason": "field 'isShipped' computed expression changed",
-            "status": "migration_required",
+            "status": "breaking",
             "subject": "projection-rebuild:orders.OrderView:expression_changed",
         }
     ]
@@ -3307,57 +3307,6 @@ def test_registry_diff_reports_odcs_target_compatibility_for_changed_artifact(tm
 
     assert any(
         consequence["subject"] == "odcs:customer.Customer@1:property_required"
-        and consequence["action"] == "breaking"
-        and consequence["status"] == "breaking"
-        for consequence in diff.usage["consequences"]
-    )
-    assert validate_consequence_graph(diff.usage["consequence_graph"]) == diff.usage["consequence_graph"]
-
-
-def test_registry_diff_reports_fhir_target_compatibility_for_changed_artifact(tmp_path: Path) -> None:
-    source = tmp_path / "models.mdl"
-    source.write_text(FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
-    output_dir = tmp_path / ".modelable"
-    old_content = json.dumps(
-        {
-            "resourceType": "StructureDefinition",
-            "snapshot": {"element": [{"path": "Patient.name", "min": 0, "max": "1"}]},
-        }
-    )
-    new_content = json.dumps(
-        {
-            "resourceType": "StructureDefinition",
-            "snapshot": {"element": [{"path": "Patient.name", "min": 1, "max": "1"}]},
-        }
-    )
-    old_manifest = {
-        "target": {"name": "fhir-profile"},
-        "artifacts": [
-            {
-                "path": "customer.fhir.json",
-                "sha256": "a" * 64,
-                "ref": "customer.Customer@1",
-                "content": old_content,
-            }
-        ],
-    }
-    new_manifest = {
-        "target": {"name": "fhir-profile"},
-        "artifacts": [
-            {
-                "path": "customer.fhir.json",
-                "sha256": "b" * 64,
-                "ref": "customer.Customer@1",
-                "content": new_content,
-            }
-        ],
-    }
-
-    resolve_workspace_snapshot(load_workspace(source), output_dir, artifact_manifests=(old_manifest,))
-    diff = diff_workspace_snapshot(load_workspace(source), output_dir, artifact_manifests=(new_manifest,))
-
-    assert any(
-        consequence["subject"] == "fhir-profile:customer.Customer@1:element_min_increased"
         and consequence["action"] == "breaking"
         and consequence["status"] == "breaking"
         for consequence in diff.usage["consequences"]

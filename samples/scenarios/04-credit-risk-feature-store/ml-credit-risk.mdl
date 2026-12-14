@@ -5,7 +5,7 @@ domain "ml-credit-risk" {
 
   event RiskScoreLabel @ 1 (additive) {
                labelId:            uuid
-               applicationId:      ref<lending.LoanApplication>
+               applicationId:      ref<lending.LoanApplicationReply>
                customerId:         uuid
                observationWindowMonths: int
                defaultedWithin12m: bool

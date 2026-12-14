@@ -13,6 +13,7 @@ from modelable.diagnostics.model import render_diagnostic
 from modelable.emitters.base import EmittedArtifact
 from modelable.emitters.markdown import emit_markdown
 from modelable.emitters.targets import get_codegen_target, list_implemented_codegen_targets
+from modelable.emitters.typescript import use_legacy_numeric_json
 from modelable.extensions import (
     ExtensionDescriptorError,
     validate_extension_admission,
@@ -121,6 +122,11 @@ def register_compile_commands(cli_group: click.Group) -> None:
     is_flag=True,
     help="Write a deterministic modelable-usage-manifest.json beside the target artifacts.",
 )
+@click.option(
+    "--legacy-ts-numbers",
+    is_flag=True,
+    help="Opt in to legacy TypeScript numeric types for 64/128-bit integers and decimals.",
+)
 def compile(
     source: Path,
     target: str,
@@ -135,31 +141,36 @@ def compile(
     package: str | None,
     overlay_path: Path | None,
     usage_manifest: bool,
+    legacy_ts_numbers: bool,
 ) -> None:
     """Compile Modelable definitions and write the local registry index."""
     try:
         source_root = source if source.is_dir() else source.parent
+        cache_dir = (source_root / ".modelable") if registry_path.startswith("oci://") else Path(registry_path).parent
         if registry_ids_path is None:
-            registry_ids_path = source_root / "registry-ids.lock"
+            legacy_ids = source_root / "registry-ids.lock"
+            registry_ids_path = legacy_ids if legacy_ids.exists() else cache_dir / "registry-ids.lock"
         if enum_numbers_path is None:
-            enum_numbers_path = source_root / "enum-numbers.lock"
-        result = CompilationService().execute_direct(
-            CompilationRequest(
-                source=source,
-                target=target,
-                out_dir=out_dir,
-                registry_path=registry_path,
-                snapshot_path=snapshot_path,
-                registry_ids_path=registry_ids_path,
-                allow_orphaned_registry_ids=allow_orphaned_registry_ids,
-                enum_numbers_path=enum_numbers_path,
-                domains=domains,
-                descriptor_set=descriptor_set,
-                package=package,
-                overlay_path=overlay_path,
-                usage_manifest=usage_manifest,
+            legacy_enums = source_root / "enum-numbers.lock"
+            enum_numbers_path = legacy_enums if legacy_enums.exists() else cache_dir / "enum-numbers.lock"
+        with use_legacy_numeric_json(True if legacy_ts_numbers else None):
+            result = CompilationService().execute_direct(
+                CompilationRequest(
+                    source=source,
+                    target=target,
+                    out_dir=out_dir,
+                    registry_path=registry_path,
+                    snapshot_path=snapshot_path,
+                    registry_ids_path=registry_ids_path,
+                    allow_orphaned_registry_ids=allow_orphaned_registry_ids,
+                    enum_numbers_path=enum_numbers_path,
+                    domains=domains,
+                    descriptor_set=descriptor_set,
+                    package=package,
+                    overlay_path=overlay_path,
+                    usage_manifest=usage_manifest,
+                )
             )
-        )
     except CompilationDiagnosticsError as error:
         for diagnostic in error.diagnostics:
             message = f"[red]ERROR[/red] {render_diagnostic(diagnostic)}"
@@ -183,6 +194,13 @@ def compile(
         sqlite3.OperationalError,
     ) as error:
         raise click.ClickException(str(error)) from error
+
+    if not registry_path.startswith("oci://"):
+        registry_dir = Path(registry_path).parent
+        registry_dir.mkdir(parents=True, exist_ok=True)
+        gitignore_path = registry_dir / ".gitignore"
+        if not gitignore_path.exists():
+            gitignore_path.write_text("*\n", encoding="utf-8")
 
     for event in result.events:
         render_compilation_event(event, console)

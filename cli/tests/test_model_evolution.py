@@ -1138,74 +1138,9 @@ def test_every_implemented_target_produces_identical_output_for_full_and_delta_s
                 mismatches.append(f"{target_name}:{ref} warnings differ")
 
     assert mismatches == []
-    # Confirm this actually exercised every non-FHIR implemented target,
+    # Confirm this actually exercised every implemented target,
     # rather than silently iterating an empty or stale dispatch table.
-    assert generator.TARGET_EMITTERS.keys() == IMPLEMENTED_TARGET_NAMES - {"fhir-profile"}
-
-
-_D7_PATIENT_FULL = """
-domain clinical {
-  owner: "clinical-platform"
-  entity Patient @ 1 (additive) {
-    @key patientId: uuid
-    active: bool
-    legacyStatus: string
-  }
-  entity Patient @ 2 (breaking) {
-    @key patientId: uuid
-    active: bool
-    status: string
-  }
-
-  projection PatientProfile @ 1
-    from clinical.Patient @ 2 as p
-  {
-    patientId <- p.patientId
-    active <- p.active
-    status <- p.status
-  }
-}
-"""
-
-_D7_PATIENT_DELTA = """
-domain clinical {
-  owner: "clinical-platform"
-  entity Patient @ 1 (additive) {
-    @key patientId: uuid
-    active: bool
-    legacyStatus: string
-  }
-  entity Patient @ 2 (breaking) evolves @ 1 {
-    remove legacyStatus
-    add status: string
-  }
-
-  projection PatientProfile @ 1
-    from clinical.Patient @ 2 as p
-  {
-    patientId <- p.patientId
-    active <- p.active
-    status <- p.status
-  }
-}
-"""
-
-
-def test_fhir_profile_target_produces_identical_output_for_full_and_delta_source(tmp_path):
-    """fhir-profile uses its own fixture shape (like the golden-artifact
-    suite does), since FHIR mapping needs field/model names FHIR recognizes."""
-    generator = _load_golden_generator()
-    full_ws = _workspace(_D7_PATIENT_FULL)
-    delta_ws = _workspace(_D7_PATIENT_DELTA)
-
-    full_artifacts = {a.ref: a for a in generator.FHIR_TARGET_EMITTER(full_ws, tmp_path / "full")}
-    delta_artifacts = {a.ref: a for a in generator.FHIR_TARGET_EMITTER(delta_ws, tmp_path / "delta")}
-
-    assert full_artifacts.keys() == delta_artifacts.keys()
-    for ref, full_artifact in full_artifacts.items():
-        delta_artifact = delta_artifacts[ref]
-        assert full_artifact.content == delta_artifact.content, ref
-        assert full_artifact.warnings == delta_artifact.warnings, ref
+    assert generator.TARGET_EMITTERS.keys() == IMPLEMENTED_TARGET_NAMES
 
 
 def test_no_emitter_module_references_evolves_specific_symbols():

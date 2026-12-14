@@ -257,6 +257,87 @@ def _versioned_reference(domain_name: str, name: str, version: VersionSpec | int
     return f"{qualified_name}@{_format_version_spec(version)}"
 
 
+def _domains_for(mdl: MdlFile, domain_name: str) -> list[DomainDef]:
+    domains = mdl.domains
+    cache_key = (
+        len(domains),
+        domains[0].name if domains else None,
+        domains[-1].name if domains else None,
+    )
+    cached = mdl._domain_map_cache
+    if cached is not None and cached[0] == cache_key:
+        domain_map: dict[str, list[DomainDef]] = cached[1]
+        return domain_map.get(domain_name, [])
+    mapping: dict[str, list[DomainDef]] = {}
+    for domain in domains:
+        mapping.setdefault(domain.name, []).append(domain)
+    mdl._domain_map_cache = (cache_key, mapping)
+    return mapping.get(domain_name, [])
+
+
+def _iter_candidates_for_name(
+    mdl: MdlFile,
+    domain_name: str,
+    name: str,
+    *,
+    allowed_kinds: frozenset[str] | None = None,
+) -> list[_DeclarationCandidate]:
+    """Return candidates matching domain_name + name using O(1) domain lookup."""
+    found: list[_DeclarationCandidate] = []
+    for domain in _domains_for(mdl, domain_name):
+        if allowed_kinds is None or "model" in allowed_kinds:
+            for model_declaration in domain.models.get(name, ()):
+                found.append(
+                    _DeclarationCandidate(
+                        domain.name,
+                        name,
+                        model_declaration,
+                        domain.owner,
+                        domain.contact,
+                        domain.description,
+                    )
+                )
+        if allowed_kinds is None or "projection" in allowed_kinds:
+            for projection_declaration in domain.projections.get(name, ()):
+                found.append(
+                    _DeclarationCandidate(
+                        domain.name,
+                        name,
+                        projection_declaration,
+                        domain.owner,
+                        domain.contact,
+                        domain.description,
+                    )
+                )
+        if allowed_kinds is None or "semantic_type" in allowed_kinds:
+            for semantic_declaration in domain.semantic_types:
+                if semantic_declaration.name == name:
+                    found.append(
+                        _DeclarationCandidate(
+                            domain.name,
+                            name,
+                            semantic_declaration,
+                            domain.owner,
+                            domain.contact,
+                            domain.description,
+                        )
+                    )
+        if allowed_kinds is None or "enum_projection" in allowed_kinds:
+            for enum_declaration in domain.enum_projections:
+                if enum_declaration.name == name:
+                    found.append(
+                        _DeclarationCandidate(
+                            domain.name,
+                            name,
+                            enum_declaration,
+                            domain.owner,
+                            domain.contact,
+                            domain.description,
+                        )
+                    )
+    return found
+
+
 def resolve_declaration(
     mdl: MdlFile,
     declaration_ref: str,
@@ -271,13 +352,7 @@ def resolve_declaration(
     wrappers and semantic validators.
     """
     domain_name, name = _split_model_ref(declaration_ref)
-    candidates = [
-        candidate
-        for candidate in _iter_declaration_candidates(mdl)
-        if candidate.domain_name == domain_name
-        and candidate.name == name
-        and (allowed_kinds is None or candidate.kind in allowed_kinds)
-    ]
+    candidates = _iter_candidates_for_name(mdl, domain_name, name, allowed_kinds=allowed_kinds)
     matching = [
         candidate for candidate in candidates if _matches_declaration(candidate, version_spec, domain_name, name)
     ]
@@ -318,21 +393,42 @@ def resolve_model_ref(
 
     selected = resolved.declaration
 
-    # If using a range or min spec, ensure no breaking change exists between
-    # the requested start and the selected version.
     if isinstance(version_spec, (VersionRange, VersionMin)):
-        min_v = version_spec.min_inclusive
-        # Check all versions from min_v + 1 up to selected.version
-        versions = _find_model_versions(mdl, domain_name, model_name)
-        for v in versions:
-            if min_v < v.version <= selected.version:
-                from modelable.parser.ir import ChangeKind
+        from modelable.parser.ir import ChangeKind
 
-                if isinstance(v, ModelVersion) and v.change_kind == ChangeKind.breaking:
-                    raise LookupError(
-                        f"unresolved model reference {model_ref}@{_format_version_spec(version_spec)}: "
-                        f"breaking change at version {v.version} blocks automatic resolution"
-                    )
+        min_v = version_spec.min_inclusive
+        versions = _find_model_versions(mdl, domain_name, model_name)
+        breaking_versions = [
+            v.version
+            for v in versions
+            if v.version > min_v and isinstance(v, ModelVersion) and v.change_kind == ChangeKind.breaking
+        ]
+        if breaking_versions and selected.version >= min(breaking_versions):
+            earliest_breaking = min(breaking_versions)
+            matching_before = [
+                candidate
+                for candidate in _iter_candidates_for_name(
+                    mdl, domain_name, model_name, allowed_kinds=frozenset({"model", "projection"})
+                )
+                if _matches_declaration(candidate, version_spec, domain_name, model_name)
+                and candidate.version_number < earliest_breaking
+            ]
+            if not matching_before:
+                raise LookupError(
+                    f"unresolved model reference {model_ref}@{_format_version_spec(version_spec)}: "
+                    f"breaking change at version {earliest_breaking} blocks automatic resolution"
+                )
+            selected_candidate = max(matching_before, key=lambda candidate: candidate.version_number)
+            return ResolvedDeclaration(
+                domain_name=selected_candidate.domain_name,
+                name=selected_candidate.name,
+                declaration=selected_candidate.declaration,
+                kind=selected_candidate.kind,
+                version_number=selected_candidate.version_number,
+                domain_owner=selected_candidate.domain_owner,
+                domain_contact=selected_candidate.domain_contact,
+                domain_description=selected_candidate.domain_description,
+            )
 
     return resolved
 
@@ -347,6 +443,30 @@ def resolve_ref_type(field_type: RefType, mdl: MdlFile) -> ResolvedDeclaration:
     """
     version_spec = field_type.version if field_type.version is not None else VersionMin(min_inclusive=1)
     return resolve_model_ref(mdl, field_type.target, version_spec)
+
+
+def resolve_ref_key_field(
+    field_type: RefType,
+    mdl: MdlFile,
+) -> tuple[ResolvedDeclaration, FieldDef | None]:
+    """Resolve a ref<> target (model or projection) and find its primary key field."""
+    resolved = resolve_ref_type(field_type, mdl)
+    current: ResolvedDeclaration | None = resolved
+    seen: set[tuple[str, str, int]] = set()
+    while current is not None:
+        if isinstance(current.version, ModelVersion):
+            return resolved, next((field for field in current.version.fields if field.is_key), None)
+        marker = (current.domain_name, current.model_name, current.version.version)
+        if marker in seen:
+            return resolved, None
+        seen.add(marker)
+        source_name = current.version.source.model
+        qualified_source = source_name if "." in source_name else f"{current.domain_name}.{source_name}"
+        try:
+            current = resolve_model_ref(mdl, qualified_source, current.version.source.version)
+        except LookupError:
+            return resolved, None
+    return resolved, None
 
 
 def resolved_version_spec(
@@ -364,38 +484,51 @@ def find_dependents(
     domain_name: str,
     model_name: str,
     version: int,
+    *,
+    transitive: bool = True,
 ) -> list[tuple[str, str, int]]:
     """Return list of (domain, projection, version) depending on the source model version."""
     dependents: list[tuple[str, str, int]] = []
-    source_ref = f"{domain_name}.{model_name}"
+    seen_dependents: set[tuple[str, str, int]] = set()
+    visited_sources: set[tuple[str, int]] = set()
+    queue: list[tuple[str, int]] = [(f"{domain_name}.{model_name}", version)]
 
-    for domain in mdl.domains:
-        for proj_name, proj_versions in domain.projections.items():
-            for pv in proj_versions:
-                # Check primary source
-                is_dependent = False
-                if pv.source.model == source_ref:
-                    try:
-                        resolved = resolve_model_ref(mdl, pv.source.model, pv.source.version)
-                        if resolved.version.version == version:
-                            is_dependent = True
-                    except LookupError:
-                        pass
+    while queue:
+        current_ref, current_ver = queue.pop(0)
+        if (current_ref, current_ver) in visited_sources:
+            continue
+        visited_sources.add((current_ref, current_ver))
 
-                # Check joins if not already found
-                if not is_dependent:
-                    for join in pv.joins:
-                        if join.model == source_ref:
-                            try:
-                                resolved = resolve_model_ref(mdl, join.model, join.version)
-                                if resolved.version.version == version:
-                                    is_dependent = True
-                                    break
-                            except LookupError:
-                                pass
+        for domain in mdl.domains:
+            for proj_name, proj_versions in domain.projections.items():
+                for pv in proj_versions:
+                    is_dependent = False
+                    if pv.source.model == current_ref:
+                        try:
+                            resolved = resolve_model_ref(mdl, pv.source.model, pv.source.version)
+                            if resolved.version.version == current_ver:
+                                is_dependent = True
+                        except LookupError:
+                            pass
 
-                if is_dependent:
-                    dependents.append((domain.name, proj_name, pv.version))
+                    if not is_dependent:
+                        for join in pv.joins:
+                            if join.model == current_ref:
+                                try:
+                                    resolved = resolve_model_ref(mdl, join.model, join.version)
+                                    if resolved.version.version == current_ver:
+                                        is_dependent = True
+                                        break
+                                except LookupError:
+                                    pass
+
+                    if is_dependent:
+                        dep = (domain.name, proj_name, pv.version)
+                        if dep not in seen_dependents:
+                            seen_dependents.add(dep)
+                            dependents.append(dep)
+                            if transitive:
+                                queue.append((f"{domain.name}.{proj_name}", pv.version))
 
     return dependents
 
@@ -681,13 +814,10 @@ def _find_model_versions(
     model_name: str,
 ) -> list[ModelVersion | ProjectionVersion]:
     versions: list[ModelVersion | ProjectionVersion] = []
-    for candidate in _iter_declaration_candidates(mdl):
-        if (
-            candidate.domain_name == domain_name
-            and candidate.name == model_name
-            and candidate.kind in {"model", "projection"}
-            and isinstance(candidate.declaration, (ModelVersion, ProjectionVersion))
-        ):
+    for candidate in _iter_candidates_for_name(
+        mdl, domain_name, model_name, allowed_kinds=frozenset({"model", "projection"})
+    ):
+        if isinstance(candidate.declaration, (ModelVersion, ProjectionVersion)):
             versions.append(candidate.declaration)
     return versions
 

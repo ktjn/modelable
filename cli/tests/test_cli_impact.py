@@ -743,8 +743,15 @@ domain orders {
         ],
     )
 
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == 1, result.output
     payload = json.loads(result.output)
-    assert any(item["action"] == "projection_rebuild" for item in payload["consequences"])
+    assert any(
+        item["subject"] == "projection-rebuild:orders.OrderView:expression_changed" and item["status"] == "breaking"
+        for item in payload["consequences"]
+    )
     graph = validate_consequence_graph(payload["consequence_graph"])
-    assert any(node["action"] == "projection_rebuild" for node in graph["nodes"] if node["kind"] == "action")
+    assert any(
+        node["subject"] == "projection-rebuild:orders.OrderView:expression_changed"
+        for node in graph["nodes"]
+        if node["kind"] == "action"
+    )

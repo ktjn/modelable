@@ -37,4 +37,8 @@ domain catalogue {
                isLeaf:             bool
                breadcrumbPath?:    string
   }
+
+  auto projections ProductListing @ 3 {
+    reply
+  }
 }

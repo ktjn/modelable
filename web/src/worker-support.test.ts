@@ -14,8 +14,6 @@ const larkUrl =
   'https://example.test/modelable/playground/python/lark-1.3.1-py3-none-any.whl';
 const modelableUrl =
   'https://example.test/modelable/playground/python/modelable_browser-1.2.1-py3-none-any.whl';
-const searchableUrl =
-  'https://example.test/modelable/playground/python/searchable-2.0.1-py3-none-any.whl';
 const pyodideHttpUrl =
   'https://example.test/modelable/playground/python/pyodide_http-0.2.2-py3-none-any.whl';
 
@@ -38,29 +36,13 @@ describe('validateRuntimeManifest', () => {
     ).toEqual([larkUrl, modelableUrl]);
   });
 
-  test('rejects documentation runtime missing Searchable wheel', () => {
-    expect(() =>
-      validateRuntimeManifest(
-        {
-          wheelUrls: [
-            larkUrl,
-            modelableUrl,
-            'https://example.test/modelable/playground/python/extra-1.0-py3-none-any.whl',
-          ],
-        },
-        manifestUrl,
-      ),
-    ).toThrow('Searchable wheel');
-  });
-
-  test('accepts the documentation runtime with the network patch wheel', () => {
+  test('accepts the runtime with the network patch wheel', () => {
     expect(
       validateRuntimeManifest(
         {
           wheelUrls: [
             larkUrl,
             modelableUrl,
-            searchableUrl,
             pyodideHttpUrl,
           ],
         },
@@ -69,7 +51,6 @@ describe('validateRuntimeManifest', () => {
     ).toEqual([
       larkUrl,
       modelableUrl,
-            searchableUrl,
       pyodideHttpUrl,
     ]);
   });

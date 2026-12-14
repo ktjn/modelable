@@ -42,4 +42,8 @@ domain commerce {
                lastTransitionAt:   timestamp
                updatedAt:          timestamp
   }
+
+  auto projections OrderCreated @ 2 {
+    reply
+  }
 }

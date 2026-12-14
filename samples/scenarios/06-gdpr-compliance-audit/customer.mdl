@@ -25,4 +25,8 @@ domain customer {
                deletionRequestedAt?: timestamp
                erasedAt?:          timestamp
   }
+
+  auto projections Customer @ 3 {
+    reply
+  }
 }

@@ -331,18 +331,22 @@ domain platform {
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem(temp_dir=tmp_path):
+    with runner.isolated_filesystem(temp_dir=tmp_path) as fs_root:
         result = runner.invoke(
             cli,
             ["compile", str(mdl), "--target", "rust", "--out", str(tmp_path / "dist")],
         )
 
         assert result.exit_code == 0
-        lock_path = tmp_path / "registry-ids.lock"
+        assert not (tmp_path / "registry-ids.lock").exists()
+        lock_path = Path(fs_root) / ".modelable" / "registry-ids.lock"
         assert lock_path.exists()
-        assert json.loads(lock_path.read_text(encoding="utf-8")) == {"platform.SchemaId": 1}
+        allocated = json.loads(lock_path.read_text(encoding="utf-8"))
+        assert set(allocated) == {"platform.SchemaId"}
+        schema_id = allocated["platform.SchemaId"]
+        assert schema_id == 69558852
         generated = (tmp_path / "dist" / "platform" / "schema_id.rs").read_text(encoding="utf-8")
-        assert "pub const REGISTRY_ID: u32 = 1;" in generated
+        assert f"pub const REGISTRY_ID: u32 = {schema_id};" in generated
 
 
 def test_compile_is_stable_across_repeated_runs(tmp_path):
@@ -358,7 +362,7 @@ domain platform {
     )
 
     runner = CliRunner()
-    with runner.isolated_filesystem(temp_dir=tmp_path):
+    with runner.isolated_filesystem(temp_dir=tmp_path) as fs_root:
         for _ in range(2):
             result = runner.invoke(
                 cli,
@@ -366,7 +370,9 @@ domain platform {
             )
             assert result.exit_code == 0
 
-        assert json.loads((tmp_path / "registry-ids.lock").read_text(encoding="utf-8")) == {"platform.SchemaId": 1}
+        assert json.loads((Path(fs_root) / ".modelable" / "registry-ids.lock").read_text(encoding="utf-8")) == {
+            "platform.SchemaId": 69558852
+        }
 
 
 def test_compile_rejects_orphaned_registry_id_without_flag(tmp_path):
@@ -896,6 +902,7 @@ domain billing {
   projection BillingCustomer @ 1
     from customer.Customer @ 1 as c
   {
+    @pii
     email <- c.email
     domainName = "billing"
   }

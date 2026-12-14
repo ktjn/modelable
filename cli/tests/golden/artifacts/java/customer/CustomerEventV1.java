@@ -14,8 +14,6 @@ import java.util.UUID;
 public record CustomerEventV1(
     UUID customerId,
     String displayName,
-    String email,
-    Optional<String> internalRiskNotes,
     String status,
     List<String> tags,
     Map<String, Long> metadata,

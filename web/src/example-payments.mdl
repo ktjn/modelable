@@ -4,7 +4,7 @@ domain payments {
 
   entity Payment @ 1 (additive) {
     @key paymentId: uuid
-    orderId: ref<oms.Order @ 1>
+    orderId: ref<oms.OrderReply @ 1>
     amount: decimal(12, 2)
       constraint { min: 0 }
     method: enum(card, ach, wire)

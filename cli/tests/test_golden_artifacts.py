@@ -17,9 +17,6 @@ include the diff in the same PR, exactly like reviewing any other generated
 artifact:
 
     uv run python scripts/write_golden_artifacts.py --output tests/golden/artifacts
-
-fhir-profile uses tests/fixtures/fhir_patient_profile.mdl instead of the
-shared fixture, since FHIR mapping needs its own @fhir-annotated shape.
 """
 
 from __future__ import annotations
@@ -117,21 +114,12 @@ def test_snapshot_round_trip_preserves_every_codegen_target_output(tmp_path: Pat
     source_root = tmp_path / "source"
     source_root.mkdir()
     shutil.copyfile(GOLDEN_ROOT / "model.mdl", source_root / "model.mdl")
-    fhir_source = (Path(__file__).parent / "fixtures" / "fhir_patient_profile.mdl").read_text(encoding="utf-8")
-    fhir_source = fhir_source.replace(
-        "  entity Patient @ 1 (additive) {",
-        "  entity Organization @ 1 (additive) {\n    @key\n    organizationId: uuid\n  }\n\n"
-        "  entity Patient @ 1 (additive) {",
-        1,
-    )
-    (source_root / "fhir_patient_profile.mdl").write_text(fhir_source, encoding="utf-8")
 
     source_workspace = load_workspace(source_root)
     resolve_workspace_snapshot(source_workspace, tmp_path / ".modelable")
     snapshot_workspace = load_snapshot_workspace(tmp_path / ".modelable")
 
     emitters = dict(generator.TARGET_EMITTERS)
-    emitters["fhir-profile"] = generator.FHIR_TARGET_EMITTER
     for target, emitter in emitters.items():
         source_artifacts = {
             artifact.ref: (render_artifact_text(artifact), artifact.warnings)
@@ -310,12 +298,8 @@ def test_golden_target_has_no_unexpected_warnings(target: str) -> None:
         assert warnings_by_ref == {}, f"{target}: unexpected warnings {warnings_by_ref}"
         return
 
-    not_projected_refs = {"customer.CustomerReply@1"}
-    uniqueness_refs = (
-        {"customer.CustomerDb@1", "customer.CustomerRequest@1", "customer.CustomerEvent@1"}
-        if target == "sql-clickhouse"
-        else set()
-    )
+    not_projected_refs = {"customer.CustomerReply@1", "customer.CustomerEvent@1"}
+    uniqueness_refs = {"customer.CustomerDb@1", "customer.CustomerRequest@1"} if target == "sql-clickhouse" else set()
     assert set(warnings_by_ref) == not_projected_refs | uniqueness_refs
 
     for ref, warnings in warnings_by_ref.items():

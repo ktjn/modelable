@@ -9,10 +9,9 @@ CREATE TABLE IF NOT EXISTS customer_db (
     tags TEXT[] NOT NULL,
     metadata JSONB NOT NULL,
     address JSONB,
-    favorite_product TEXT,
+    favorite_product UUID,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ,
-    FOREIGN KEY (favorite_product) REFERENCES product_db (product_id)
+    updated_at TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX IF NOT EXISTS customer_db_by_email ON customer_db (email);
 CREATE INDEX IF NOT EXISTS customer_db_by_status ON customer_db (status);

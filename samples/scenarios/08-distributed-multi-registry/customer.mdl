@@ -29,4 +29,8 @@ domain customer {
           reason?:          string
           occurredAt:       timestamp
   }
+
+  auto projections Customer @ 3 {
+    reply
+  }
 }

@@ -331,13 +331,13 @@ domain types {
     assert "a: number;" in art.content
     assert "b: number;" in art.content
     assert "c: number;" in art.content
-    assert "d: bigint;" in art.content
-    assert "e: bigint;" in art.content
+    assert "d: string;" in art.content
+    assert "e: string;" in art.content
     assert "f: number;" in art.content
     assert "g: number;" in art.content
     assert "h: number;" in art.content
-    assert "i: bigint;" in art.content
-    assert "j: bigint;" in art.content
+    assert "i: string;" in art.content
+    assert "j: string;" in art.content
 
 
 def test_emit_typescript_fixed_length_binary_maps_to_string(tmp_path):

@@ -25,7 +25,7 @@
       "ref": "customer.Customer@1",
       "registry_id": null,
       "schema_version": 1,
-      "signature": "13e27986c86efd2ec29ec83de2c1c725dcd654eaad29b60b5ea3ad9f74284f51"
+      "signature": "cd37053e473e9757aee2a4337aea5d33475ed471bf9fd859b5aa61c6b9886bb4"
     },
     {
       "domain": "customer",
@@ -43,7 +43,7 @@
       "ref": "customer.CustomerEvent@1",
       "registry_id": null,
       "schema_version": 1,
-      "signature": "23c29aa7cbca0cfa61c1ecab857781e963e0a85124b08cb006650d0f8e9f15e3"
+      "signature": "6373fa89ab6b66c1fedbb9c6a7696dce2d9a78bcb908284dedd6d1c264d9fcb7"
     },
     {
       "domain": "customer",

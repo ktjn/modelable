@@ -22,7 +22,6 @@ from modelable.compat.targets import (
     compare_avro_artifacts,
     compare_data_backfill,
     compare_event_sink_artifacts,
-    compare_fhir_artifacts,
     compare_governance_review,
     compare_grpc_artifacts,
     compare_json_schema_artifacts,
@@ -1893,8 +1892,6 @@ def _artifact_target_consequences(current: Any, candidate: Any) -> list[Conseque
             report = compare_avro_artifacts([old], [new])
         elif old.target == "openapi":
             report = compare_openapi_artifacts([old], [new])
-        elif old.target == "fhir-profile":
-            report = compare_fhir_artifacts([old], [new])
         elif old.target == "odcs":
             report = compare_odcs_artifacts([old], [new])
         elif old.target == "protobuf":

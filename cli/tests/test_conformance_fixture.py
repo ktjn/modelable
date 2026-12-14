@@ -92,11 +92,11 @@ class TestRustOptionalArray:
 class TestTypeScriptCrossModelImport:
     def test_ref_field_uses_stable_interface_name(self, ts_artifacts):
         art = _ts(ts_artifacts, "catalog.Product@1")
-        assert "shippingAddress: AddressAddressV1;" in art.content
+        assert "shippingAddress: AddressAddressReplyV1;" in art.content
 
     def test_ref_field_emits_import_type(self, ts_artifacts):
         art = _ts(ts_artifacts, "catalog.Product@1")
-        assert "import type { AddressAddressV1 }" in art.content
+        assert "import type { AddressAddressReplyV1 }" in art.content
 
 
 class TestTypeScriptArrayOfEnum:

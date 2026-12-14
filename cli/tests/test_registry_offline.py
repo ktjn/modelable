@@ -4,9 +4,7 @@ from shutil import copyfile
 from click.testing import CliRunner
 
 from modelable.cli import cli
-from modelable.llm.conversation_plan import AddField, AppendModelVersion, ChangeSetPlan, FieldSpec
-from modelable.llm.workspace_editor import WorkspaceEditor
-from modelable.parser.ir import PrimitiveType
+from modelable.operations.compilation import CompilationRequest, CompilationService
 from modelable.registry.sources import LocalSourceAdapter
 
 FIXTURE = Path(__file__).parent / "fixtures" / "customer.mdl"
@@ -44,7 +42,7 @@ def test_core_analysis_does_not_contact_network(tmp_path: Path, monkeypatch) -> 
 
 
 def test_core_analysis_does_not_invoke_source_adapter_or_network(tmp_path: Path, monkeypatch) -> None:
-    """Ordinary analysis and local editing use only the checked-out workspace."""
+    """Ordinary analysis and compilation use only the checked-out workspace."""
 
     def forbidden_operation(*_args, **_kwargs):
         raise AssertionError("ordinary compiler analysis invoked an external operation")
@@ -53,18 +51,16 @@ def test_core_analysis_does_not_invoke_source_adapter_or_network(tmp_path: Path,
     monkeypatch.setattr(LocalSourceAdapter, "load", forbidden_operation)
     source = tmp_path / "customer.mdl"
     copyfile(FIXTURE, source)
+    stages = tmp_path / "stages"
+    stages.mkdir()
 
-    pending = WorkspaceEditor(tmp_path).preview(
-        ChangeSetPlan(
-            summary="Add a local customer field",
-            operations=[
-                AppendModelVersion(source="customer.Customer@2", version=3),
-                AddField(
-                    target="customer.Customer@3",
-                    field=FieldSpec(name="nickname", type=PrimitiveType(kind="string"), optional=True),
-                ),
-            ],
+    result = CompilationService(temp_root=stages).execute_direct(
+        CompilationRequest(
+            source=source,
+            target="json-schema",
+            out_dir=tmp_path / "out",
+            registry_path=str(tmp_path / ".modelable" / "registry.db"),
         )
     )
 
-    assert pending.changed
+    assert result.written_paths

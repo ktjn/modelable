@@ -36,9 +36,9 @@ domain billing {
     workspace = load_workspace(mdl_path)
     ids = allocate_registry_ids(workspace.mdl, {})
     assert ids == {
-        "billing.InvoiceKind": 1,
-        "platform.CommandId": 2,
-        "platform.SchemaId": 3,
+        "billing.InvoiceKind": 1297713560,
+        "platform.CommandId": 2122964473,
+        "platform.SchemaId": 69558852,
     }
 
 
@@ -57,7 +57,7 @@ domain platform {
     workspace = load_workspace(mdl_path)
     ids = allocate_registry_ids(workspace.mdl, {"platform.SchemaId": 7})
     assert ids["platform.SchemaId"] == 7
-    assert ids["platform.CommandId"] == 8
+    assert ids["platform.CommandId"] == 2122964473
 
 
 def test_allocate_ignores_non_registry_semantic_types(tmp_path):
@@ -74,7 +74,7 @@ domain platform {
     )
     workspace = load_workspace(mdl_path)
     ids = allocate_registry_ids(workspace.mdl, {})
-    assert ids == {"platform.SchemaId": 1}
+    assert ids == {"platform.SchemaId": 69558852}
 
 
 def test_allocate_raises_on_orphaned_id_by_default(tmp_path):
@@ -127,7 +127,7 @@ domain platform {
     )
     workspace2 = load_workspace(mdl_path)
     ids2 = allocate_registry_ids(workspace2.mdl, ids, allow_orphaned=True)
-    assert ids2["platform.EventId"] == 3
+    assert ids2["platform.EventId"] == 2115592472
 
 
 def test_read_lock_file_missing_returns_empty(tmp_path):

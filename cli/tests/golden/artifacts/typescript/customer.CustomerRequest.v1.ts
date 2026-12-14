@@ -6,7 +6,7 @@
  * @modelable version: 1
  * @modelable source: customer.Customer@1
  */
-import type { CatalogProductV1 } from "./catalog.Product.v1";
+import type { CatalogProductReplyV1 } from "./catalog.ProductReply.v1";
 
 export interface CustomerCustomerRequestV1 {
   customerId: string;
@@ -16,6 +16,6 @@ export interface CustomerCustomerRequestV1 {
   tags: string[];
   metadata: Record<string, number>;
   address?: { line1: string; line2?: string };
-  favoriteProduct?: CatalogProductV1;
+  favoriteProduct?: CatalogProductReplyV1;
 }
 export type CustomerRequest = CustomerCustomerRequestV1;

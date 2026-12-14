@@ -10,6 +10,7 @@ domain analytics {
     group by cust.customerId, cust.email, cust.countryCode, cust.acquisitionChannel, cust.acquisitionDate, cust.firstCampaignId, cust.loyaltyTier, cust.status, cust.createdAt
   {
     @key customerId      <- cust.customerId
+    @pii
     emailHash            = hmac_sha256(cust.email, env.PII_HMAC_SECRET)
     countryCode          <- cust.countryCode
     acquisitionChannel   <- cust.acquisitionChannel

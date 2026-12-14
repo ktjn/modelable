@@ -8,7 +8,7 @@ from modelable.emitters.base import artifact_id as _artifact_id
 from modelable.emitters.csharp_plan import emit_csharp_projection_plan
 from modelable.emitters.diagnostics import type_loss
 from modelable.emitters.named_types import resolve_named_ref, resolve_named_types
-from modelable.emitters.naming import find_identifier_collisions
+from modelable.emitters.naming import apply_case_style, find_identifier_collisions
 from modelable.emitters.naming import pascalize_titlecase as _pascalize
 from modelable.emitters.projection_shapes import projection_field_shape
 from modelable.emitters.shapes import TypeShape
@@ -94,9 +94,13 @@ def _emit_model(
     nested_definitions: dict[str, list[str]] = {}
     warnings: list[str] = []
 
+    declaration_json_wire = version.wire_targets().get("json")
+    field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     params: list[str] = []
     for field in version.fields:
-        shape = TypeShape.from_field_type(field.type, optional=field.optional)
+        shape = TypeShape.from_field_type(
+            field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
+        )
         csharp_type = _shape_to_csharp(
             shape,
             owner_type=type_name,
@@ -109,7 +113,14 @@ def _emit_model(
             mdl=mdl,
             current_domain=domain.name,
         )
-        prefix = "required " if not (shape.optional or shape.nullable) else ""
+        wire_targets = field.wire_targets()
+        json_name = apply_case_style(field.name, field_case) if field_case else field.name
+        params.append(f'    [JsonPropertyName("{json_name}")]')
+        if shape.optional and not shape.nullable:
+            params.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
+        attrs = _csharp_json_attrs(field.type, wire_targets)
+        params.extend(f"    {attr}" for attr in attrs)
+        prefix = "required " if not shape.optional else ""
         params.append(f"    public {prefix}{csharp_type} {_property_name(field.name)} {{ get; init; }}")
 
     lines = _header_lines(_namespace_name(domain.name), imports)
@@ -118,6 +129,10 @@ def _emit_model(
     lines.extend(params)
     lines.append("}")
     lines.extend(render_nested_definitions(nested_definitions))
+    if any("ModelableDecimalJsonConverter" in line for line in params) or any(
+        "ModelableDecimalJsonConverter" in line for defs in nested_definitions.values() for line in defs
+    ):
+        lines.extend(_decimal_converter_lines())
 
     text = "\n".join(lines) + "\n"
     return EmittedArtifact(
@@ -193,11 +208,42 @@ def _named_plan_types(
     return result
 
 
+def _csharp_json_attrs(field_type: object, wire_targets: object) -> list[str]:
+    json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
+    encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    if encoding == "number":
+        return []
+    kind = getattr(field_type, "kind", None)
+    if type(field_type).__name__ == "DecimalType":
+        return ["[JsonConverter(typeof(ModelableDecimalJsonConverter))]"]
+    if kind in {"i64", "u64", "i128", "u128"} or (encoding == "string" and kind in {"int", "float"}):
+        return ["[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"]
+    return []
+
+
+def _decimal_converter_lines() -> list[str]:
+    return [
+        "",
+        "file sealed class ModelableDecimalJsonConverter : JsonConverter<decimal>",
+        "{",
+        "    public override decimal Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>",
+        "        reader.TokenType == JsonTokenType.String",
+        "            ? decimal.Parse(reader.GetString()!, System.Globalization.CultureInfo.InvariantCulture)",
+        "            : reader.GetDecimal();",
+        "",
+        "    public override void Write(Utf8JsonWriter writer, decimal value, JsonSerializerOptions options) =>",
+        "        writer.WriteStringValue(value.ToString(System.Globalization.CultureInfo.InvariantCulture));",
+        "}",
+    ]
+
+
 def _header_lines(namespace: str, imports: set[str]) -> list[str]:
     return [
         "#nullable enable",
         "using System;",
         "using System.Collections.Generic;",
+        "using System.Text.Json;",
+        "using System.Text.Json.Serialization;",
         *sorted(imports),
         "",
         f"namespace {namespace};",
@@ -403,7 +449,16 @@ def _build_record_definition(
             mdl=mdl,
             current_domain=current_domain,
         )
-        prefix = "required " if not (child_shape.optional or child_shape.nullable) else ""
+        prefix = "required " if not child_shape.optional else ""
+        lines.append(f'    [JsonPropertyName("{field.name}")]')
+        if child_shape.optional and not child_shape.nullable:
+            lines.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
+        if child_shape.kind == "decimal":
+            lines.append("    [JsonConverter(typeof(ModelableDecimalJsonConverter))]")
+        elif child_shape.kind == "primitive" and child_shape.ref in {"i64", "u64", "i128", "u128"}:
+            lines.append(
+                "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
+            )
         lines.append(f"    public {prefix}{child_type} {_property_name(field.name)} {{ get; init; }}")
     lines.append("}")
     return lines

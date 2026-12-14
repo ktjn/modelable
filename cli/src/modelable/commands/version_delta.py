@@ -7,9 +7,9 @@ import click
 
 from modelable.commands.common import console
 from modelable.compiler.render import _render_evolution_operation
-from modelable.llm.context import parse_model_ref
 from modelable.refactor.compact_version import CompactVersionError, apply_compact_version, compact_version
 from modelable.refactor.expand_version import ExpandVersionError, apply_expand_version, expand_version
+from modelable.refs import parse_model_ref
 
 
 def register_version_delta_commands(cli_group: click.Group) -> None:

@@ -35,7 +35,6 @@ def test_codegen_formats_list_supported_and_deferred_targets():
         "sql-postgres",
         "sql-clickhouse",
         "dbt-yaml",
-        "fhir-profile",
         "openmetadata",
         "openlineage",
         "odcs",

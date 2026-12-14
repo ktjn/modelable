@@ -2,7 +2,7 @@
 # Observed intake refreshed at Modelable 1.16.0 (5c82de6f); dependency/data discovery is incomplete.
 system:
   id: modelable-product
-  version: "1.16.0"
+  version: "2.0.0"
   status: draft
   external_sources:
     - user-mdl-workspaces
@@ -11,19 +11,18 @@ system:
     - optional-oci-registries
     - optional-apicurio-json-schema-registry
     - optional-marquez-lineage-endpoint
-    - optional-dbt-fhir-odcs-specifications
-    - optional-llm-provider-endpoints
+    - optional-dbt-odcs-specifications
     - browser-local-workspace-storage
 capabilities:
   - {id: local-contract-toolchain, version: "1.0", status: draft}
   - {id: native-command-workflows, version: "1.0", status: draft}
-  - {id: desktop-language-and-conversation, version: "1.0", status: draft}
+  - {id: desktop-language-services, version: "1.0", status: draft}
   - {id: browser-compiler-api, version: "1.0", status: draft}
   - {id: playground-workspace, version: "1.0", status: draft}
   - {id: vscode-model-authoring, version: "1.0", status: draft}
 components:
   - id: semantic-toolchain
-    version: "1.16.0"
+    version: "2.0.0"
     provides: [local-contract-toolchain]
     source_paths:
       - cli/src/modelable/compiler
@@ -34,29 +33,29 @@ components:
       - cli/src/modelable/registry
       - cli/src/modelable/operations
   - id: native-cli
-    version: "1.16.0"
+    version: "2.0.0"
     provides: [native-command-workflows]
     requires: [local-contract-toolchain]
-    source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/llm, cli/src/modelable/specs]
+    source_paths: [cli/src/modelable/cli.py, cli/src/modelable/commands, cli/src/modelable/specs]
   - id: desktop-language-server
-    version: "1.16.0"
-    provides: [desktop-language-and-conversation]
+    version: "2.0.0"
+    provides: [desktop-language-services]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/lsp, cli/src/modelable/language]
   - id: browser-facade
-    version: "1.16.0"
+    version: "2.0.0"
     provides: [browser-compiler-api]
     requires: [local-contract-toolchain]
     source_paths: [cli/src/modelable/browser, cli/browser]
   - id: browser-playground
-    version: "1.16.0"
+    version: "2.0.0"
     provides: [playground-workspace]
     requires: [browser-compiler-api]
     source_paths: [web/src, web/package.json]
   - id: vscode-extension
-    version: "1.16.0"
+    version: "2.0.0"
     provides: [vscode-model-authoring]
-    requires: [desktop-language-and-conversation]
+    requires: [desktop-language-services]
     source_paths: [vscode/extension.js, vscode/package.json]
 requirements:
   - id: MOD-ADOPT-01

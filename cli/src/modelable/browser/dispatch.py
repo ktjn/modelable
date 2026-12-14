@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from modelable.browser.api import BrowserCompiler
-from modelable.browser.conversation import BrowserConversationReply, BrowserConversationService
 from modelable.browser.dto import (
     BrowserCompatibilityResult,
     BrowserCompileResult,
@@ -27,8 +26,6 @@ from modelable.browser.dto import (
     BrowserWorkspaceResult,
 )
 from modelable.browser.errors import BrowserLanguageError, BrowserRequestValidationError
-from modelable.llm.conversation_backend import ConversationReply
-from modelable.llm.conversation_planner import PendingPlanRequest, PlanningRequestError
 
 _METHODS = {
     "workspace.open",
@@ -47,12 +44,6 @@ _METHODS = {
     "workspace.plans",
     "workspace.compatibility",
     "workspace.governance",
-    "conversation.turn",
-    "conversation.resume",
-    "conversation.fail",
-    "conversation.apply",
-    "conversation.discard",
-    "conversation.reset",
 }
 _SOURCE_FIELDS = {"uri", "text", "version"}
 _LANGUAGE_POSITION_FIELDS = {
@@ -70,7 +61,6 @@ _ERROR_MESSAGES = {
     "INVALID_RENAME": "Rename target is invalid or produces a conflict",
 }
 _compiler = BrowserCompiler()
-_conversations = BrowserConversationService(_compiler)
 
 
 def _error_response(code: str) -> str:
@@ -166,8 +156,6 @@ _DispatchResult = (
     | BrowserCompatibilityResult
     | BrowserGovernanceResult
     | dict[str, object]
-    | PendingPlanRequest
-    | BrowserConversationReply
     | None
 )
 
@@ -244,96 +232,6 @@ def _dispatch(method: str, payload: dict[str, Any]) -> _DispatchResult:
     if method == "workspace.governance":
         _require_exact_fields(payload, {"workspaceRevision"})
         return _compiler.governance(_integer(payload["workspaceRevision"]))
-    if method == "conversation.turn":
-        allowed = {
-            "sessionId",
-            "workspaceRevision",
-            "message",
-            "activeDocumentUri",
-            "line",
-            "character",
-            "documentationIndexUrl",
-            "documentationAssetRoot",
-            "automaticDocumentation",
-        }
-        required = allowed - {
-            "documentationIndexUrl",
-            "documentationAssetRoot",
-            "automaticDocumentation",
-        }
-        if not required.issubset(payload) or set(payload) - allowed:
-            raise BrowserRequestValidationError("Payload does not match method schema")
-        if not isinstance(payload["sessionId"], str) or not isinstance(payload["message"], str):
-            raise BrowserRequestValidationError("Conversation fields have invalid types")
-        active_uri = payload["activeDocumentUri"]
-        if active_uri is not None and not isinstance(active_uri, str):
-            raise BrowserRequestValidationError("activeDocumentUri must be a string or null")
-        line = payload["line"]
-        character = payload["character"]
-        if (line is None) != (character is None):
-            raise BrowserRequestValidationError("line and character must both be present or null")
-        documentation_index_url = payload.get("documentationIndexUrl")
-        documentation_asset_root = payload.get("documentationAssetRoot")
-        if documentation_index_url is not None and not isinstance(documentation_index_url, str):
-            raise BrowserRequestValidationError("documentationIndexUrl must be a string or null")
-        if documentation_asset_root is not None and not isinstance(documentation_asset_root, str):
-            raise BrowserRequestValidationError("documentationAssetRoot must be a string or null")
-        automatic_documentation = payload.get("automaticDocumentation")
-        if automatic_documentation is not None and not isinstance(automatic_documentation, bool):
-            raise BrowserRequestValidationError("automaticDocumentation must be a boolean or null")
-        return _conversations.turn(
-            session_id=payload["sessionId"],
-            workspace_revision=_integer(payload["workspaceRevision"]),
-            message=payload["message"],
-            active_document_uri=active_uri,
-            line=None if line is None else _integer(line),
-            character=None if character is None else _integer(character),
-            documentation_index_url=documentation_index_url,
-            documentation_asset_root=documentation_asset_root,
-            automatic_documentation=automatic_documentation,
-        )
-    if method == "conversation.resume":
-        _require_exact_fields(
-            payload,
-            {"sessionId", "requestId", "workspaceRevision", "llmResponseContent"},
-        )
-        if not all(isinstance(payload[key], str) for key in ("sessionId", "requestId", "llmResponseContent")):
-            raise BrowserRequestValidationError("Conversation fields have invalid types")
-        return _conversations.resume(
-            session_id=payload["sessionId"],
-            request_id=payload["requestId"],
-            workspace_revision=_integer(payload["workspaceRevision"]),
-            content=payload["llmResponseContent"],
-        )
-    if method == "conversation.fail":
-        _require_exact_fields(
-            payload,
-            {"sessionId", "requestId", "workspaceRevision", "error"},
-        )
-        if not all(isinstance(payload[key], str) for key in ("sessionId", "requestId", "error")):
-            raise BrowserRequestValidationError("Conversation fields have invalid types")
-        return _conversations.fail(
-            session_id=payload["sessionId"],
-            request_id=payload["requestId"],
-            workspace_revision=_integer(payload["workspaceRevision"]),
-            error=payload["error"],
-        )
-    if method in {"conversation.apply", "conversation.discard"}:
-        _require_exact_fields(payload, {"sessionId", "actionId", "workspaceRevision"})
-        if not isinstance(payload["sessionId"], str) or not isinstance(payload["actionId"], str):
-            raise BrowserRequestValidationError("Conversation fields have invalid types")
-        lifecycle = _conversations.apply if method == "conversation.apply" else _conversations.discard
-        return lifecycle(
-            session_id=payload["sessionId"],
-            action_id=payload["actionId"],
-            workspace_revision=_integer(payload["workspaceRevision"]),
-        )
-    if method == "conversation.reset":
-        _require_exact_fields(payload, {"sessionId"})
-        if not isinstance(payload["sessionId"], str):
-            raise BrowserRequestValidationError("sessionId must be a string")
-        _conversations.reset(session_id=payload["sessionId"])
-        return None
     raise AssertionError(f"Unsupported validated browser compiler method: {method}")
 
 
@@ -348,49 +246,7 @@ def _serialize_result(result: _DispatchResult) -> Any:
             "diagnostics": [asdict(diagnostic) for diagnostic in result.diagnostics],
             "source_hashes": dict(result.source_hashes),
         }
-    if isinstance(result, PendingPlanRequest):
-        return {
-            "status": "pending_llm",
-            "request_id": result.request_id,
-            "attempt": result.attempt,
-            "llm_request": asdict(result.request),
-        }
-    if isinstance(result, BrowserConversationReply):
-        return _jsonable(_serialize_browser_conversation_reply(result))
     return _jsonable(asdict(result))
-
-
-def _serialize_browser_conversation_reply(result: BrowserConversationReply) -> dict[str, Any]:
-    return {
-        "reply": _serialize_conversation_reply(result.reply),
-        "workspace_revision": result.workspace_revision,
-        "sources": result.sources,
-    }
-
-
-def _serialize_conversation_reply(reply: ConversationReply) -> dict[str, Any]:
-    payload: dict[str, Any] = {
-        "kind": reply.kind,
-        "text": reply.text,
-        "change_set_id": reply.change_set_id,
-        "operation_kind": reply.operation_kind,
-        "focused_ref": reply.focused_ref,
-        "assumptions": reply.assumptions,
-        "changed": reply.changed,
-        "affected": reply.affected,
-        "compatibility": reply.compatibility,
-        "diagnostics": reply.diagnostics,
-        "preview_files": reply.preview_files,
-        "written_paths": reply.written_paths,
-        "compilation_files": reply.compilation_files,
-        "registry_id_changes": reply.registry_id_changes,
-        "audit_path": reply.audit_path,
-    }
-    if reply.retrieval_used:
-        payload["citations"] = [asdict(citation) for citation in reply.citations]
-        payload["retrieval_used"] = True
-        payload["route_reason"] = reply.route_reason
-    return payload
 
 
 def _jsonable(value: Any) -> Any:
@@ -419,8 +275,6 @@ def dispatch_browser_request(method: str, payload_json: str) -> str:
         return _error_response("INVALID_REQUEST")
     except BrowserLanguageError as error:
         return _error_response(error.code)
-    except PlanningRequestError:
-        return _error_response("INVALID_REQUEST")
 
     return json.dumps(
         {"ok": True, "result": _serialize_result(result)},
@@ -432,6 +286,5 @@ def dispatch_browser_request(method: str, payload_json: str) -> str:
 
 def _reset_compiler_for_tests() -> None:
     """Reset module state for deterministic in-process tests."""
-    global _compiler, _conversations
+    global _compiler
     _compiler = BrowserCompiler()
-    _conversations = BrowserConversationService(_compiler)

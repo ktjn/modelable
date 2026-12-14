@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from typing import Any, Literal, cast
 
-from lark import Transformer
+from lark import Token, Transformer
 
 from modelable.parser.ir import (
     AccessBlock,
     AccessGrant,
     AddFieldOp,
-    AiConfig,
     AnnClassification,
     AnnCustom,
     AnnDeprecated,
@@ -116,6 +115,10 @@ def _build_selection_clause(mode: Literal["pick", "omit"], items: list[object]) 
         qualified_fields=qualified_fields,
         annotations=annotations,
     )
+
+
+_OPTIONAL_MARKER = object()
+_NULLABLE_MARKER = object()
 
 
 class MdlTransformer(Transformer[list[object], Any]):
@@ -272,16 +275,20 @@ class MdlTransformer(Transformer[list[object], Any]):
         return ("model", (name, model_version))
 
     def model_header(self, items: list[object]) -> tuple[str, int, ChangeKind, bool]:
-        if len(items) == 1 and isinstance(items[0], tuple):
-            h = items[0]
-            return (
-                "model_header",
-                int(h[1]) if len(h) > 1 else 0,
-                h[2] if len(h) > 2 and isinstance(h[2], ChangeKind) else ChangeKind.additive,
-                True,
-            )
+        if len(items) == 1:
+            only = items[0]
+            if isinstance(only, tuple):
+                return (
+                    "model_header",
+                    int(only[1]) if len(only) > 1 else 0,
+                    only[2] if len(only) > 2 and isinstance(only[2], ChangeKind) else ChangeKind.additive,
+                    True,
+                )
+            if isinstance(only, ChangeKind):
+                return ("model_header", 0, only, True)
+            return ("model_header", int(str(only)), ChangeKind.additive, False)
         if len(items) == 2:
-            v = int(items[0]) if isinstance(items[0], (int, str)) else 0
+            v = int(str(items[0]))
             ck = items[1] if isinstance(items[1], ChangeKind) else ChangeKind.additive
             return ("model_header", v, ck, True)
         return ("model_header", 0, ChangeKind.additive, False)
@@ -479,6 +486,72 @@ class MdlTransformer(Transformer[list[object], Any]):
             IndexDecl(model=model, version=version, primary=primary, secondary=secondary),
         )
 
+    def fi_ident(self, items: list[object]) -> Token:
+        return items[0]  # type: ignore[return-value]
+
+    def fi_description(self, _items: list[object]) -> Token:
+        return Token("IDENT", "description")
+
+    def fi_owner(self, _items: list[object]) -> Token:
+        return Token("IDENT", "owner")
+
+    def fi_contact(self, _items: list[object]) -> Token:
+        return Token("IDENT", "contact")
+
+    def fi_value(self, _items: list[object]) -> Token:
+        return Token("IDENT", "value")
+
+    def fi_name(self, _items: list[object]) -> Token:
+        return Token("IDENT", "name")
+
+    def fi_model(self, _items: list[object]) -> Token:
+        return Token("IDENT", "model")
+
+    def fi_table(self, _items: list[object]) -> Token:
+        return Token("IDENT", "table")
+
+    def fi_adapter(self, _items: list[object]) -> Token:
+        return Token("IDENT", "adapter")
+
+    def fi_method(self, _items: list[object]) -> Token:
+        return Token("IDENT", "method")
+
+    def fi_path(self, _items: list[object]) -> Token:
+        return Token("IDENT", "path")
+
+    def fi_request(self, _items: list[object]) -> Token:
+        return Token("IDENT", "request")
+
+    def fi_responses(self, _items: list[object]) -> Token:
+        return Token("IDENT", "responses")
+
+    def fi_key(self, _items: list[object]) -> Token:
+        return Token("IDENT", "key")
+
+    def fi_index(self, _items: list[object]) -> Token:
+        return Token("IDENT", "index")
+
+    def fi_sort(self, _items: list[object]) -> Token:
+        return Token("IDENT", "sort")
+
+    def fi_unique(self, _items: list[object]) -> Token:
+        return Token("IDENT", "unique")
+
+    def fi_cardinality(self, _items: list[object]) -> Token:
+        return Token("IDENT", "cardinality")
+
+    def fi_left(self, _items: list[object]) -> Token:
+        return Token("IDENT", "left")
+
+    def fi_numbers(self, _items: list[object]) -> Token:
+        return Token("IDENT", "numbers")
+
+    def fi_names(self, _items: list[object]) -> Token:
+        return Token("IDENT", "names")
+
+    def fi_operation(self, _items: list[object]) -> Token:
+        return Token("IDENT", "operation")
+
     def field_decl(self, items: list[object]) -> FieldDef:
         annotations = [item for item in items if isinstance(item, ANNOTATION_TYPES)]
         rest = [item for item in items if not isinstance(item, ANNOTATION_TYPES)]
@@ -493,15 +566,16 @@ class MdlTransformer(Transformer[list[object], Any]):
             (
                 item
                 for item in rest
-                if not isinstance(item, str) and not (isinstance(item, tuple) and item[0] == "default")
+                if item not in (_OPTIONAL_MARKER, _NULLABLE_MARKER)
+                and not isinstance(item, str)
+                and not (isinstance(item, tuple) and item[0] in ("default", "constraints"))
             ),
             None,
         )
         return FieldDef(
             name=str(rest[0]),
-            optional=any(item == "?" for item in rest),
-            nullable=sum(item == "?" for item in rest) > 1
-            or any(isinstance(item, str) and item == "nullable" for item in rest),
+            optional=any(item is _OPTIONAL_MARKER for item in rest),
+            nullable=any(item is _NULLABLE_MARKER for item in rest),
             type=type_item
             if isinstance(
                 type_item,
@@ -545,11 +619,11 @@ class MdlTransformer(Transformer[list[object], Any]):
     def constraint_false(self, _items: list[object]) -> bool:
         return False
 
-    def optional_marker(self, _items: list[object]) -> str:
-        return "?"
+    def optional_marker(self, _items: list[object]) -> object:
+        return _OPTIONAL_MARKER
 
-    def nullable_marker(self, _items: list[object]) -> str:
-        return "nullable"
+    def nullable_marker(self, _items: list[object]) -> object:
+        return _NULLABLE_MARKER
 
     def field_default(self, items: list[object]) -> tuple[str, str]:
         return ("default", str(items[0]).strip())
@@ -1221,7 +1295,6 @@ class MdlTransformer(Transformer[list[object], Any]):
         name = None
         description = None
         generate_targets: list[GenerateTarget] = []
-        ai = None
         packages: list[PackageConfig] = []
 
         for item in _items:
@@ -1237,15 +1310,12 @@ class MdlTransformer(Transformer[list[object], Any]):
                     description = value
                 elif tag == "generate":
                     generate_targets = value
-                elif tag == "ai":
-                    ai = value
 
         return WorkspaceDef(
             label=label,
             name=name,
             description=description,
             generate_targets=generate_targets,
-            ai=ai,
             packages=packages,
         )
 
@@ -1284,31 +1354,8 @@ class MdlTransformer(Transformer[list[object], Any]):
     def workspace_description_attr(self, items: list[Any]) -> tuple[str, str]:
         return ("description", _str(items[0]))
 
-    def ai_block(self, items: list[Any]) -> tuple[str, AiConfig]:
-        attrs = dict(items)
-        return (
-            "ai",
-            AiConfig(
-                provider=attrs.get("provider"),
-                model=attrs.get("model"),
-                repair_attempts=attrs.get("repair_attempts"),
-            ),
-        )
-
-    def ai_provider(self, items: list[Any]) -> tuple[str, str]:
-        return ("provider", _str(items[0]))
-
-    def ai_model(self, items: list[Any]) -> tuple[str, str]:
-        return ("model", _str(items[0]))
-
-    def ai_repair_attempts(self, items: list[Any]) -> tuple[str, int]:
-        return ("repair_attempts", int(items[0]))
-
     def field_mapping(self, items: list[Any]) -> FieldMapping:
         return FieldMapping(source=str(items[0]), target=str(items[1]))
-
-    def ai_item(self, items: list[Any]) -> Any:
-        return items[0]
 
     def join_option(self, items: list[object]) -> object:
         return items[0]

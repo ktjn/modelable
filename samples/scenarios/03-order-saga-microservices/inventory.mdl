@@ -5,7 +5,7 @@ domain inventory {
 
   event InventoryReservation @ 1 (additive) {
                reservationId:      uuid
-               orderId:            ref<commerce.OrderCreated>
+               orderId:            ref<commerce.OrderCreatedReply>
                outcome:            enum(reserved, partial, failed)
                reservedItems:      array<ReservedItem>
                failedItems:        array<FailedItem>
@@ -45,5 +45,9 @@ domain inventory {
       fromOffset:      "earliest"
       deadLetterTopic: "inventory-service-reservation-sub.dlq"
     }
+  }
+
+  auto projections InventoryReservation @ 1 {
+    reply
   }
 }

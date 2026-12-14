@@ -547,15 +547,6 @@ def _render_workspace(workspace: WorkspaceDef) -> list[str]:
         lines.append(f"  name: {json.dumps(workspace.name)}")
     if workspace.description:
         lines.append(f"  description: {json.dumps(workspace.description)}")
-    if workspace.ai is not None:
-        lines.append("  ai {")
-        if workspace.ai.provider:
-            lines.append(f'    provider: "{workspace.ai.provider}"')
-        if workspace.ai.model:
-            lines.append(f'    model: "{workspace.ai.model}"')
-        if workspace.ai.repair_attempts is not None:
-            lines.append(f"    repair_attempts: {workspace.ai.repair_attempts}")
-        lines.append("  }")
     if workspace.generate_targets:
         lines.extend(_indent(_render_generate_block(workspace.generate_targets), 2))
     lines.append("}")
@@ -605,6 +596,8 @@ def _render_signature_type(field_type: FieldType) -> str:
         return field_type.kind
     if isinstance(field_type, DecimalType):
         return f"decimal({field_type.precision}, {field_type.scale})"
+    if isinstance(field_type, FixedBinaryType):
+        return f"binary({field_type.length})"
     if isinstance(field_type, ArrayType):
         return f"array<{_render_signature_type(field_type.item)}>"
     if isinstance(field_type, MapType):

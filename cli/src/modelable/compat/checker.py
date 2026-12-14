@@ -24,9 +24,10 @@ from modelable.parser.ir import (
     MdlFile,
     ModelVersion,
     ProjectionVersion,
+    RefType,
     SemanticTypeDecl,
 )
-from modelable.registry.resolver import find_dependents, resolve_named_declaration
+from modelable.registry.resolver import find_dependents, resolve_named_declaration, resolve_ref_type
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ def check_model_version_compatibility(
     new_index = _find_index_decl(mdl, domain_name, model_name, to_version)
     storage_changes = compare_index_decls(old_index, new_index)
     semantic_changes = _refine_enum_version_changes(mdl, semantic_changes, from_model_domain=domain_name)
+    semantic_changes.extend(_check_ref_target_compatibility(mdl, old_version, new_version))
     changes = [*semantic_changes, *storage_changes]
     findings = [describe_field_change(change) for change in changes]
     status = "breaking" if _has_breaking_change(changes) else "compatible"
@@ -397,12 +399,31 @@ def _compare_request(
     if old_name != new_name:
         return [ApiChange("request_changed", old.name, True, f"operation '{old.name}' request projection changed")]
     report = check_projection_version_compatibility(mdl, domain_name, old_name, old_version, new_version)
+    breaking = report.status == "breaking"
+    if not breaking:
+        try:
+            old_proj = _find_projection_version(mdl, domain_name, old_name, old_version)
+            new_proj = _find_projection_version(mdl, domain_name, new_name, new_version)
+        except LookupError:
+            old_proj = None
+            new_proj = None
+        if old_proj is not None and new_proj is not None:
+            old_names = {field.name for field in old_proj.fields}
+            added_fields = [field for field in new_proj.fields if field.name not in old_names]
+            if added_fields:
+                from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+
+                for added in added_fields:
+                    _ptype, is_optional = resolve_projection_field_type_and_optionality(added, new_proj, mdl)
+                    if not is_optional:
+                        breaking = True
+                        break
     return [
         ApiChange(
             "request_changed",
             old.name,
-            report.status == "breaking",
-            f"operation '{old.name}' request projection changed ({report.status})",
+            breaking,
+            f"operation '{old.name}' request projection changed ({'breaking' if breaking else report.status})",
         )
     ]
 
@@ -551,6 +572,95 @@ def _format_projection_finding(change: ProjectionChange) -> str:
     return f"{change.kind} {subject} ({change.dimension}): {change.message}"
 
 
+def _check_ref_target_compatibility(
+    mdl: MdlFile,
+    old_version: ModelVersion,
+    new_version: ModelVersion,
+) -> list[FieldChange]:
+    changes: list[FieldChange] = []
+    old_fields = {field.name: field for field in old_version.fields}
+    new_fields = {field.name: field for field in new_version.fields}
+    for name in sorted(set(old_fields) & set(new_fields)):
+        old_type = old_fields[name].type
+        new_type = new_fields[name].type
+        if not (isinstance(old_type, RefType) and isinstance(new_type, RefType)):
+            continue
+        if old_type.target != new_type.target:
+            continue
+        try:
+            old_target = resolve_ref_type(old_type, mdl)
+            new_target = resolve_ref_type(new_type, mdl)
+        except LookupError:
+            continue
+        if old_target.version.version >= new_target.version.version:
+            continue
+        target_report = check_model_version_compatibility(
+            mdl,
+            old_target.domain_name,
+            old_target.model_name,
+            old_target.version.version,
+            new_target.version.version,
+        )
+        if target_report.status == "breaking":
+            changes.append(
+                FieldChange(
+                    kind="ref_target_breaking",
+                    field_name=name,
+                    from_type=f"{old_type.target}@{old_target.version.version}",
+                    to_type=f"{new_type.target}@{new_target.version.version}",
+                    breaking_override=True,
+                    note="; ".join(target_report.findings),
+                )
+            )
+    return changes
+
+
+def _trace_transitive_source_fields(
+    mdl: MdlFile,
+    start_domain: str,
+    start_proj: str,
+    start_pv: ProjectionVersion,
+    source_model_ref: str,
+) -> set[str]:
+    """Walk upstream projections until reaching properties on ``source_model_ref``."""
+    needed_by_proj: dict[tuple[str, str, int], set[str] | None] = {(start_domain, start_proj, start_pv.version): None}
+    queue: list[tuple[str, str, int, ProjectionVersion]] = [(start_domain, start_proj, start_pv.version, start_pv)]
+    visited: set[tuple[str, str, int]] = set()
+    root_fields: set[str] = set()
+
+    while queue:
+        cur_domain, cur_proj, cur_ver, cur_pv = queue.pop(0)
+        key = (cur_domain, cur_proj, cur_ver)
+        if key in visited:
+            continue
+        visited.add(key)
+        wanted = needed_by_proj.get(key)
+        for dep in build_projection_dependencies(mdl, cur_domain, cur_proj, cur_pv):
+            if wanted is not None and dep.target_property is not None and dep.target_property not in wanted:
+                continue
+            upstream_model_ref = dep.source_ref.rsplit("@", 1)[0]
+            if upstream_model_ref == source_model_ref:
+                root_fields.add(dep.source_property)
+                continue
+            if "@" not in dep.source_ref or "." not in upstream_model_ref:
+                continue
+            up_ref, up_ver_str = dep.source_ref.rsplit("@", 1)
+            up_domain, up_name = up_ref.rsplit(".", 1)
+            try:
+                up_pv = _find_projection_version(mdl, up_domain, up_name, int(up_ver_str))
+            except LookupError, ValueError:
+                continue
+            up_key = (up_domain, up_name, up_pv.version)
+            existing = needed_by_proj.get(up_key)
+            if up_key not in needed_by_proj:
+                needed_by_proj[up_key] = {dep.source_property}
+            elif existing is not None:
+                existing.add(dep.source_property)
+            if up_key not in visited:
+                queue.append((up_domain, up_name, up_pv.version, up_pv))
+    return root_fields
+
+
 def analyze_impact(
     mdl: MdlFile,
     report: CompatibilityReport,
@@ -559,7 +669,6 @@ def analyze_impact(
     """Analyze the impact of a model change on a specific downstream projection."""
     dep_domain_name, dep_proj_name, dep_version = dependent
 
-    # Find the projection version
     pv = None
     for domain in mdl.domains:
         if domain.name == dep_domain_name:
@@ -573,40 +682,44 @@ def analyze_impact(
         return ProjectionImpact(dep_domain_name, dep_proj_name, dep_version, "affected", "unresolved projection")
 
     source_model_ref = f"{report.domain_name}.{report.model_name}"
-    dependencies = build_projection_dependencies(mdl, dep_domain_name, dep_proj_name, pv)
-    dependency_source_fields = {
-        dependency.source_property
-        for dependency in dependencies
-        if dependency.source_ref.rsplit("@", 1)[0] == source_model_ref
-    }
+    dependency_source_fields = _trace_transitive_source_fields(
+        mdl, dep_domain_name, dep_proj_name, pv, source_model_ref
+    )
 
-    # Check if any breaking field change affects a property this projection depends on,
-    # through any mapping kind (direct, computed, join predicate, filter, or group key).
-    impacted_fields = []
+    breaking_impacted: list[str] = []
+    non_breaking_impacted: list[str] = []
     for change in report.changes:
-        is_breaking_field = change.kind in {
-            "removed_field",
-            "renamed_field",
-            "type_changed",
-            "enum_changed",
-            "identity_changed",
-        }
-        if change.kind == "added_field" and change.to_optional is False:
-            is_breaking_field = True
-
-        if not is_breaking_field:
+        if change.field_name not in dependency_source_fields:
             continue
+        if is_field_change_breaking(change):
+            breaking_impacted.append(f"field '{change.field_name}' ({change.kind})")
+        elif change.kind in {
+            "presence_changed",
+            "nullability_changed",
+            "pii_changed",
+            "classification_changed",
+            "default_changed",
+            "constraint_changed",
+        }:
+            non_breaking_impacted.append(f"field '{change.field_name}' ({change.kind})")
 
-        if change.field_name in dependency_source_fields:
-            impacted_fields.append(f"field '{change.field_name}' ({change.kind})")
-
-    if impacted_fields:
+    if breaking_impacted:
+        all_details = [*breaking_impacted, *non_breaking_impacted]
         return ProjectionImpact(
             dep_domain_name,
             dep_proj_name,
             dep_version,
             "broken",
-            f"uses {', '.join(impacted_fields)}",
+            f"uses {', '.join(all_details)}",
+        )
+
+    if non_breaking_impacted:
+        return ProjectionImpact(
+            dep_domain_name,
+            dep_proj_name,
+            dep_version,
+            "affected",
+            f"uses {', '.join(non_breaking_impacted)}",
         )
 
     if report.status == "breaking":

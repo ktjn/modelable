@@ -25,7 +25,6 @@ _KEYWORDS = {
     "add",
     "additive",
     "aggregate",
-    "ai",
     "as",
     "asyncapi",
     "binding",

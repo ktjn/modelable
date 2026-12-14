@@ -34,7 +34,7 @@ from modelable.planner.protocol import PLAN_V1_SCHEMA
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
-    resolve_ref_type,
+    resolve_ref_key_field,
 )
 
 
@@ -91,9 +91,16 @@ def _record_schema(
 ) -> dict[str, Any]:
     avro_fields: list[dict[str, Any]] = []
     for model_field in fields:
-        field_schema = _field_schema(model_field, model_field.type, context, [name, model_field.name])
+        has_default = getattr(model_field, "default", None) is not None
+        field_schema = _field_schema(
+            model_field,
+            model_field.type,
+            context,
+            [name, model_field.name],
+            has_non_null_default=has_default,
+        )
         entry: dict[str, Any] = {"name": _avro_name(model_field.name), "type": field_schema}
-        if getattr(model_field, "default", None) is not None:
+        if has_default:
             entry["default"] = _parse_default(model_field.default, field_schema)
         elif model_field.optional or model_field.nullable:
             entry["default"] = None
@@ -107,16 +114,29 @@ def _record_schema(
     }
 
 
-def _field_schema(field: FieldDef, field_type: FieldType, context: _AvroContext, path: list[str]) -> Any:
+def _union_with_null(schema: Any, *, non_null_first: bool) -> list[Any]:
+    branches = list(schema) if isinstance(schema, list) else [schema]
+    non_null = [branch for branch in branches if branch != "null"]
+    return [*non_null, "null"] if non_null_first else ["null", *non_null]
+
+
+def _field_schema(
+    field: FieldDef,
+    field_type: FieldType,
+    context: _AvroContext,
+    path: list[str],
+    *,
+    has_non_null_default: bool = False,
+) -> Any:
     schema = _type_schema(field_type, context, path)
     if field.nullable or field.optional:
-        return ["null", schema]
+        return _union_with_null(schema, non_null_first=has_non_null_default)
     return schema
 
 
 def _type_schema(field_type: FieldType, context: _AvroContext, path: list[str]) -> Any:
     if isinstance(field_type, PrimitiveType):
-        return _primitive_schema(field_type)
+        return _primitive_schema(field_type, context)
     if isinstance(field_type, DecimalType):
         return {"type": "bytes", "logicalType": "decimal", "precision": field_type.precision, "scale": field_type.scale}
     if isinstance(field_type, FixedBinaryType):
@@ -138,14 +158,10 @@ def _type_schema(field_type: FieldType, context: _AvroContext, path: list[str]) 
         return _object_schema(field_type, context, path)
     if isinstance(field_type, RefType):
         try:
-            resolved = resolve_ref_type(field_type, context.workspace)
+            _resolved, key = resolve_ref_key_field(field_type, context.workspace)
         except LookupError:
             context.warnings.append(type_loss(f"unresolved Avro reference {field_type.target}"))
             return "string"
-        if not isinstance(resolved.version, ModelVersion):
-            context.warnings.append(type_loss(f"Avro reference target is not a model {field_type.target}"))
-            return "string"
-        key = next((item for item in resolved.version.fields if item.is_key), None)
         if key is None:
             context.warnings.append(type_loss(f"Avro reference target without a key {field_type.target}"))
             return "string"
@@ -228,17 +244,20 @@ def _named_record_schema(version: ModelVersion, context: _AvroContext, path: lis
     if name in context.named:
         return name
     context.named.add(name)
+    fields_out: list[dict[str, Any]] = []
+    for item in version.fields:
+        has_default = item.default is not None
+        item_schema = _field_schema(item, item.type, context, [*path, item.name], has_non_null_default=has_default)
+        entry: dict[str, Any] = {"name": _avro_name(item.name), "type": item_schema}
+        if has_default:
+            entry["default"] = _parse_default(item.default, item_schema)
+        elif item.optional or item.nullable:
+            entry["default"] = None
+        fields_out.append(entry)
     return {
         "type": "record",
         "name": name,
-        "fields": [
-            {
-                "name": _avro_name(item.name),
-                "type": _field_schema(item, item.type, context, [*path, item.name]),
-                **({"default": _parse_default(item.default, item.type)} if item.default is not None else {}),
-            }
-            for item in version.fields
-        ],
+        "fields": fields_out,
     }
 
 
@@ -247,21 +266,26 @@ def _object_schema(field_type: ObjectType, context: _AvroContext, path: list[str
     if name in context.named:
         return name
     context.named.add(name)
+    fields_out: list[dict[str, Any]] = []
+    for obj_field in field_type.fields:
+        has_default = obj_field.default is not None
+        item_schema = _field_schema(
+            obj_field, obj_field.type, context, [*path, obj_field.name], has_non_null_default=has_default
+        )
+        entry: dict[str, Any] = {"name": _avro_name(obj_field.name), "type": item_schema}
+        if has_default:
+            entry["default"] = _parse_default(obj_field.default, item_schema)
+        elif obj_field.optional or obj_field.nullable:
+            entry["default"] = None
+        fields_out.append(entry)
     return {
         "type": "record",
         "name": name,
-        "fields": [
-            {
-                "name": _avro_name(field.name),
-                "type": _field_schema(field, field.type, context, [*path, field.name]),
-                **({"default": _parse_default(field.default, field.type)} if field.default is not None else {}),
-            }
-            for field in field_type.fields
-        ],
+        "fields": fields_out,
     }
 
 
-def _primitive_schema(field_type: PrimitiveType) -> Any:
+def _primitive_schema(field_type: PrimitiveType, context: _AvroContext) -> Any:
     kind = field_type.kind
     if kind == "bool":
         return "boolean"
@@ -270,7 +294,11 @@ def _primitive_schema(field_type: PrimitiveType) -> Any:
     if kind in {"i64", "u64"}:
         return "long"
     if kind in {"i128", "u128"}:
-        return {"type": "fixed", "name": f"Modelable{kind.upper()}", "size": 16}
+        fixed_name = f"Modelable{kind.upper()}"
+        if fixed_name in context.named:
+            return fixed_name
+        context.named.add(fixed_name)
+        return {"type": "fixed", "name": fixed_name, "size": 16}
     if kind == "float":
         return "double"
     if kind == "binary":
@@ -282,6 +310,9 @@ def _primitive_schema(field_type: PrimitiveType) -> Any:
     if kind == "timestamp":
         return {"type": "long", "logicalType": "timestamp-millis"}
     if kind == "duration":
+        if "ModelableDuration" in context.named:
+            return "ModelableDuration"
+        context.named.add("ModelableDuration")
         return {"type": "fixed", "name": "ModelableDuration", "size": 12, "logicalType": "duration"}
     if kind == "uuid":
         return {"type": "string", "logicalType": "uuid"}
@@ -294,7 +325,7 @@ def _parse_default(value: str | None, schema: Any) -> Any:
     if value is None:
         return None
     if isinstance(schema, list):
-        schema = schema[-1]
+        schema = next((branch for branch in schema if branch != "null"), schema[0])
     if schema == "boolean":
         return value.lower() == "true"
     if isinstance(schema, str) and schema in {"int", "long", "float", "double"}:

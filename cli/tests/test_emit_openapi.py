@@ -176,7 +176,7 @@ domain catalog {
     props = artifacts[0].content["components"]["schemas"]["catalog.ProductSummary.v1"]["properties"]
 
     assert props["price"]["type"] == "string"
-    assert props["price"]["pattern"] == r"^-?\d+(\.\d+)?$"
+    assert props["price"]["pattern"] == r"^-?\d{1,8}(?:\.\d{1,2})?$"
     assert props["thumbnailHash"] == {
         "type": "string",
         "contentEncoding": "base64",

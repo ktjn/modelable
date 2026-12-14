@@ -124,22 +124,48 @@ def _lineage_enum_from_impl_lines(
         if not isinstance(field.mapping, DirectMapping):
             continue
         shape = _resolve_projection_field_shape(field, version, mdl)
-        if shape is None or shape.kind != "enum":
+        if shape is None:
             continue
+        lines.extend(
+            _emit_shape_from_impls(
+                shape,
+                src_prefix=f"{prefix}::{_snake_case(src_type_name)}",
+                src_type_name=src_type_name,
+                proj_type_name=proj_type_name,
+                src_path=[field.mapping.source_field],
+                proj_path=[field.name],
+                clickhouse_row=clickhouse_row,
+                storage_gated=False,
+                seen=seen,
+            )
+        )
+    return lines
+
+
+def _emit_shape_from_impls(
+    shape: TypeShape,
+    *,
+    src_prefix: str,
+    src_type_name: str,
+    proj_type_name: str,
+    src_path: list[str],
+    proj_path: list[str],
+    clickhouse_row: bool,
+    storage_gated: bool,
+    seen: set[tuple[str, str]],
+) -> list[str]:
+    lines: list[str] = []
+    if shape.kind == "enum":
         if clickhouse_row:
-            # ClickHouse-bound enum fields are forced to String at the struct
-            # definition site (clickhouse-rs 0.15 panics on
-            # serialize_unit_variant for typed enums); no target enum type
-            # exists for this field to convert into.
-            continue
-        src_enum = _nested_type_name(src_type_name, [field.mapping.source_field])
-        proj_enum = _nested_type_name(proj_type_name, [field.name])
+            return lines
+        src_enum = _nested_type_name(src_type_name, src_path)
+        proj_enum = _nested_type_name(proj_type_name, proj_path)
         key = (src_enum, proj_enum)
         if key in seen:
-            continue
+            return lines
         seen.add(key)
         lines.append("")
-        lines.append(f"use {prefix}::{_snake_case(src_type_name)}::{src_enum};")
+        lines.append(f"use {src_prefix}::{src_enum};")
         lines.append(f"impl From<{src_enum}> for {proj_enum} {{")
         lines.append(f"    fn from(src: {src_enum}) -> Self {{")
         lines.append("        match src {")
@@ -147,7 +173,82 @@ def _lineage_enum_from_impl_lines(
             member = _enum_member_name(raw_v)
             lines.append(f"            {src_enum}::{member} => {proj_enum}::{member},")
         lines += ["        }", "    }", "}"]
+        return lines
+    if shape.kind == "array" and shape.element is not None:
+        return _emit_shape_from_impls(
+            shape.element,
+            src_prefix=src_prefix,
+            src_type_name=src_type_name,
+            proj_type_name=proj_type_name,
+            src_path=[*src_path, "Item"],
+            proj_path=[*proj_path, "Item"],
+            clickhouse_row=clickhouse_row,
+            storage_gated=storage_gated,
+            seen=seen,
+        )
+    if shape.kind == "map" and shape.value is not None:
+        return _emit_shape_from_impls(
+            shape.value,
+            src_prefix=src_prefix,
+            src_type_name=src_type_name,
+            proj_type_name=proj_type_name,
+            src_path=[*src_path, "Value"],
+            proj_path=[*proj_path, "Value"],
+            clickhouse_row=clickhouse_row,
+            storage_gated=storage_gated,
+            seen=seen,
+        )
+    if shape.kind == "object":
+        for child in shape.fields:
+            lines.extend(
+                _emit_shape_from_impls(
+                    child.shape,
+                    src_prefix=src_prefix,
+                    src_type_name=src_type_name,
+                    proj_type_name=proj_type_name,
+                    src_path=[*src_path, child.name],
+                    proj_path=[*proj_path, child.name],
+                    clickhouse_row=clickhouse_row,
+                    storage_gated=storage_gated,
+                    seen=seen,
+                )
+            )
+        src_obj = _nested_type_name(src_type_name, src_path)
+        proj_obj = _nested_type_name(proj_type_name, proj_path)
+        key = (src_obj, proj_obj)
+        if key not in seen:
+            seen.add(key)
+            lines.append("")
+            if storage_gated:
+                lines.append('#[cfg(feature = "storage")]')
+            lines.append(f"use {src_prefix}::{src_obj};")
+            if storage_gated:
+                lines.append('#[cfg(feature = "storage")]')
+            lines.append("#[allow(clippy::useless_conversion)]")
+            lines.append(f"impl From<{src_obj}> for {proj_obj} {{")
+            lines.append(f"    fn from(src: {src_obj}) -> Self {{")
+            lines.append("        Self {")
+            for child in shape.fields:
+                c_name = _field_name(child.name)
+                lines.append(f"            {c_name}: {_direct_field_conversion_expr(child.name, child.shape)},")
+            lines += ["        }", "    }", "}"]
     return lines
+
+
+def _direct_field_conversion_expr(field_name: str, shape: TypeShape) -> str:
+    src_name = _field_name(field_name)
+    is_opt = shape.optional or shape.nullable
+    if shape.kind == "object":
+        return f"src.{src_name}.map(Into::into)" if is_opt else f"src.{src_name}.into()"
+    if shape.kind == "array" and shape.element is not None and _shape_involves_object(shape.element):
+        if is_opt:
+            return f"src.{src_name}.map(|items| items.into_iter().map(Into::into).collect())"
+        return f"src.{src_name}.into_iter().map(Into::into).collect()"
+    if shape.kind == "map" and shape.value is not None and _shape_involves_object(shape.value):
+        if is_opt:
+            return f"src.{src_name}.map(|entries| entries.into_iter().map(|(k, v)| (k, v.into())).collect())"
+        return f"src.{src_name}.into_iter().map(|(k, v)| (k, v.into())).collect()"
+    return f"src.{src_name}.into()"
 
 
 def emit_rust(
@@ -1135,7 +1236,7 @@ def _emit_model(
         temporal=temporal_crates,
         extra_uses=use_statements,
     )
-    lines.extend(_render_temporal_serde_helpers(field_specs))
+    lines.extend(_render_temporal_serde_helpers(field_specs, nested_definitions))
     lines.extend(_render_struct_definition(type_name, field_specs))
     lines.extend(
         _render_schema_identity_impl(
@@ -1245,7 +1346,9 @@ def _emit_projection(
                 named_type_map=named_type_map,
             )
         optional = field_shape.optional or field_shape.nullable
-        serde_attrs = _serde_attrs_for_field(wire, field_shape, clickhouse=clickhouse_row)
+        serde_attrs = _serde_attrs_for_field(
+            wire, field_shape, clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing
+        )
         merged_json_wire = {**version.wire_targets(), **wire}
         json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire)
         if storage_gated and json_name_attrs and getattr(merged_json_wire.get("json"), "field_case", None) is None:
@@ -1287,7 +1390,7 @@ def _emit_projection(
         temporal=temporal_crates,
         extra_uses=use_statements,
     )
-    lines.extend(_render_temporal_serde_helpers(field_specs))
+    lines.extend(_render_temporal_serde_helpers(field_specs, nested_definitions))
     lines.extend(
         _render_struct_definition(type_name, field_specs, extra_derives=extra_derives, storage_gated=storage_gated)
     )
@@ -1554,7 +1657,9 @@ def _emit_from_impl(
                     f"            {rust_name}: serde_json::to_string(&src.{src_rust_name}).unwrap_or_default(),"
                 )
             elif field_shape is not None and _shape_involves_object(field_shape):
-                lines.append(f"            {rust_name}: Default::default(), // nested struct — provide manual impl")
+                lines.append(
+                    f"            {rust_name}: {_direct_field_conversion_expr(proj_field.mapping.source_field, field_shape)},"
+                )
             else:
                 lines.append(f"            {rust_name}: src.{src_rust_name}.into(),")
         else:
@@ -1602,6 +1707,15 @@ def _serde_attrs_for_field(wire: dict[str, WireTargetHint], shape: TypeShape, *,
         ch_hint = wire.get("clickhouse")
         if ch_hint is not None and getattr(ch_hint, "encoding", None) == "uuid":
             return ['#[serde(with = "clickhouse::serde::uuid")]']
+    json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    if (
+        not clickhouse
+        and not has_type_override
+        and json_encoding != "number"
+        and shape.kind == "primitive"
+        and shape.ref in {"i64", "u64", "i128", "u128"}
+    ):
+        return [f'#[serde(with = "modelable_json_str{suffix}")]']
     return []
 
 
@@ -1662,14 +1776,71 @@ def _temporal_crates(field_specs: list[_FieldSpec], nested_definitions: dict[str
     return crates
 
 
-def _render_temporal_serde_helpers(field_specs: list[_FieldSpec]) -> list[str]:
+def _render_temporal_serde_helpers(
+    field_specs: list[_FieldSpec],
+    nested_definitions: dict[str, list[str]] | None = None,
+) -> list[str]:
     """Render in-file serde helper modules the field attributes refer to."""
-    attrs = " ".join(attr for spec in field_specs for attr in spec.serde_attrs)
-    return _render_temporal_serde_helpers_for(attrs)
+    parts = [attr for spec in field_specs for attr in spec.serde_attrs]
+    for lines in (nested_definitions or {}).values():
+        parts.extend(lines)
+    return _render_temporal_serde_helpers_for(" ".join(parts))
+
+
+def _render_json_str_serde_module() -> list[str]:
+    return [
+        "mod modelable_json_str {",
+        "    use serde::{Deserialize, Deserializer, Serializer};",
+        "    use std::fmt::Display;",
+        "    use std::str::FromStr;",
+        "",
+        "    pub fn serialize<T: Display, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {",
+        "        serializer.serialize_str(&value.to_string())",
+        "    }",
+        "",
+        "    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>",
+        "    where",
+        "        T: FromStr,",
+        "        T::Err: Display,",
+        "        D: Deserializer<'de>,",
+        "    {",
+        "        let s = String::deserialize(deserializer)?;",
+        "        T::from_str(&s).map_err(serde::de::Error::custom)",
+        "    }",
+        "",
+        "    #[allow(dead_code)]",
+        "    pub mod option {",
+        "        use super::*;",
+        "",
+        "        pub fn serialize<T: Display, S: Serializer>(",
+        "            value: &Option<T>,",
+        "            serializer: S,",
+        "        ) -> Result<S::Ok, S::Error> {",
+        "            match value {",
+        "                Some(v) => serializer.serialize_str(&v.to_string()),",
+        "                None => serializer.serialize_none(),",
+        "            }",
+        "        }",
+        "",
+        "        pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>",
+        "        where",
+        "            T: FromStr,",
+        "            T::Err: Display,",
+        "            D: Deserializer<'de>,",
+        "        {",
+        "            let opt = Option::<String>::deserialize(deserializer)?;",
+        "            opt.map(|s| T::from_str(&s).map_err(serde::de::Error::custom)).transpose()",
+        "        }",
+        "    }",
+        "}",
+        "",
+    ]
 
 
 def _render_temporal_serde_helpers_for(attrs: str) -> list[str]:
     lines: list[str] = []
+    if "modelable_json_str" in attrs:
+        lines.extend(_render_json_str_serde_module())
     if "modelable_duration" in attrs:
         lines.extend(_render_duration_serde_module())
     for name, source in current_backend().serde_helper_items.items():
@@ -1970,11 +2141,72 @@ def _render_struct_definition(
     return lines
 
 
+_RUST_RAW_KEYWORDS = frozenset(
+    {
+        "abstract",
+        "as",
+        "async",
+        "await",
+        "become",
+        "box",
+        "break",
+        "const",
+        "continue",
+        "do",
+        "dyn",
+        "else",
+        "enum",
+        "extern",
+        "false",
+        "final",
+        "fn",
+        "for",
+        "gen",
+        "if",
+        "impl",
+        "in",
+        "let",
+        "loop",
+        "macro",
+        "match",
+        "mod",
+        "move",
+        "mut",
+        "override",
+        "priv",
+        "pub",
+        "ref",
+        "return",
+        "static",
+        "struct",
+        "trait",
+        "true",
+        "try",
+        "type",
+        "typeof",
+        "unsafe",
+        "unsized",
+        "use",
+        "virtual",
+        "where",
+        "while",
+        "yield",
+    }
+)
+_RUST_PATH_KEYWORDS = frozenset({"crate", "self", "super", "Self"})
+
+
 def _field_name(value: str) -> str:
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
     text = re.sub(r"[^A-Za-z0-9]+", "_", text)
-    text = text.strip("_").lower()
-    return text or "field"
+    text = text.strip("_").lower() or "field"
+    if text in _RUST_PATH_KEYWORDS:
+        return f"{text}_"
+    if text in _RUST_RAW_KEYWORDS:
+        return f"r#{text}"
+    if text[0].isdigit():
+        return f"_{text}"
+    return text
 
 
 def _enum_member_name(value: str) -> str:
@@ -2241,7 +2473,9 @@ def _field_specs_from_model_fields(
 ) -> list[_FieldSpec]:
     specs: list[_FieldSpec] = []
     for index, field in enumerate(fields):
-        shape = TypeShape.from_field_type(field.type, optional=field.optional)
+        shape = TypeShape.from_field_type(
+            field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
+        )
         wire = field.wire_targets()
         annotation = _shape_annotation(
             shape,
@@ -2253,7 +2487,7 @@ def _field_specs_from_model_fields(
             named_type_map=named_type_map,
         )
         is_optional = shape.optional or shape.nullable
-        serde_attrs = _serde_attrs_for_field(wire, shape)
+        serde_attrs = _serde_attrs_for_field(wire, shape, clickhouse=suppress_skip_serializing)
         serde_attrs = [*_serde_json_name_attrs(field.name, {**(declaration_wire or {}), **wire}), *serde_attrs]
         # Optional arrays use Vec<T> + #[serde(default)] — Option<Vec<T>> forces unwrap before iteration.
         if is_optional and shape.kind == "array":
@@ -2485,7 +2719,9 @@ def _resolve_projection_field_shape(
     source_mv = resolved.version
     for src_field in source_mv.fields:
         if isinstance(src_field, FieldDef) and src_field.name == field.mapping.source_field:
-            return TypeShape.from_field_type(src_field.type, optional=src_field.optional)
+            return TypeShape.from_field_type(
+                src_field.type, optional=src_field.optional, nullable=getattr(src_field, "nullable", False)
+            )
     return None
 
 

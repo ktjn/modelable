@@ -944,21 +944,6 @@ workspace {
 }
 ```
 
-### 4.1.1 Workspace-level AI configuration
-
-LLM-backed CLI commands may read optional AI defaults from `workspace.mdl`. Command flags and environment variables take precedence over this block.
-
-```mdl
-workspace "commerce-platform" {
-  ai {
-    provider: "anthropic"
-    model:    "claude-opus-4-7"
-  }
-}
-```
-
-The `ai` block is authoring configuration only. It does not affect published model or projection semantics, and changing it does not require new model or projection versions.
-
 ### 4.2 Per-domain override
 
 ```mdl
@@ -1006,7 +991,7 @@ Bindings wire a model to a specific runtime instance. They are separate from out
 binding customer-postgres {
   model: customer.Customer @ 2
   adapter: postgres
-  table: customers
+  table: "customers"
   fields: {
     customerId -> customer_id
     legalName  -> legal_name

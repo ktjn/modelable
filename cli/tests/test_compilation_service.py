@@ -798,7 +798,7 @@ def test_preview_classifies_registry_as_binary_and_reports_new_registry_ids(tmp_
     assert registry.before_text is None
     assert registry.after_text is None
     assert registry.diff_text is None
-    assert pending.registry_id_changes == (compilation.RegistryIdChange("platform.SchemaId", 1),)
+    assert pending.registry_id_changes == (compilation.RegistryIdChange("platform.SchemaId", 69558852),)
 
 
 def test_preview_classifies_descriptor_as_binary(
@@ -1332,7 +1332,6 @@ domain orders {
         ("rust", "multi_language_target.mdl", "*.rs"),
         ("go", "multi_language_target.mdl", "*.go"),
         ("dbt-yaml", "sql_and_dbt_targets.mdl", "*.yml"),
-        ("fhir-profile", "fhir_patient_profile.mdl", "*.json"),
         ("openmetadata", "governance_export_model.mdl", "*.json"),
         ("openlineage", "governance_export_model.mdl", "*.json"),
         ("odcs", "governance_export_model.mdl", "*.yaml"),

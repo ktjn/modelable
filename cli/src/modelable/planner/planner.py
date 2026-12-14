@@ -7,6 +7,7 @@ from modelable.parser.ir import (
     AnnPii,
     AnnServer,
     AutoProjectionTarget,
+    ClassificationLevel,
     DirectMapping,
     DomainDef,
     FieldDef,
@@ -119,6 +120,18 @@ def _is_excluded(field: FieldDef, target: AutoProjectionTarget) -> bool:
     # Implicit request exclusion: @server fields are excluded from request models
     if target.kind == "request" and _has_annotation(field, AnnServer):
         return True
+
+    # Fail-closed public exposure default: @pii and confidential+ fields are excluded
+    # from reply and event projections unless manually modeled with explicit grants.
+    if target.kind in {"reply", "event"}:
+        if _has_annotation(field, AnnPii):
+            return True
+        if field.classification in {
+            ClassificationLevel.confidential,
+            ClassificationLevel.restricted,
+            ClassificationLevel.secret,
+        }:
+            return True
 
     # Check excluded annotations
     return any(annotation_matches(field, ann) for ann in target.excluded_annotations)

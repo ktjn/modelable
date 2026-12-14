@@ -10,15 +10,11 @@ from modelable.commands.config import register_config_commands
 from modelable.commands.consequence import register_consequence_commands
 from modelable.commands.create import register_create_commands
 from modelable.commands.diff import register_diff_commands
-from modelable.commands.docs_ask import register_docs_ask_commands
-from modelable.commands.docs_eval import register_docs_eval_commands
-from modelable.commands.docs_index import register_docs_index_commands
 from modelable.commands.doctor import register_doctor_commands
 from modelable.commands.extension import register_extension_commands
 from modelable.commands.extract_enum import register_extract_enum_commands
 from modelable.commands.graph import register_graph_commands
 from modelable.commands.impact import register_impact_commands
-from modelable.commands.llm import register_llm_commands
 from modelable.commands.lsp import register_lsp_commands
 from modelable.commands.package import register_package_commands
 from modelable.commands.plan import register_plan_commands
@@ -50,11 +46,8 @@ register_consequence_commands(cli)
 register_config_commands(cli)
 register_create_commands(cli)
 register_diff_commands(cli)
-register_docs_index_commands(cli)
 register_doctor_commands(cli)
 register_extension_commands(cli)
-register_docs_eval_commands(cli)
-register_docs_ask_commands(cli)
 register_extract_enum_commands(cli)
 register_graph_commands(cli)
 register_impact_commands(cli)
@@ -62,7 +55,6 @@ register_package_commands(cli)
 register_plan_commands(cli)
 register_query_commands(cli)
 register_lsp_commands(cli)
-register_llm_commands(cli)
 register_codegen_commands(cli)
 register_scenario_commands(cli)
 register_registry_commands(cli)

@@ -99,6 +99,32 @@ def _is_scalar_max_min(expression: str, match: re.Match[str]) -> bool:
     return False
 
 
+_VALID_DOMAIN_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+_RUST_WIRE_PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*(?:\s*<.*>)?$")
+
+
+def _is_safe_rust_wire_type(value: str) -> bool:
+    """Validate that a @wire(rust.type: ...) string is a single Rust type path/generic without code injection."""
+    text = value.strip()
+    if not text or text != value:
+        return False
+    if any(forbidden in text for forbidden in ("\n", "\r", ";", "{", "}", '"', "'", "\\", "//", "/*", "*/", "=")):
+        return False
+    depth = 0
+    for ch in text:
+        if ch in "<([":
+            depth += 1
+        elif ch in ">)]":
+            depth -= 1
+            if depth < 0:
+                return False
+        elif ch == "," and depth == 0:
+            return False
+    if depth != 0:
+        return False
+    return bool(_RUST_WIRE_PATH_RE.fullmatch(text))
+
+
 def validate(mdl: MdlFile) -> list[str]:
     """Return semantic validation errors. An empty list means the file is valid."""
     return [diagnostic.message for diagnostic in validate_diagnostics(mdl)]
@@ -107,6 +133,14 @@ def validate(mdl: MdlFile) -> list[str]:
 def validate_diagnostics(mdl: MdlFile, path: str | Path | None = None) -> list[Diagnostic]:
     diagnostics: list[Diagnostic] = []
     for domain in mdl.domains:
+        if not _VALID_DOMAIN_NAME_RE.fullmatch(domain.name):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"domain '{domain.name}' must be a valid identifier without path separators or traversal segments",
+                    path,
+                )
+            )
         if not domain.owner:
             diagnostics.append(
                 _diag(
@@ -643,6 +677,8 @@ def _validate_semantic_wire(
                 diagnostics.append(
                     _diag("SEM", f"{label} only supports rust.type on int and temporal underlying types", path)
                 )
+            elif not _is_safe_rust_wire_type(hint.type):
+                diagnostics.append(_diag("SEM", f"{label} has unsafe or invalid rust.type {hint.type!r}", path))
 
 
 def _validate_semantic_types(
@@ -1044,6 +1080,14 @@ def _validate_rust_wire_hint(
                 path,
             )
         )
+    if hint.type is not None and not _is_safe_rust_wire_type(hint.type):
+        diagnostics.append(
+            _diag(
+                "SEM",
+                f"{fqn}: field '{label}' has unsafe or invalid rust.type {hint.type!r}",
+                path,
+            )
+        )
     if hint.case is not None and hint.case not in _VALID_RUST_CASE_VALUES:
         diagnostics.append(
             _diag(
@@ -1138,8 +1182,16 @@ def _resolve_projection_field_type(
 
 
 def _resolve_field_type_from_version(
-    mdl: MdlFile, version: ModelVersion | ProjectionVersion, field_name: str
+    mdl: MdlFile,
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    *,
+    visited: frozenset[tuple[int, str]] = frozenset(),
 ) -> FieldType | None:
+    visit_key = (id(version), field_name)
+    if visit_key in visited:
+        return None
+    next_visited = visited | {visit_key}
     if hasattr(version, "fields"):
         field = next((item for item in version.fields if item.name == field_name), None)
         if field is None:
@@ -1160,7 +1212,7 @@ def _resolve_field_type_from_version(
             resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", version.source.version)
         except LookupError:
             return None
-        return _resolve_field_type_from_version(mdl, resolved.version, mapping.source_field)
+        return _resolve_field_type_from_version(mdl, resolved.version, mapping.source_field, visited=next_visited)
     return None
 
 
@@ -1347,6 +1399,22 @@ def validate_ref_type_field(
                 )
             )
             continue
+
+        if "." in fqn:
+            source_domain = fqn.split(".", 1)[0]
+            target_domain = ref_type.target.split(".", 1)[0]
+            if source_domain != target_domain and isinstance(resolved.version, ModelVersion):
+                diagnostics.append(
+                    _diag(
+                        "SEM",
+                        (
+                            f"{fqn}: field '{field.name}' has cross-domain ref<{ref_type.target}> targeting "
+                            f"internal model '{ref_type.target}'; reference a published projection contract instead"
+                        ),
+                        path,
+                    )
+                )
+                continue
 
         if (
             isinstance(resolved.version, ModelVersion)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -31,19 +32,20 @@ def emit_go_projection_plan(
     imports: set[str] = set()
     names = named_types or {}
     warnings: list[str] = []
-    field_specs: list[tuple[int, str, str, bool]] = []
+    field_specs: list[tuple[int, str, str, bool, bool]] = []
 
-    for index, field in enumerate(_mappings(document.get("fields"))):
+    for field in _mappings(document.get("fields")):
         name = _string(field, "name")
         field_type = _source_type(document, field)
-        optional = field.get("optional") is True or field.get("nullable") is True
+        is_optional = field.get("optional") is True
+        is_nullable = field.get("nullable") is True
         if field_type is None:
             warnings.append(type_loss(f"{domain}.{projection}.{name}"))
-            field_specs.append((index, name, "any", False))
+            field_specs.append((len(field_specs), name, "any", False, False))
             continue
         annotation = _annotation(
             field_type,
-            optional=optional,
+            optional=is_optional or is_nullable,
             owner_type=type_name,
             path=[name],
             definitions=definitions,
@@ -53,7 +55,8 @@ def emit_go_projection_plan(
             current_domain=domain,
             module_name=module_name,
         )
-        field_specs.append((index, name, annotation, optional))
+        as_string = _plan_field_needs_json_string_tag(field_type, field)
+        field_specs.append((len(field_specs), name, annotation, is_optional, as_string))
 
     lines = _header_lines(package_name(domain, separator="_"), imports)
     lines.extend(_render_struct_definition(type_name, field_specs))
@@ -171,16 +174,17 @@ def _base_annotation(
     if kind == "object":
         nested_name = _nested_type_name(owner_type, path)
         if nested_name not in definitions:
-            specs: list[tuple[int, str, str, bool]] = []
+            specs: list[tuple[int, str, str, bool, bool]] = []
             for index, field in enumerate(_mappings(field_type.get("fields"))):
                 name = _string(field, "name")
                 nested_type = field.get("type")
-                nested_optional = field.get("optional") is True or field.get("nullable") is True
+                nested_optional = field.get("optional") is True
+                nested_nullable = field.get("nullable") is True
                 annotation = "any"
                 if isinstance(nested_type, dict):
                     annotation = _annotation(
                         nested_type,
-                        optional=nested_optional,
+                        optional=nested_optional or nested_nullable,
                         owner_type=owner_type,
                         path=[*path, name],
                         definitions=definitions,
@@ -190,7 +194,8 @@ def _base_annotation(
                         current_domain=current_domain,
                         module_name=module_name,
                     )
-                specs.append((index, name, annotation, nested_optional))
+                as_string = isinstance(nested_type, dict) and _plan_field_needs_json_string_tag(nested_type, field)
+                specs.append((index, name, annotation, nested_optional, as_string))
             definitions[nested_name] = _render_struct_definition(nested_name, specs)
         return nested_name
     return "any"
@@ -244,19 +249,45 @@ def _header_lines(package: str, imports: set[str]) -> list[str]:
     return lines
 
 
-def _render_struct_definition(type_name: str, field_specs: list[tuple[int, str, str, bool]]) -> list[str]:
+def _render_struct_definition(
+    type_name: str, field_specs: Sequence[tuple[int, str, str, bool] | tuple[int, str, str, bool, bool]]
+) -> list[str]:
     lines = [f"type {type_name} struct {{"]
     if not field_specs:
         lines.append("}")
         return lines
-    for _, name, annotation, optional in sorted(field_specs, key=lambda item: (item[3], item[0])):
-        lines.append(f"    {_pascalize(name, fallback='Field')} {annotation} {_json_tag(name, optional)}")
+    for spec in sorted(field_specs, key=lambda item: (item[3], item[0])):
+        _, name, annotation, optional = spec[:4]
+        as_string = spec[4] if len(spec) > 4 else False
+        lines.append(
+            f"    {_pascalize(name, fallback='Field')} {annotation} {_json_tag(name, optional, as_string=as_string)}"
+        )
     lines.append("}")
     return lines
 
 
-def _json_tag(name: str, optional: bool) -> str:
-    return f'`json:"{name}{",omitempty" if optional else ""}"`'
+def _json_tag(name: str, optional: bool, *, as_string: bool = False) -> str:
+    parts = [name]
+    if optional:
+        parts.append("omitempty")
+    if as_string:
+        parts.append("string")
+    return f'`json:"{",".join(parts)}"`'
+
+
+def _plan_field_needs_json_string_tag(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+    encoding = None
+    for ann in _mappings(field.get("annotations")):
+        if ann.get("kind") == "wire":
+            targets = ann.get("targets")
+            if isinstance(targets, dict) and isinstance(targets.get("json"), dict):
+                encoding = targets["json"].get("encoding")
+    if encoding == "number":
+        return False
+    kind = field_type.get("kind")
+    if kind in {"i64", "u64"} or (kind == "primitive" and field_type.get("type") in {"i64", "u64"}):
+        return True
+    return encoding == "string" and (kind == "int" or field_type.get("type") == "int")
 
 
 def _module_path(domain: str, type_name: str) -> Path:

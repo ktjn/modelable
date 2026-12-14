@@ -256,12 +256,12 @@ domain types {
     assert 'A uint8 `json:"a"`' in art.content
     assert 'B uint16 `json:"b"`' in art.content
     assert 'C uint32 `json:"c"`' in art.content
-    assert 'D uint64 `json:"d"`' in art.content
+    assert 'D uint64 `json:"d,string"`' in art.content
     assert 'E [16]byte `json:"e"`' in art.content
     assert 'F int8 `json:"f"`' in art.content
     assert 'G int16 `json:"g"`' in art.content
     assert 'H int32 `json:"h"`' in art.content
-    assert 'I int64 `json:"i"`' in art.content
+    assert 'I int64 `json:"i,string"`' in art.content
     assert 'J [16]byte `json:"j"`' in art.content
     assert len(art.warnings) == 2
     assert any("TypesWidthsV1.e" in warning for warning in art.warnings)

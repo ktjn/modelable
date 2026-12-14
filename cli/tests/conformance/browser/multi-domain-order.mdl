@@ -3,7 +3,7 @@ domain sales {
 
   entity Order @ 1 (additive) {
     @key orderId: uuid
-    customer: ref<customer.Customer>
+    customer: ref<customer.CustomerReply @ 1>
     total: decimal(12, 2)
   }
 }

@@ -13,6 +13,7 @@ def test_build_por_reference_is_unsigned_and_deterministic():
         "model": "customer.Customer.v1",
         "issuer": DEFAULT_POR_ISSUER,
         "issuedAt": "1970-01-01T00:00:00Z",
+        "verified": False,
     }
 
 
@@ -23,6 +24,7 @@ def test_build_por_record_omits_signature_by_default():
         "model": "customer.Customer.v1",
         "issuer": DEFAULT_POR_ISSUER,
         "issuedAt": "1970-01-01T00:00:00Z",
+        "verified": False,
     }
 
 
@@ -56,4 +58,5 @@ domain customer {
         "model": "customer.Customer.v1",
         "issuer": DEFAULT_POR_ISSUER,
         "issuedAt": "1970-01-01T00:00:00Z",
+        "verified": False,
     }

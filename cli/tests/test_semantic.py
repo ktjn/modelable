@@ -805,24 +805,21 @@ def test_ref_type_requires_identity_bearing_model(tmp_path):
     source = tmp_path / "model.mdl"
     source.write_text(
         """
-    domain foundation {
+    domain billing {
       owner: "test-team"
       value Address @ 1 (additive) {
         street: string
       }
-    }
-    domain billing {
-      owner: "test-team"
       entity Invoice @ 1 (additive) {
         @key invoiceId: uuid
-        address: ref<foundation.Address @ 1>
+        address: ref<billing.Address @ 1>
       }
     }
     """
     )
     workspace = load_workspace(source)
     assert any(
-        "ref<foundation.Address" in error.message and "identity" in error.message.lower() for error in workspace.errors
+        "ref<billing.Address" in error.message and "identity" in error.message.lower() for error in workspace.errors
     )
 
 
@@ -1012,6 +1009,9 @@ def test_ref_across_source_files_resolves_correctly():
           entity Customer @ 1 (additive) {
             @key customerId: uuid
           }
+          auto projections Customer @ 1 {
+            reply
+          }
         }
         """,
     )
@@ -1023,7 +1023,7 @@ def test_ref_across_source_files_resolves_correctly():
           owner: "test-team"
           entity Order @ 1 (additive) {
             @key orderId: uuid
-            customerRef: ref<customer.Customer @ 1>
+            customerRef: ref<customer.CustomerReply @ 1>
           }
         }
         """,

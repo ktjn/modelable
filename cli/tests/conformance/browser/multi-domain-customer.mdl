@@ -5,4 +5,8 @@ domain customer {
     @key customerId: uuid
     displayName: string
   }
+
+  auto projections Customer @ 1 {
+    reply
+  }
 }

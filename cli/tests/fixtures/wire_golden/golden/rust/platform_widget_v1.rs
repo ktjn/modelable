@@ -3,6 +3,51 @@
 // requires: uuid (https://docs.rs/uuid)
 use std::collections::HashMap;
 
+mod modelable_json_str {
+    use serde::{Deserialize, Deserializer, Serializer};
+    use std::fmt::Display;
+    use std::str::FromStr;
+
+    pub fn serialize<T: Display, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&value.to_string())
+    }
+
+    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>
+    where
+        T: FromStr,
+        T::Err: Display,
+        D: Deserializer<'de>,
+    {
+        let s = String::deserialize(deserializer)?;
+        T::from_str(&s).map_err(serde::de::Error::custom)
+    }
+
+    #[allow(dead_code)]
+    pub mod option {
+        use super::*;
+
+        pub fn serialize<T: Display, S: Serializer>(
+            value: &Option<T>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            match value {
+                Some(v) => serializer.serialize_str(&v.to_string()),
+                None => serializer.serialize_none(),
+            }
+        }
+
+        pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
+        where
+            T: FromStr,
+            T::Err: Display,
+            D: Deserializer<'de>,
+        {
+            let opt = Option::<String>::deserialize(deserializer)?;
+            opt.map(|s| T::from_str(&s).map_err(serde::de::Error::custom)).transpose()
+        }
+    }
+}
+
 
 mod modelable_duration {
     use serde::{Deserialize, Deserializer, Serializer};
@@ -108,8 +153,10 @@ pub struct PlatformWidgetV1 {
     #[serde(rename = "bigCount")]
     pub big_count: u32,
     #[serde(rename = "hugeCount")]
+    #[serde(with = "modelable_json_str")]
     pub huge_count: u64,
     #[serde(rename = "massiveCount")]
+    #[serde(with = "modelable_json_str")]
     pub massive_count: u128,
     #[serde(rename = "smallDelta")]
     pub small_delta: i8,
@@ -118,8 +165,10 @@ pub struct PlatformWidgetV1 {
     #[serde(rename = "bigDelta")]
     pub big_delta: i32,
     #[serde(rename = "hugeDelta")]
+    #[serde(with = "modelable_json_str")]
     pub huge_delta: i64,
     #[serde(rename = "massiveDelta")]
+    #[serde(with = "modelable_json_str")]
     pub massive_delta: i128,
     pub status: PlatformWidgetV1Status,
     pub tags: Vec<String>,
@@ -129,10 +178,10 @@ pub struct PlatformWidgetV1 {
 impl PlatformWidgetV1 {
     pub const SCHEMA_VERSION: u32 = 1;
     pub const SCHEMA_CONTENT_SIGNATURE: [u8; 32] = [
-        0xa2, 0x8c, 0xd9, 0x0f, 0x00, 0x00, 0xd0, 0x7b,
-        0x90, 0xab, 0x69, 0xe1, 0xf0, 0x8d, 0xf4, 0x25,
-        0x6f, 0x6f, 0x56, 0x6a, 0x75, 0x4f, 0xb0, 0xa0,
-        0xbb, 0x1d, 0x96, 0x32, 0xb7, 0xd7, 0x5b, 0xe7,
+        0x45, 0xdd, 0x1d, 0xd4, 0xe5, 0xc9, 0xf4, 0xbe,
+        0x0b, 0xa1, 0xc2, 0xef, 0xf5, 0x6b, 0x78, 0xbf,
+        0x5f, 0x87, 0xc8, 0xaa, 0x0d, 0xf1, 0x39, 0xe6,
+        0x58, 0x05, 0xe0, 0x3b, 0x97, 0xe2, 0x39, 0x71,
     ];
 }
 

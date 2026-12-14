@@ -7,7 +7,13 @@ from typing import Any
 import yaml
 
 from modelable.compat.checker import CompatibilityReport
-from modelable.compat.diff import FieldChange, ProjectionChange, describe_field_change, is_field_change_breaking
+from modelable.compat.diff import (
+    FieldChange,
+    ProjectionChange,
+    describe_field_change,
+    is_field_change_breaking,
+    is_field_change_forward_breaking,
+)
 from modelable.emitters.base import EmittedArtifact
 
 PASSING_STATUSES = {"wire_compatible", "read_compatible"}
@@ -68,6 +74,8 @@ class TargetCompatibilityReport:
 def compare_protobuf_manifests(
     old_artifacts: list[EmittedArtifact],
     new_artifacts: list[EmittedArtifact],
+    *,
+    direction: str = "backward",
 ) -> TargetCompatibilityReport:
     """Compare emitted protobuf schema manifests for wire compatibility."""
     findings: list[TargetCompatibilityFinding] = []
@@ -89,7 +97,7 @@ def compare_protobuf_manifests(
                 )
             )
             continue
-        findings.extend(_compare_schema(ref, old_schema, new_schema))
+        findings.extend(_compare_schema(ref, old_schema, new_schema, direction=direction))
         findings.extend(_compare_descriptor(ref, old_schema.get("descriptor"), new_schema.get("descriptor")))
 
     status, severity = _worst(findings, default_status="wire_compatible")
@@ -303,6 +311,8 @@ def compare_openapi_artifacts(
 def compare_avro_artifacts(
     old_artifacts: list[EmittedArtifact],
     new_artifacts: list[EmittedArtifact],
+    *,
+    direction: str = "backward",
 ) -> TargetCompatibilityReport:
     """Compare Avro record schemas using the shared target finding vocabulary."""
     findings: list[TargetCompatibilityFinding] = []
@@ -317,7 +327,7 @@ def compare_avro_artifacts(
         if new_schema is None:
             findings.append(_finding("schema_removed", "breaking", ref, "Avro schema was removed"))
             continue
-        findings.extend(_compare_avro_schema(ref, old_schema, new_schema))
+        findings.extend(_compare_avro_schema(ref, old_schema, new_schema, direction=direction))
 
     status, severity = _worst(findings, default_status="read_compatible")
     return TargetCompatibilityReport(target="avro", status=status, severity=severity, findings=findings)
@@ -326,6 +336,8 @@ def compare_avro_artifacts(
 def compare_json_schema_artifacts(
     old_artifacts: list[EmittedArtifact],
     new_artifacts: list[EmittedArtifact],
+    *,
+    direction: str = "backward",
 ) -> TargetCompatibilityReport:
     """Compare emitted JSON Schema documents for source compatibility."""
     findings: list[TargetCompatibilityFinding] = []
@@ -344,7 +356,7 @@ def compare_json_schema_artifacts(
                 )
             )
             continue
-        findings.extend(_compare_json_schema(ref, old_schema, new_schema))
+        findings.extend(_compare_json_schema(ref, old_schema, new_schema, direction=direction))
 
     status, severity = _worst(findings, default_status="read_compatible")
     return TargetCompatibilityReport(target="json-schema", status=status, severity=severity, findings=findings)
@@ -393,28 +405,6 @@ def compare_sql_artifacts(
     return TargetCompatibilityReport(target=target, status=status, severity=severity, findings=findings)
 
 
-def compare_fhir_artifacts(
-    old_artifacts: list[EmittedArtifact],
-    new_artifacts: list[EmittedArtifact],
-) -> TargetCompatibilityReport:
-    """Compare FHIR StructureDefinitions for profile compatibility."""
-    findings: list[TargetCompatibilityFinding] = []
-    old_profiles = _fhir_entries(old_artifacts)
-    new_profiles = _fhir_entries(new_artifacts)
-    for ref in sorted(set(old_profiles) | set(new_profiles)):
-        old_profile = old_profiles.get(ref)
-        new_profile = new_profiles.get(ref)
-        if old_profile is None:
-            continue
-        if new_profile is None:
-            findings.append(_finding("profile_removed", "breaking", ref, "FHIR profile was removed"))
-            continue
-        findings.extend(_compare_fhir_profile(ref, old_profile, new_profile))
-
-    status, severity = _worst(findings, default_status="read_compatible")
-    return TargetCompatibilityReport(target="fhir-profile", status=status, severity=severity, findings=findings)
-
-
 def compare_odcs_artifacts(
     old_artifacts: list[EmittedArtifact],
     new_artifacts: list[EmittedArtifact],
@@ -454,6 +444,7 @@ def compare_source_representation(
     changes: list[FieldChange],
     *,
     target: str = "source",
+    direction: str = "backward",
 ) -> TargetCompatibilityReport:
     """Fold general model-version field changes into the common IR.
 
@@ -463,10 +454,11 @@ def compare_source_representation(
     check is exactly a source_compatibility check — there is no separate
     JSON-specific diff to write.
     """
+    checker = is_field_change_forward_breaking if direction == "forward" else is_field_change_breaking
     findings = [
         _finding(
             change.kind,
-            "breaking" if is_field_change_breaking(change) else "compatible",
+            "breaking" if checker(change) else "compatible",
             f"{domain_name}.{model_name}",
             describe_field_change(change),
             axis="source_compatibility",
@@ -655,120 +647,6 @@ def _sql_entries(artifacts: list[EmittedArtifact], target: str) -> dict[str, str
     }
 
 
-def _fhir_entries(artifacts: list[EmittedArtifact]) -> dict[str, dict[str, Any]]:
-    entries: dict[str, dict[str, Any]] = {}
-    for artifact in artifacts:
-        if (
-            artifact.target != "fhir-profile"
-            or not isinstance(artifact.ref, str)
-            or not isinstance(artifact.content, str)
-        ):
-            continue
-        try:
-            content = json.loads(artifact.content)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(content, dict):
-            entries[artifact.ref] = content
-    return entries
-
-
-def _compare_fhir_profile(
-    ref: str, old_profile: dict[str, Any], new_profile: dict[str, Any]
-) -> list[TargetCompatibilityFinding]:
-    findings: list[TargetCompatibilityFinding] = []
-    old_elements = _fhir_elements(old_profile)
-    new_elements = _fhir_elements(new_profile)
-    for path in sorted(set(old_elements) - set(new_elements)):
-        findings.append(
-            _finding(
-                "element_removed",
-                "breaking",
-                ref,
-                f"FHIR element '{path}' was removed",
-                field=path,
-            )
-        )
-    for path in sorted(set(new_elements) - set(old_elements)):
-        element = new_elements[path]
-        if _fhir_min(element) > 0:
-            findings.append(
-                _finding(
-                    "element_required_added",
-                    "breaking",
-                    ref,
-                    f"FHIR required element '{path}' was added",
-                    field=path,
-                )
-            )
-    for path in sorted(set(old_elements) & set(new_elements)):
-        old_element = old_elements[path]
-        new_element = new_elements[path]
-        if _fhir_min(new_element) > _fhir_min(old_element):
-            findings.append(
-                _finding(
-                    "element_min_increased",
-                    "breaking",
-                    ref,
-                    f"FHIR element '{path}' minimum cardinality increased",
-                    field=path,
-                )
-            )
-        previous_max = _fhir_max(old_element)
-        current_max = _fhir_max(new_element)
-        if current_max < previous_max:
-            findings.append(
-                _finding(
-                    "element_max_decreased",
-                    "breaking",
-                    ref,
-                    f"FHIR element '{path}' maximum cardinality decreased",
-                    field=path,
-                )
-            )
-        if _fhir_type_signature(old_element) != _fhir_type_signature(new_element):
-            findings.append(
-                _finding(
-                    "element_type_changed",
-                    "breaking",
-                    ref,
-                    f"FHIR element '{path}' type binding changed",
-                    field=path,
-                )
-            )
-    return findings
-
-
-def _fhir_elements(profile: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    snapshot = profile.get("snapshot")
-    elements = snapshot.get("element") if isinstance(snapshot, dict) else None
-    if not isinstance(elements, list):
-        return {}
-    return {
-        element["path"]: element
-        for element in elements
-        if isinstance(element, dict) and isinstance(element.get("path"), str)
-    }
-
-
-def _fhir_min(element: dict[str, Any]) -> int:
-    value = element.get("min")
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
-
-
-def _fhir_max(element: dict[str, Any]) -> int:
-    value = element.get("max")
-    if value == "*":
-        return 2**31 - 1
-    if isinstance(value, str) and value.isdigit():
-        return int(value)
-    return value if isinstance(value, int) and not isinstance(value, bool) else 2**31 - 1
-
-
-def _fhir_type_signature(element: dict[str, Any]) -> str:
-    return json.dumps(element.get("type"), sort_keys=True, separators=(",", ":"))
-
-
 def _odcs_entries(artifacts: list[EmittedArtifact]) -> dict[str, dict[str, Any]]:
     entries: dict[str, dict[str, Any]] = {}
     for artifact in artifacts:
@@ -892,7 +770,11 @@ def _odcs_enum_values(property_def: dict[str, Any]) -> list[str]:
 
 
 def _compare_json_schema(
-    ref: str, old_schema: dict[str, Any], new_schema: dict[str, Any]
+    ref: str,
+    old_schema: dict[str, Any],
+    new_schema: dict[str, Any],
+    *,
+    direction: str = "backward",
 ) -> list[TargetCompatibilityFinding]:
     findings: list[TargetCompatibilityFinding] = []
     old_properties = _json_schema_properties(old_schema)
@@ -901,6 +783,8 @@ def _compare_json_schema(
     new_required = _json_schema_required(new_schema)
 
     for field in sorted(set(old_properties) - set(new_properties)):
+        if direction == "forward" and field not in old_required:
+            continue
         findings.append(
             _finding(
                 "property_removed",
@@ -911,18 +795,44 @@ def _compare_json_schema(
                 field=field,
             )
         )
-    for field in sorted(new_required - old_required):
-        if field in new_properties:
-            findings.append(
-                _finding(
-                    "required_property_added",
-                    "breaking",
-                    ref,
-                    f"JSON Schema required property '{field}' was added",
-                    axis="source_compatibility",
-                    field=field,
+    if direction == "forward":
+        if old_schema.get("additionalProperties") is False:
+            for field in sorted(set(new_properties) - set(old_properties)):
+                findings.append(
+                    _finding(
+                        "unexpected_property_added",
+                        "breaking",
+                        ref,
+                        f"JSON Schema added property '{field}' against closed old additionalProperties=false",
+                        axis="source_compatibility",
+                        field=field,
+                    )
                 )
-            )
+        for field in sorted(old_required - new_required):
+            if field in new_properties:
+                findings.append(
+                    _finding(
+                        "required_property_removed",
+                        "breaking",
+                        ref,
+                        f"JSON Schema property '{field}' ceased to be required",
+                        axis="source_compatibility",
+                        field=field,
+                    )
+                )
+    else:
+        for field in sorted(new_required - old_required):
+            if field in new_properties:
+                findings.append(
+                    _finding(
+                        "required_property_added",
+                        "breaking",
+                        ref,
+                        f"JSON Schema required property '{field}' was added",
+                        axis="source_compatibility",
+                        field=field,
+                    )
+                )
     for field in sorted(set(old_properties) & set(new_properties)):
         if old_properties[field] != new_properties[field]:
             findings.append(
@@ -962,7 +872,11 @@ def _avro_entries(artifacts: list[EmittedArtifact]) -> dict[str, dict[str, Any]]
 
 
 def _compare_avro_schema(
-    ref: str, old_schema: dict[str, Any], new_schema: dict[str, Any]
+    ref: str,
+    old_schema: dict[str, Any],
+    new_schema: dict[str, Any],
+    *,
+    direction: str = "backward",
 ) -> list[TargetCompatibilityFinding]:
     findings: list[TargetCompatibilityFinding] = []
     if old_schema.get("type") != new_schema.get("type"):
@@ -974,19 +888,23 @@ def _compare_avro_schema(
     old_fields = _avro_fields(old_schema)
     new_fields = _avro_fields(new_schema)
     for field in sorted(set(old_fields) - set(new_fields)):
+        old_field = old_fields[field]
+        if direction == "forward" and ("default" in old_field or _avro_is_nullable(old_field.get("type"))):
+            continue
         findings.append(_finding("field_removed", "breaking", ref, f"Avro field '{field}' was removed", field=field))
-    for field in sorted(set(new_fields) - set(old_fields)):
-        new_field = new_fields[field]
-        if "default" not in new_field and not _avro_is_nullable(new_field.get("type")):
-            findings.append(
-                _finding(
-                    "required_field_added",
-                    "breaking",
-                    ref,
-                    f"Avro required field '{field}' was added without a default",
-                    field=field,
+    if direction != "forward":
+        for field in sorted(set(new_fields) - set(old_fields)):
+            new_field = new_fields[field]
+            if "default" not in new_field and not _avro_is_nullable(new_field.get("type")):
+                findings.append(
+                    _finding(
+                        "required_field_added",
+                        "breaking",
+                        ref,
+                        f"Avro required field '{field}' was added without a default",
+                        field=field,
+                    )
                 )
-            )
     for field in sorted(set(old_fields) & set(new_fields)):
         if old_fields[field].get("type") != new_fields[field].get("type"):
             findings.append(
@@ -1079,7 +997,11 @@ def _registry_entries(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _compare_schema(
-    ref: str, old_schema: dict[str, Any], new_schema: dict[str, Any]
+    ref: str,
+    old_schema: dict[str, Any],
+    new_schema: dict[str, Any],
+    *,
+    direction: str = "backward",
 ) -> list[TargetCompatibilityFinding]:
     findings: list[TargetCompatibilityFinding] = []
     old_fields = _fields_by_number(old_schema)
@@ -1097,16 +1019,25 @@ def _compare_schema(
     for number, old_field in sorted(old_fields.items()):
         if number in new_fields:
             continue
+        old_type = _string_value(old_field.get("type")) or ""
+        if direction == "forward" and (
+            old_type.startswith("optional ") or old_type.startswith("repeated ") or old_type.startswith("map<")
+        ):
+            continue
         old_proto_name = _string_value(old_field.get("proto_name"))
         old_source_name = _string_value(old_field.get("name"))
-        if number in reserved_numbers and (old_proto_name in reserved_names or old_source_name in reserved_names):
+        if (
+            direction != "forward"
+            and number in reserved_numbers
+            and (old_proto_name in reserved_names or old_source_name in reserved_names)
+        ):
             continue
         findings.append(
             _finding(
-                "removed_field_not_reserved",
+                "removed_field_not_reserved" if direction != "forward" else "removed_required_field",
                 "breaking",
                 ref,
-                f"removed field {old_proto_name or number!s} must reserve protobuf number and name",
+                f"removed field {old_proto_name or number!s} breaks {direction} compatibility",
                 field=old_proto_name,
             )
         )

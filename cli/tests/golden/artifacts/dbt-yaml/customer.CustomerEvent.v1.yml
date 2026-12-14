@@ -25,20 +25,6 @@ models:
         modelable_lineage:
         - customer.Customer@1#displayName
         modelable_owner: customer-team
-    - name: email
-      data_type: text
-      meta:
-        modelable_lineage:
-        - customer.Customer@1#email
-        modelable_pii: true
-        modelable_owner: customer-team
-    - name: internalRiskNotes
-      data_type: text
-      meta:
-        modelable_lineage:
-        - customer.Customer@1#internalRiskNotes
-        modelable_classification: secret
-        modelable_owner: customer-team
     - name: status
       data_type: text
       meta:

@@ -6,22 +6,51 @@ releases could contain breaking changes when called out explicitly.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
 ### Added
 
 - `json-schema` and `openapi` targets now support `enum-projections` fields and reuse `$ref` definitions for enum projections.
 - `odcs`, `openmetadata`, and `markdown` targets now declare `composite-keys` support, with ordered `primaryKeyPosition` emitted in ODCS for composite keys.
+- Unified CLI and browser codegen target registry supporting custom target registration (`F-022`).
+- Registered `modelable attach` (`dbt` / `odcs` spec attachment) independently under `modelable spec` without AI/LLM coupling.
 
 ### Changed
 
-- ClickHouse SQL DDL now emits clean `ORDER BY tuple();` without an inline `-- TODO:` comment.
-- Removed the undocumented experimental `modelable runtime bootstrap` command, `PostgresAdapter`, and required `psycopg[binary]` runtime dependency to match the documented non-runtime product boundary.
+- **2.0.0 domain-boundary enforcement (`F-021`):** Cross-domain `ref<>` references must now target a published `projection` rather than another domain's internal canonical `entity` or `model`; cross-domain `ModelVersion` `ref<>` targets now fail semantic validation with a `SEM` diagnostic, and key-type resolution across SQL, Avro, plans, JSON Schema, and OpenAPI supports `ProjectionVersion` `ref<>` targets.
+- **2.0.0 precision-safe JSON wire defaults & polyglot serialization (`F-006`, `F-024`):**
+  - Default `i64`, `u64`, `i128`, `u128`, and `decimal` JSON wire encoding to precision-safe `string` across JSON Schema (`x-modelable-integer`, regex integer patterns), OpenAPI, TypeScript, C# (`[JsonNumberHandling]` + `ModelableDecimalJsonConverter`), Go (`json:"...,string"`), Python (`to_json_dict`/`from_json_dict`), and Rust (`modelable_json_str`).
+  - Added opt-in TypeScript legacy numeric mode via field-level `@wire(json: "number")`, `[targets.typescript] legacy_numbers = true` in `modelable.toml`, `emit_typescript(..., legacy_numeric_json=True)`, and `modelable compile --legacy-ts-numbers`.
+  - Emitted C# `[JsonPropertyName]` and `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` (omitting non-nullable optionals while preserving explicit `null` for nullable fields), fixed Go `,omitempty` omission on non-optional nullable fields, and emitted `| null` in TypeScript.
+- **2.0.0 fail-closed governance defaults (`F-005`):** `auto projections` `reply` and `event` targets now exclude `@pii` and `@classification("confidential"|"restricted"|"secret")` fields by default; workspace validation now blocks on `missing_pii_metadata`, `missing_classification_metadata`, `lowered_classification`, `sensitive_where_filter`, and explicit `access` grant principal mismatches (`GOV` errors); `x-modelable-por` and `PortableOwnershipRecord` now include `"verified": false` on unsigned records and provide `sign_por_record` / `verify_por_record` HMAC-SHA256 helpers; `_has_entity_permission` now verifies matching grant `principal`; and `_projection_governance_facts` propagates transitive multi-hop sensitivity into plans.
+- **2.0.0 decentralized registry & enum wire allocation (`F-016`):** Replaced workspace-wide sequential integers in `allocate_registry_ids` and `allocate_enum_numbers` with deterministic domain-scoped SHA-256 hash IDs/numbers (skipping Protobuf reserved `19000..19999`), defaulted derived `registry-ids.lock` and `enum-numbers.lock` files inside `.modelable/` unless legacy root lockfiles already exist, and ensured `.modelable/.gitignore` ignores derived cache files.
+- Switched the Modelable grammar and parser to LALR(1) with `lru_cache` parse caching, O(1) domain-indexed symbol resolution, and incremental `LanguageWorkspace` source reuse (`F-020`).
+- ClickHouse SQL DDL now orders `MergeTree` projections by projected `@key` columns (`ORDER BY (<keys>)`), falling back to `ORDER BY tuple();` when no key columns exist, without an inline `-- TODO:` comment (`F-009`).
+
+### Removed
+
+- Removed embedded AI/LLM/RAG runtime features from core CLI, LSP conversation service, `workspace { ai {} }` grammar block, `modelable {chat, ask, docs-ask, docs-eval, docs-index}`, VS Code `@modelable` chat participant, Playground WebLLM/AI assistant panel, and associated `searchable`, `selectolax`, `@mlc-ai/web-llm`, and `hatch_build.py` docs-index build dependencies (`F-023`).
+- Removed incomplete/experimental `fhir-profile` target and FHIR importer, `mcp`, `oci://` registry stub, and undocumented `modelable runtime bootstrap` / `PostgresAdapter` runtime dependencies (`F-004`, `F-023`).
 
 ### Fixed
 
+- Standardized `ParseError` `Expected one of:` token lists to sorted, deterministic order with formatted source context (`F-020`).
+- Fixed `TypeShape.from_field_type` and projection shape resolution dropping `field.nullable` across Go, C#, Python, Java, and Rust emitters (`F-024`).
+- Populated `$defs` targets for `ref<>` fields in JSON Schema 2020-12 output (with recursion guards) and bounded decimal regex patterns to exact `(precision - scale, scale)` limits; fixed duplicate fixed-type definitions (`ModelableDuration`, `ModelableI128`, `ModelableU128`) and Avro union default ordering (`[T, "null"]` when non-null defaulted) (`F-007`).
+- Fixed TypeScript `ref<>` import paths for multi-word snake_case domains, escaped language keywords safely across Python, Java, and Rust (`r#...`), and generated recursive `From` implementations for nested object fields in Rust projections instead of emitting failing `Default::default()` stubs (`F-008`).
+- Resolved Postgres and ClickHouse foreign-key `ref<>` column types to the target entity `@key` column type instead of `TEXT`/`String` (`F-009`).
+- Confined `FileTransaction._recover_interrupted_promotion()` journal entries and created-directory paths strictly inside the workspace root and `.modelable/plans` (`F-002`).
+- Guarded `LocalSourceAdapter` registry imports (`mirror/` containment), domain identifiers, SQL `binding` table names, Rust `@wire(rust.type: ...)` type expressions, and `.pkg.zip` package archive entry counts/uncompressed size ratios against path traversal, code/SQL injection, and zip-bomb expansion (`F-001`, `F-003`, `F-004`).
+- Emitted a `DEFERRED` warning for misplaced top-level `projection` declarations outside `domain {}` instead of dropping them silently, preserved explicit `@ N` version headers omitting `(additive)`/`(breaking)`, stopped field name `nullable` from implying `nullable = True`, and included `binary(N)` byte lengths in canonical SHA-256 signatures (`F-013`).
+- Updated CEL tokenization so `//` comments ignore string literals such as `"https://..."`, allowed hyphenated segments in canonical semantic paths, and converted `FacetError` exceptions into workspace diagnostics (`F-014`).
+- Indexed workspace facets once per `build_plan_documents` run (`index_workspace_facets`) instead of re-normalizing the whole workspace per plan subject (`F-019`).
 - `modelable compile --target rust` and Rust projection plan rendering now admit and emit `union<discriminator>` fields instead of rejecting them at target capability admission.
 - `LocalRegistry.push`/`pull` and `build_registry` now write via sibling temp files + `os.replace`, and `RegistryIdLock` verifies ownership tokens before reclaiming stale lock files.
 - Playground workspace persistence now flushes pending debounced edits on unmount, and Vite PWA updates use `registerType: 'prompt'` so updates never reload over unsaved edits.
 - Guarded the Python 3.14 `pygls` `asyncio.iscoroutinefunction` compatibility shim in `modelable.lsp.server` so the CLI and LSP import cleanly under `pygls 3.0+` as well as `pygls 2.x`.
+- Fixed package SemVer 2.0.0 range resolution (`^0.y.z` minor pinning, prerelease precedence, comma whitespace) and added single-version backtracking diamond solving (`F-017`).
+- Clamped open `@>=N` model/ref range resolution cleanly before `@breaking` versions instead of erroring unrelated consumers, added cycle guards in `_resolve_field_type_from_version`, and added `_validate_projection_cycles` `SEM` diagnostics (`F-018`).
+- Fixed compatibility analysis false negatives and false positives (`F-010`, `F-011`, `F-012`): classified tightened constraints, default changes, implicit field reordering, projection `source_remapped`/`expression_changed`/`mapping_kind_changed`, API added required request fields, and breaking `ref<>` target version bumps as breaking while allowing lossless integer/decimal/fixed-binary widenings, optional/defaulted additions, and PII/classification loosening; added native `forward` and `full` direction analysis in `validate-compat` and `compat/targets.py`; and enabled transitive BFS dependency and impact propagation in `find_dependents` and `analyze_impact`.
 
 ## [1.16.0] - 2026-11-17
 

@@ -34,7 +34,7 @@ from modelable.parser.ir import (
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
-    resolve_ref_type,
+    resolve_ref_key_field,
 )
 
 _INTEGER_BOUNDS: dict[str, tuple[int, int]] = {
@@ -50,8 +50,17 @@ _INTEGER_BOUNDS: dict[str, tuple[int, int]] = {
     "i128": (-(2**127), 2**127 - 1),
 }
 
+_STRING_WIRE_INTEGERS: dict[str, str] = {
+    "u64": r"^\d+$",
+    "u128": r"^\d+$",
+    "i64": r"^-?\d+$",
+    "i128": r"^-?\d+$",
+}
+
 
 def _primitive_to_json_schema(kind: str) -> dict[str, Any]:
+    if kind in _STRING_WIRE_INTEGERS:
+        return {"type": "string", "pattern": _STRING_WIRE_INTEGERS[kind], "x-modelable-integer": kind}
     if kind in _INTEGER_BOUNDS:
         low, high = _INTEGER_BOUNDS[kind]
         return {"type": "integer", "minimum": low, "maximum": high}
@@ -182,19 +191,39 @@ def _field_to_json_schema(
         elif constraint.kind in {"pattern", "format"}:
             prop[constraint.kind] = constraint.value
 
+    is_nullable = bool(getattr(field, "nullable", False))
     json_hint = wire_targets.get("json")
-    if (
+    if json_hint is not None and json_hint.encoding == "number":
+        if isinstance(field_type, PrimitiveType) and field_type.kind in _INTEGER_BOUNDS:
+            low, high = _INTEGER_BOUNDS[field_type.kind]
+            prop["type"] = ["integer", "null"] if is_nullable else "integer"
+            prop["minimum"] = low
+            prop["maximum"] = high
+            prop.pop("pattern", None)
+            prop.pop("x-modelable-integer", None)
+        elif isinstance(field_type, DecimalType):
+            prop["type"] = ["number", "null"] if is_nullable else "number"
+            prop.pop("pattern", None)
+    elif (
         json_hint is not None
         and json_hint.encoding == "string"
         and (
-            isinstance(field_type, (DecimalType,))
-            or (isinstance(field_type, PrimitiveType) and field_type.kind == "int")
+            isinstance(field_type, DecimalType) or (isinstance(field_type, PrimitiveType) and field_type.kind == "int")
         )
     ):
-        prop["type"] = "string"
+        prop["type"] = ["string", "null"] if is_nullable else "string"
         prop.pop("format", None)
 
     return prop
+
+
+def _decimal_pattern(precision: int, scale: int) -> str:
+    """Build a precision/scale-bounded regex pattern for decimal string wire values."""
+    if scale <= 0:
+        return rf"^-?\d{{1,{max(1, precision)}}}$"
+    if precision <= scale:
+        return rf"^-?0(?:\.\d{{1,{scale}}})?$"
+    return rf"^-?\d{{1,{precision - scale}}}(?:\.\d{{1,{scale}}})?$"
 
 
 def _type_to_json_schema(
@@ -213,7 +242,7 @@ def _type_to_json_schema(
     if isinstance(field_type, DecimalType):
         return {
             "type": "string",
-            "pattern": r"^-?\d+(\.\d+)?$",
+            "pattern": _decimal_pattern(field_type.precision, field_type.scale),
             "x-modelable-field": {"decimalPrecision": field_type.precision, "decimalScale": field_type.scale},
         }
     if isinstance(field_type, FixedBinaryType):
@@ -237,17 +266,39 @@ def _type_to_json_schema(
     if isinstance(field_type, RefType):
         if mdl is not None:
             try:
-                resolved = resolve_ref_type(field_type, mdl)
+                resolved, key_field = resolve_ref_key_field(field_type, mdl)
             except LookupError:
-                resolved = None
+                resolved, key_field = None, None
             if resolved is not None:
                 if ref_base == "#/components/schemas/":
-                    if not isinstance(resolved.version, ModelVersion):
-                        return {"type": "string", "x-modelable-ref": field_type.target}
-                    key_field = next((field for field in resolved.version.fields if field.is_key), None)
                     if key_field is not None:
                         return _type_to_json_schema(key_field.type, defs=defs, path=path, mdl=mdl, ref_base=ref_base)
-                return {"$ref": f"{ref_base}{resolved.domain_name}.{resolved.model_name}.v{resolved.version.version}"}
+                    return {"type": "string", "x-modelable-ref": field_type.target}
+                def_name = f"{resolved.domain_name}.{resolved.model_name}.v{resolved.version.version}"
+                if defs is not None and isinstance(resolved.version, ModelVersion) and def_name not in defs:
+                    defs[def_name] = {"title": resolved.model_name, "type": "object"}
+                    ref_props: dict[str, dict[str, Any]] = {}
+                    ref_req: list[str] = []
+                    for target_field in resolved.version.fields:
+                        ref_props[target_field.name] = _field_to_json_schema(
+                            target_field,
+                            target_field.type,
+                            defs=defs,
+                            path=[resolved.model_name, target_field.name],
+                            mdl=mdl,
+                            ref_base=ref_base,
+                        )
+                        if not target_field.optional:
+                            ref_req.append(target_field.name)
+                    target_def: dict[str, Any] = {
+                        "title": resolved.model_name,
+                        "type": "object",
+                        "properties": ref_props,
+                    }
+                    if ref_req:
+                        target_def["required"] = ref_req
+                    defs[def_name] = target_def
+                return {"$ref": f"{ref_base}{def_name}"}
         return {
             "type": "string",
             "x-modelable-ref": field_type.target,

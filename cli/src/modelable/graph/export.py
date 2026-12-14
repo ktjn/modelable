@@ -7,7 +7,6 @@ from typing import Any
 
 from modelable.compiler.workspace import Workspace
 from modelable.identity import declaration_id, semantic_path
-from modelable.llm.context import ModelRef, parse_model_ref
 from modelable.parser.ir import (
     ArrayType,
     DirectMapping,
@@ -28,6 +27,7 @@ from modelable.parser.ir import (
     VersionMin,
     VersionSpec,
 )
+from modelable.refs import ModelRef, parse_model_ref
 from modelable.registry.resolver import (
     AmbiguousSemanticTypeError,
     resolve_declaration,
@@ -253,12 +253,13 @@ def _add_model_field(
     for ref_type in _iter_ref_types(field.type):
         if "." not in ref_type.target:
             continue
-        target_id = _resolve_version_ref(
-            workspace,
+        resolved_ref = resolve_model_ref(
+            workspace.mdl,
             ref_type.target,
             ref_type.version if ref_type.version is not None else VersionMin(min_inclusive=1),
         )
-        builder.add_edge(field_id, f"model_version:{target_id}", "references")
+        target_prefix = "projection_version" if isinstance(resolved_ref.version, ProjectionVersion) else "model_version"
+        builder.add_edge(field_id, f"{target_prefix}:{resolved_ref.identity}", "references")
     for type_name, exact_version in _iter_semantic_type_refs(field.type):
         try:
             resolved = resolve_named_declaration(
@@ -278,9 +279,12 @@ def _add_model_field(
                 resolved_model = _resolve_named_model_ref(workspace, domain_name, type_name)
             except LookupError:
                 raise semantic_error from semantic_error
+            target_prefix = (
+                "projection_version" if isinstance(resolved_model.version, ProjectionVersion) else "model_version"
+            )
             builder.add_edge(
                 field_id,
-                f"model_version:{resolved_model.identity}",
+                f"{target_prefix}:{resolved_model.identity}",
                 "references",
             )
         else:

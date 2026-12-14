@@ -14,7 +14,6 @@ from modelable.expressions.cel import CelContext, FieldRef, looks_boolean, parse
 from modelable.facets import (
     Facet,
     FacetError,
-    FacetPropagationError,
     FacetRegistry,
     load_facet_document,
     load_facet_document_from_mapping,
@@ -25,6 +24,7 @@ from modelable.parser.ir import (
     ArrayType,
     BindingDef,
     ComputedMapping,
+    DomainDef,
     EnumProjectionDecl,
     EnumRefType,
     EnumType,
@@ -68,6 +68,7 @@ class WorkspaceSource:
     errors: list[Diagnostic]
     content_hash: str
     warnings: list[Diagnostic] = field(default_factory=list)
+    raw_mdl: MdlFile | None = None
 
 
 @dataclass(frozen=True)
@@ -129,11 +130,17 @@ def load_workspace(path: str | Path) -> Workspace:
     return _validate_facets(replace(workspace, facets=facets, facet_registry=facet_registry))
 
 
+def _clone_domain_containers(domain: DomainDef) -> DomainDef:
+    """Deep-copy a cached DomainDef before workspace expansion."""
+    return domain.model_copy(deep=True)
+
+
 def load_workspace_from_sources(
     sources: list[WorkspaceDocumentSource],
     *,
     config: ModelableConfig | None = None,
     facets_document: Mapping[str, object] | None = None,
+    cached_sources: Mapping[str, WorkspaceSource] | None = None,
 ) -> Workspace:
     workspace_sources: list[WorkspaceSource] = []
     errors: list[Diagnostic] = []
@@ -149,21 +156,33 @@ def load_workspace_from_sources(
             errors.append(Diagnostic(code="FACET", message=str(error), severity="error", path="<facets>"))
 
     for source in sources:
-        source_location = str(source.path) if source.path is not None else source.uri
-        mdl, tree = parse_text_to_ir_with_tree(source.text, path=source_location)
-        source_errors = validate_diagnostics(mdl, path=source_location)
-        source_warnings = find_deferred_syntax_diagnostics(tree, path=source_location)
-        workspace_sources.append(
-            WorkspaceSource(
+        source_hash = _content_hash(source.text)
+        cached = cached_sources.get(source.uri) if cached_sources is not None else None
+        if cached is not None and cached.content_hash == source_hash and cached.path == source.path:
+            base_mdl = cached.raw_mdl if cached.raw_mdl is not None else cached.mdl
+            cloned_domains = [_clone_domain_containers(domain) for domain in base_mdl.domains]
+            mdl = base_mdl.model_copy(update={"domains": cloned_domains})
+            source_errors = list(cached.errors)
+            source_warnings = list(cached.warnings)
+            ws_source = replace(cached, mdl=mdl, raw_mdl=base_mdl)
+        else:
+            source_location = str(source.path) if source.path is not None else source.uri
+            raw_mdl, tree = parse_text_to_ir_with_tree(source.text, path=source_location)
+            source_errors = validate_diagnostics(raw_mdl, path=source_location)
+            source_warnings = find_deferred_syntax_diagnostics(tree, path=source_location)
+            cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
+            mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
+            ws_source = WorkspaceSource(
                 path=source.path,
                 uri=source.uri,
                 text=source.text,
                 mdl=mdl,
                 errors=source_errors,
-                content_hash=_content_hash(source.text),
+                content_hash=source_hash,
                 warnings=source_warnings,
+                raw_mdl=raw_mdl,
             )
-        )
+        workspace_sources.append(ws_source)
         errors.extend(source_errors)
         warnings.extend(source_warnings)
         merged.domains.extend(mdl.domains)
@@ -220,6 +239,7 @@ def load_workspace_from_sources(
     warnings.extend(_validate_postcard_bindings(merged))
     warnings.extend(_find_repeated_anonymous_enum_shapes(merged))
     errors.extend(_validate_cel(merged))
+    errors.extend(_validate_projection_governance(merged))
     return _validate_facets(
         Workspace(
             sources=workspace_sources,
@@ -235,7 +255,7 @@ def load_workspace_from_sources(
 def _validate_facets(workspace: Workspace) -> Workspace:
     try:
         normalize_workspace_facets(workspace)
-    except FacetPropagationError as error:
+    except FacetError as error:
         return replace(
             workspace,
             errors=[
@@ -509,7 +529,59 @@ def _validate_merged_workspace(sources: list[WorkspaceSource], merged: MdlFile) 
         Diagnostic(code="SEM", message=error, severity="error", path="<workspace>")
         for error in validate_references(merged)
     )
+    errors.extend(_validate_projection_cycles(merged))
     errors.extend(_validate_bindings(merged))
+    return errors
+
+
+def _validate_projection_cycles(merged: MdlFile) -> list[Diagnostic]:
+    """Detect cycles across projection source/join graphs before expansion or lineage walks."""
+    edges: dict[tuple[str, str, int], list[tuple[str, str, int]]] = {}
+    for domain in merged.domains:
+        for proj_name, versions in domain.projections.items():
+            for pv in versions:
+                node = (domain.name, proj_name, pv.version)
+                targets: list[tuple[str, str, int]] = []
+                for ref_model, ref_version in (
+                    (pv.source.model, pv.source.version),
+                    *((join.model, join.version) for join in pv.joins),
+                ):
+                    try:
+                        resolved = resolve_model_ref(merged, ref_model, ref_version)
+                    except LookupError:
+                        continue
+                    targets.append((resolved.domain_name, resolved.name, resolved.version.version))
+                edges[node] = targets
+
+    state: dict[tuple[str, str, int], int] = {}  # 1 = visiting, 2 = visited
+    reported: set[tuple[str, str, int]] = set()
+    errors: list[Diagnostic] = []
+
+    def dfs(node: tuple[str, str, int], trail: list[tuple[str, str, int]]) -> None:
+        state[node] = 1
+        for nxt in edges.get(node, ()):
+            nxt_state = state.get(nxt, 0)
+            if nxt_state == 1:
+                cycle_start = trail.index(nxt) if nxt in trail else 0
+                cycle_nodes = [*trail[cycle_start:], nxt]
+                if min(cycle_nodes[:-1]) not in reported:
+                    reported.add(min(cycle_nodes[:-1]))
+                    rendered = " -> ".join(f"{d}.{n}@{v}" for d, n, v in cycle_nodes)
+                    errors.append(
+                        Diagnostic(
+                            code="SEM",
+                            message=f"cyclic projection dependency: {rendered}",
+                            severity="error",
+                            path="<workspace>",
+                        )
+                    )
+            elif nxt_state == 0 and nxt in edges:
+                dfs(nxt, [*trail, nxt])
+        state[node] = 2
+
+    for node in sorted(edges):
+        if state.get(node, 0) == 0:
+            dfs(node, [node])
     return errors
 
 
@@ -1006,11 +1078,23 @@ def _merge_bindings(existing: list[BindingDef], incoming: list[BindingDef]) -> N
             seen.add(key)
 
 
+_SAFE_SQL_TABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*){0,2}$")
+
+
 def _validate_bindings(merged: MdlFile) -> list[Diagnostic]:
-    """Detect binding names that appear with conflicting definitions."""
+    """Detect binding names that appear with conflicting definitions or unsafe SQL identifiers."""
     errors: list[Diagnostic] = []
     seen: dict[str, str] = {}  # name → adapter
     for b in merged.bindings:
+        if b.table is not None and not _SAFE_SQL_TABLE_RE.fullmatch(b.table):
+            errors.append(
+                Diagnostic(
+                    code="SEM",
+                    message=f"binding '{b.name}' has invalid SQL table identifier {b.table!r}",
+                    severity="error",
+                    path="<workspace>",
+                )
+            )
         if b.name in seen:
             if seen[b.name] != b.adapter:
                 errors.append(
@@ -1298,6 +1382,43 @@ def _validate_cel(merged: MdlFile) -> list[Diagnostic]:
                                 )
                             )
 
+    return errors
+
+
+_BLOCKING_GOVERNANCE_CODES = frozenset(
+    {
+        "missing_pii_metadata",
+        "missing_classification_metadata",
+        "lowered_classification",
+        "sensitive_where_filter",
+    }
+)
+
+
+def _validate_projection_governance(merged: MdlFile) -> list[Diagnostic]:
+    """Escalate fail-closed privacy and explicit grant-mismatch governance findings to errors."""
+    from modelable.governance.checker import build_projection_governance_findings
+
+    errors: list[Diagnostic] = []
+    for domain in merged.domains:
+        for projection_name, versions in domain.projections.items():
+            for pv in versions:
+                if pv.auto_generated:
+                    continue
+                for finding in build_projection_governance_findings(domain.name, projection_name, pv, merged):
+                    is_explicit_access_mismatch = pv.access is not None and finding.code in {
+                        "missing_project_grant",
+                        "missing_read_grant",
+                    }
+                    if finding.code in _BLOCKING_GOVERNANCE_CODES or is_explicit_access_mismatch:
+                        errors.append(
+                            Diagnostic(
+                                code="GOV",
+                                message=f"[{finding.code}] {finding.message}",
+                                severity="error",
+                                path="<workspace>",
+                            )
+                        )
     return errors
 
 

@@ -195,9 +195,9 @@ def test_formal_compatibility_is_explicit_breaking_blocks() -> None:
         """
     )
 
-    # Range >=1 <3 encounters breaking change at v2 and must fail resolution
-    with pytest.raises(LookupError, match="breaking change at version 2 blocks automatic resolution"):
-        resolve_model_ref(mdl, "payments.Payment", VersionRange(min_inclusive=1, max_exclusive=3))
+    # Range >=1 <3 clamps to @1 before encountering breaking @2
+    resolved = resolve_model_ref(mdl, "payments.Payment", VersionRange(min_inclusive=1, max_exclusive=3))
+    assert resolved.version.version == 1
 
 
 def test_formal_no_evidence_is_not_safety() -> None:

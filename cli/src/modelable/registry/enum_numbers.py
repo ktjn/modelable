@@ -24,6 +24,7 @@ history plus whatever was already persisted in the ledger.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import uuid
@@ -78,6 +79,14 @@ def _enum_declarations_by_name(mdl: MdlFile) -> dict[str, list[SemanticTypeDecl]
     return grouped
 
 
+def _deterministic_enum_number(qualified: str, canonical: str, used: set[int]) -> int:
+    digest = int.from_bytes(hashlib.sha256(f"{qualified}:{canonical}".encode()).digest()[:4], "big")
+    candidate = (digest % 536_870_911) + 1
+    while candidate in used or 19000 <= candidate <= 19999:
+        candidate = (candidate % 536_870_911) + 1
+    return candidate
+
+
 def _allocate_one(
     qualified: str,
     versions: list[SemanticTypeDecl],
@@ -89,7 +98,7 @@ def _allocate_one(
     # while the full history still drives first-seen allocation order.
     member_numbers: dict[str, int] = dict(prior.members) if prior else {}
     reserved: dict[str, int] = dict(prior.reservations) if prior else {}
-    next_number = max([*member_numbers.values(), *reserved.values(), 0]) + 1
+    used: set[int] = set(member_numbers.values()) | set(reserved.values()) | {0}
 
     latest = versions[-1]
     assert isinstance(latest.underlying, EnumType)
@@ -109,8 +118,9 @@ def _allocate_one(
         assert isinstance(version.underlying, EnumType)
         for canonical in version.underlying.values:
             if canonical not in member_numbers:
-                member_numbers[canonical] = next_number
-                next_number += 1
+                allocated = _deterministic_enum_number(qualified, canonical, used)
+                member_numbers[canonical] = allocated
+                used.add(allocated)
 
     for canonical in list(member_numbers):
         if canonical not in latest_members:

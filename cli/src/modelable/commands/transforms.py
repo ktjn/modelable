@@ -9,13 +9,13 @@ import click
 from modelable.commands.common import console, load_workspace_or_exit
 from modelable.compat.checker import check_model_version_compatibility
 from modelable.conversion import build_conversion_plans
-from modelable.llm.context import parse_model_ref_version_spec
 from modelable.migration import (
     MigrationError,
     build_migration_facts,
     load_migration,
     serialize_migration,
 )
+from modelable.refs import parse_model_ref_version_spec
 from modelable.registry.resolver import resolve_declaration
 
 

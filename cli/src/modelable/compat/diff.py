@@ -6,16 +6,21 @@ from dataclasses import dataclass
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.parser.ir import (
     AccessBlock,
+    ArrayType,
     ClassificationLevel,
     ComputedMapping,
+    DecimalType,
     DirectMapping,
     EnumRefType,
     EnumType,
     FieldDef,
     FieldType,
+    FixedBinaryType,
     IndexDecl,
+    MapType,
     MdlFile,
     ModelVersion,
+    PrimitiveType,
     ProjectionVersion,
     RefType,
     UnionType,
@@ -35,6 +40,7 @@ class FieldChange:
     to_nullable: bool | None = None
     from_type: str | None = None
     to_type: str | None = None
+    from_default: str | None = None
     to_default: str | None = None
     # Explicit classification override for kinds whose breaking-ness depends
     # on context the structural diff cannot see (e.g. an enum version bump is
@@ -186,6 +192,7 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
                     kind="removed_field",
                     field_name=old_field.name,
                     from_optional=old_field.optional,
+                    from_default=old_field.default,
                     from_type=_type_signature(old_field),
                 )
             )
@@ -228,11 +235,41 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
                 )
             )
 
+        if old_field.default != new_field.default:
+            changes.append(
+                FieldChange(
+                    kind="default_changed",
+                    field_name=name,
+                    from_default=old_field.default,
+                    to_default=new_field.default,
+                    from_type=str(old_field.default),
+                    to_type=str(new_field.default),
+                )
+            )
+
+        changes.extend(_compare_field_constraints(old_field, new_field, name))
+
         old_sig = _type_signature(old_field)
         new_sig = _type_signature(new_field)
         if old_sig == new_sig:
             continue
         changes.extend(_compare_field_types(old_field, new_field, name))
+
+    old_common_order = [field.name for field in old_version.fields if field.name in new_fields]
+    new_common_order = [field.name for field in new_version.fields if field.name in old_fields]
+    if old_common_order != new_common_order and any(
+        not _has_explicit_proto_number(old_fields[name]) or not _has_explicit_proto_number(new_fields[name])
+        for name in old_common_order
+    ):
+        changes.append(
+            FieldChange(
+                kind="field_order_changed",
+                field_name="fields",
+                from_type=json.dumps(old_common_order),
+                to_type=json.dumps(new_common_order),
+                note="declaration field order changed without explicit wire field numbers",
+            )
+        )
 
     for new_field in new_version.fields:
         if new_field.name in matched_new:
@@ -265,13 +302,104 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
     return changes
 
 
+def _has_explicit_proto_number(field: FieldDef) -> bool:
+    proto_hint = field.wire_targets().get("protobuf")
+    if proto_hint is None:
+        return False
+    overrides = getattr(proto_hint, "overrides", None)
+    return isinstance(overrides, dict) and any(k in overrides for k in ("number", "field_number", "tag"))
+
+
+def _compare_field_constraints(old_field: FieldDef, new_field: FieldDef, field_name: str) -> list[FieldChange]:
+    old_map = {c.kind: c.value for c in old_field.constraints}
+    new_map = {c.kind: c.value for c in new_field.constraints}
+    if old_map == new_map:
+        return []
+    tightened = False
+    for kind in sorted(set(old_map) | set(new_map)):
+        if old_map.get(kind) == new_map.get(kind):
+            continue
+        old_val = old_map.get(kind)
+        new_val = new_map.get(kind)
+        if kind in {"min", "min_length", "min_items"}:
+            if old_val is None or (
+                isinstance(old_val, (int, float)) and isinstance(new_val, (int, float)) and new_val > old_val
+            ):
+                tightened = True
+        elif kind in {"max", "max_length", "max_items"}:
+            if old_val is None or (
+                isinstance(old_val, (int, float)) and isinstance(new_val, (int, float)) and new_val < old_val
+            ):
+                tightened = True
+        elif kind == "unique_items":
+            if bool(new_val) and not bool(old_val):
+                tightened = True
+        elif kind in {"pattern", "format"} and new_val is not None:
+            tightened = True
+    return [
+        FieldChange(
+            kind="constraint_changed",
+            field_name=field_name,
+            from_type=json.dumps(old_map, sort_keys=True),
+            to_type=json.dumps(new_map, sort_keys=True),
+            breaking_override=tightened,
+        )
+    ]
+
+
+_SIGNED_WIDTHS = {"i8": 8, "i16": 16, "i32": 32, "i64": 64, "int": 64, "i128": 128}
+_UNSIGNED_WIDTHS = {"u8": 8, "u16": 16, "u32": 32, "u64": 64, "u128": 128}
+
+
+def _is_lossless_widening(old_type: FieldType, new_type: FieldType) -> bool:
+    if isinstance(old_type, PrimitiveType) and isinstance(new_type, PrimitiveType):
+        if old_type.kind in _SIGNED_WIDTHS and new_type.kind in _SIGNED_WIDTHS:
+            return _SIGNED_WIDTHS[old_type.kind] <= _SIGNED_WIDTHS[new_type.kind]
+        if old_type.kind in _UNSIGNED_WIDTHS and new_type.kind in _UNSIGNED_WIDTHS:
+            return _UNSIGNED_WIDTHS[old_type.kind] <= _UNSIGNED_WIDTHS[new_type.kind]
+        return False
+    if isinstance(old_type, FixedBinaryType):
+        if isinstance(new_type, PrimitiveType) and new_type.kind == "binary":
+            return True
+        if isinstance(new_type, FixedBinaryType):
+            return new_type.length >= old_type.length
+        return False
+    if isinstance(old_type, DecimalType) and isinstance(new_type, DecimalType):
+        return old_type.scale == new_type.scale and new_type.precision >= old_type.precision
+    if isinstance(old_type, ArrayType) and isinstance(new_type, ArrayType):
+        return _is_lossless_widening(old_type.item, new_type.item)
+    if isinstance(old_type, MapType) and isinstance(new_type, MapType):
+        return _field_type_signature(old_type.key) == _field_type_signature(new_type.key) and _is_lossless_widening(
+            old_type.value, new_type.value
+        )
+    return False
+
+
 def _compare_field_types(old_field: FieldDef, new_field: FieldDef, field_name: str) -> list[FieldChange]:
     old_type = old_field.type
     new_type = new_field.type
     old_sig = _type_signature(old_field)
     new_sig = _type_signature(new_field)
+    return _compare_type_exprs(old_type, new_type, field_name, old_sig, new_sig)
+
+
+def _compare_type_exprs(
+    old_type: FieldType,
+    new_type: FieldType,
+    field_name: str,
+    old_sig: str,
+    new_sig: str,
+) -> list[FieldChange]:
     if old_sig == new_sig:
         return []
+    if isinstance(old_type, ArrayType) and isinstance(new_type, ArrayType):
+        return _compare_type_exprs(old_type.item, new_type.item, field_name, old_sig, new_sig)
+    if (
+        isinstance(old_type, MapType)
+        and isinstance(new_type, MapType)
+        and (_field_type_signature(old_type.key) == _field_type_signature(new_type.key))
+    ):
+        return _compare_type_exprs(old_type.value, new_type.value, field_name, old_sig, new_sig)
     if isinstance(old_type, UnionType) and isinstance(new_type, UnionType):
         changes: list[FieldChange] = []
         if old_type.discriminator != new_type.discriminator:
@@ -315,11 +443,6 @@ def _compare_field_types(old_field: FieldDef, new_field: FieldDef, field_name: s
                 )
         return changes
     if isinstance(old_type, EnumRefType) and isinstance(new_type, EnumRefType):
-        # Nominal enum references are compared by declaring identity, not
-        # shape (evolution plan E5): same declaration at a newer version is an
-        # enum version bump classified through the referenced declaration diff;
-        # a different declaration is a nominal replacement even when member
-        # sets match.
         kind = "enum_reference_changed" if old_type.name != new_type.name else "enum_version_changed"
         return [
             FieldChange(
@@ -329,8 +452,27 @@ def _compare_field_types(old_field: FieldDef, new_field: FieldDef, field_name: s
                 to_type=f"{new_type.name} @ {new_type.version}",
             )
         ]
-    kind = "enum_changed" if isinstance(old_type, EnumType) and isinstance(new_type, EnumType) else "type_changed"
-    return [FieldChange(kind=kind, field_name=field_name, from_type=old_sig, to_type=new_sig)]
+    if isinstance(old_type, EnumType) and isinstance(new_type, EnumType):
+        return [
+            FieldChange(
+                kind="enum_changed",
+                field_name=field_name,
+                from_type=old_sig,
+                to_type=new_sig,
+            )
+        ]
+    if _is_lossless_widening(old_type, new_type):
+        return [
+            FieldChange(
+                kind="type_changed",
+                field_name=field_name,
+                from_type=old_sig,
+                to_type=new_sig,
+                breaking_override=False,
+                note="lossless type widening",
+            )
+        ]
+    return [FieldChange(kind="type_changed", field_name=field_name, from_type=old_sig, to_type=new_sig)]
 
 
 def _field_type_signature(field_type: FieldType) -> str:
@@ -446,13 +588,33 @@ def is_field_change_breaking(change: FieldChange) -> bool:
         "identity_changed",
         "identity_order_changed",
         "access_grant_removed",
-        "pii_changed",
-        "classification_changed",
+        "default_changed",
+        "constraint_changed",
+        "field_order_changed",
+        "ref_target_breaking",
     }:
         return True
+    if change.kind == "pii_changed":
+        return change.to_type == "true"
+    if change.kind == "classification_changed":
+        ranks = {"public": 0, "internal": 1, "confidential": 2, "restricted": 3, "secret": 4}
+        return ranks.get(str(change.to_type), -1) > ranks.get(str(change.from_type), -1)
     if change.kind == "added_field" and change.to_optional is False:
         return True
     return is_optionality_breaking(change) or is_nullability_breaking(change)
+
+
+def is_field_change_forward_breaking(change: FieldChange) -> bool:
+    """True when a single FieldChange breaks forward compatibility (old consumer reads new data)."""
+    if change.kind == "removed_field":
+        return not (change.from_optional is True or change.from_default is not None)
+    if change.kind == "added_field":
+        return False
+    if change.kind == "presence_changed":
+        return change.from_optional is False and change.to_optional is True
+    if change.kind == "nullability_changed":
+        return change.from_nullable is False and change.to_nullable is True
+    return is_field_change_breaking(change)
 
 
 def describe_bool_word(value: bool | None) -> str:
@@ -645,7 +807,7 @@ def _compare_lineage(old: ProjectionVersion, new: ProjectionVersion) -> list[Pro
                     ProjectionChange(
                         dimension="lineage",
                         kind="source_remapped",
-                        breaking=False,
+                        breaking=True,
                         field_name=name,
                         message=(
                             f"field '{name}' source remapped: "
@@ -660,7 +822,7 @@ def _compare_lineage(old: ProjectionVersion, new: ProjectionVersion) -> list[Pro
                     ProjectionChange(
                         dimension="lineage",
                         kind="expression_changed",
-                        breaking=False,
+                        breaking=True,
                         field_name=name,
                         message=f"field '{name}' computed expression changed",
                     )
@@ -670,7 +832,7 @@ def _compare_lineage(old: ProjectionVersion, new: ProjectionVersion) -> list[Pro
                 ProjectionChange(
                     dimension="lineage",
                     kind="mapping_kind_changed",
-                    breaking=False,
+                    breaking=True,
                     field_name=name,
                     message=f"field '{name}' mapping changed from {old_mapping.kind} to {new_mapping.kind}",
                 )

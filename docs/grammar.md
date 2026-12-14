@@ -81,8 +81,8 @@ evolution_item: add_operation
               | access_block
               | reservation_block
 add_operation: "add" field_decl
-remove_operation: "remove" IDENT
-rename_operation: "rename" IDENT "->" IDENT
+remove_operation: "remove" field_ident
+rename_operation: "rename" field_ident "->" field_ident
 replace_operation: "replace" field_decl
 
 model_kind: "entity"    -> mk_entity
@@ -93,7 +93,29 @@ model_kind: "entity"    -> mk_entity
 change_kind: "additive" -> ck_additive
            | "breaking" -> ck_breaking
 
-field_decl: annotation* IDENT optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?
+field_ident: IDENT         -> fi_ident
+           | "description" -> fi_description
+           | "owner"       -> fi_owner
+           | "contact"     -> fi_contact
+           | "value"       -> fi_value
+           | "name"        -> fi_name
+           | "model"       -> fi_model
+           | "table"       -> fi_table
+           | "adapter"     -> fi_adapter
+           | "method"      -> fi_method
+           | "path"        -> fi_path
+           | "request"     -> fi_request
+           | "responses"   -> fi_responses
+           | "key"         -> fi_key
+           | "index"       -> fi_index
+           | "sort"        -> fi_sort
+           | "unique"      -> fi_unique
+           | "cardinality" -> fi_cardinality
+           | "left"        -> fi_left
+           | "numbers"     -> fi_numbers
+           | "names"       -> fi_names
+           | "operation"   -> fi_operation
+field_decl: annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?
 optional_marker: "?"
 nullable_marker: "?"
 constraint_clause: "constraint" "{" constraint_item ("," constraint_item)* "}" -> constraint_clause
@@ -200,8 +222,7 @@ where_clause: "where" FIELD_EXPRESSION
 
 join_modifier: "left"
 
-join_clause: join_prefix annotation*
-          | join_prefix join_option*
+join_clause: join_prefix join_option*
 join_option: annotation
            | cardinality_attr
 cardinality_attr: "cardinality" ":" IDENT
@@ -217,15 +238,15 @@ version_spec: INT                  -> version_exact
             | ">=" INT "<" INT     -> version_range
             | ">=" INT             -> version_min
 
-proj_field: annotation* IDENT "<-" qualified_field -> direct_field
-          | annotation* IDENT "=" FIELD_EXPRESSION  -> computed_field
+proj_field: annotation* field_ident "<-" qualified_field -> direct_field
+          | annotation* field_ident "=" FIELD_EXPRESSION  -> computed_field
 
 subscription_block: "subscription" "{" subscription_item* "}"
 subscription_item: IDENT ":" EXPRESSION
 materialisation_block: "materialisation" "{" materialisation_item* "}"
 materialisation_item: IDENT ":" EXPRESSION
 
-qualified_field: IDENT "." IDENT
+qualified_field: IDENT "." field_ident
 
 reservation_block: "reserved" "protobuf" "{" reservation_item* "}"
 reservation_item: reserved_numbers | reserved_names
@@ -278,7 +299,10 @@ binding_decl: "binding" IDENT "{" binding_item* "}"
 binding_item: binding_adapter_attr
             | binding_model_attr
             | binding_table_attr
-            | ignored_block_item
+            | binding_opaque_item
+binding_opaque_item: IDENT ":" binding_opaque_value
+binding_opaque_value: "{" ignored_block_item* "}"
+                    | EXPRESSION
 binding_adapter_attr: "adapter" ":" IDENT
 binding_model_attr: "model" ":" dotted_ref "@" INT
 binding_table_attr: "table" ":" ESCAPED_STRING
@@ -291,7 +315,6 @@ workspace_item: workspace_name_attr
               | registry_block
               | peers_block
               | generate_block
-              | ai_block
               | package_block
 workspace_name_attr: "name" ":" ESCAPED_STRING
 workspace_description_attr: "description" ":" ESCAPED_STRING
@@ -302,11 +325,6 @@ package_item: package_include_attr
 package_include_attr: "include" ":" "[" [ESCAPED_STRING ("," ESCAPED_STRING)*] "]"
 package_description_attr: "description" ":" ESCAPED_STRING
 peers_block: "peers" ":" "[" PEERS_CONTENT "]"
-ai_block: "ai" "{" ai_item* "}"
-ai_item: ai_provider | ai_model | ai_repair_attempts
-ai_provider: "provider" ":" ESCAPED_STRING
-ai_model: "model" ":" ESCAPED_STRING
-ai_repair_attempts: "repair_attempts" ":" INT
 import_domain_stmt: "import" "domain" dotted_ref import_source? pinned_import? version_selector?
 import_source: "from" "registry" ESCAPED_STRING
 pinned_import: "at" dotted_ref "@" INT "#" IDENT
@@ -403,11 +421,6 @@ Alphabetical listing of every named rule and its production.
 | `access_block` | `"access" "{" access_item* "}"` |
 | `access_item` | `entity_grant \| property_grant` |
 | `add_operation` | `"add" field_decl` |
-| `ai_block` | `"ai" "{" ai_item* "}"` |
-| `ai_item` | `ai_provider \| ai_model \| ai_repair_attempts` |
-| `ai_model` | `"model" ":" ESCAPED_STRING` |
-| `ai_provider` | `"provider" ":" ESCAPED_STRING` |
-| `ai_repair_attempts` | `"repair_attempts" ":" INT` |
 | `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
 | `api_decl` | `"api" IDENT "@" INT "{" api_operation* "}"` |
 | `api_operation` | `"operation" ESCAPED_STRING "{" api_operation_item* "}"` |
@@ -420,8 +433,10 @@ Alphabetical listing of every named rule and its production.
 | `auto_projections_decl` | `"auto" "projections" IDENT "@" INT "{" auto_projection_item* "}"` |
 | `binding_adapter_attr` | `"adapter" ":" IDENT` |
 | `binding_decl` | `"binding" IDENT "{" binding_item* "}"` |
-| `binding_item` | `binding_adapter_attr \| binding_model_attr \| binding_table_attr \| ignored_block_item` |
+| `binding_item` | `binding_adapter_attr \| binding_model_attr \| binding_table_attr \| binding_opaque_item` |
 | `binding_model_attr` | `"model" ":" dotted_ref "@" INT` |
+| `binding_opaque_item` | `IDENT ":" binding_opaque_value` |
+| `binding_opaque_value` | `"{" ignored_block_item* "}" \| EXPRESSION` |
 | `binding_table_attr` | `"table" ":" ESCAPED_STRING` |
 | `bool_literal` | `"true"  -> bl_true \| "false" -> bl_false` |
 | `cardinality_attr` | `"cardinality" ":" IDENT` |
@@ -445,8 +460,9 @@ Alphabetical listing of every named rule and its production.
 | `enum_type` | `"enum" "(" enum_member ("," enum_member)* ")"` |
 | `evolution_item` | `add_operation \| remove_operation \| rename_operation \| replace_operation \| access_block \| reservation_block` |
 | `exclude_option` | `"exclude" "[" auto_projection_exclusion ("," auto_projection_exclusion)* "]"` |
-| `field_decl` | `annotation* IDENT optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?` |
+| `field_decl` | `annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?` |
 | `field_default` | `"=" EXPRESSION` |
+| `field_ident` | `IDENT         -> fi_ident \| "description" -> fi_description \| "owner"       -> fi_owner \| "contact"     -> fi_contact \| "value"       -> fi_value \| "name"        -> fi_name \| "model"       -> fi_model \| "table"       -> fi_table \| "adapter"     -> fi_adapter \| "method"      -> fi_method \| "path"        -> fi_path \| "request"     -> fi_request \| "responses"   -> fi_responses \| "key"         -> fi_key \| "index"       -> fi_index \| "sort"        -> fi_sort \| "unique"      -> fi_unique \| "cardinality" -> fi_cardinality \| "left"        -> fi_left \| "numbers"     -> fi_numbers \| "names"       -> fi_names \| "operation"   -> fi_operation` |
 | `fixed_binary_type` | `"binary" "(" INT ")"` |
 | `generate_block` | `"generate" "{" generate_target* "}"` |
 | `generate_target` | `target_name ("->" ESCAPED_STRING)?` |
@@ -457,7 +473,7 @@ Alphabetical listing of every named rule and its production.
 | `import_source` | `"from" "registry" ESCAPED_STRING` |
 | `index_decl` | `"index" IDENT "@" INT "{" index_item* "}"` |
 | `index_item` | `primary_index \| secondary_index` |
-| `join_clause` | `join_prefix annotation* \| join_prefix join_option*` |
+| `join_clause` | `join_prefix join_option*` |
 | `join_modifier` | `"left"` |
 | `join_option` | `annotation \| cardinality_attr` |
 | `join_prefix` | `"join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION \| join_modifier "join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION` |
@@ -492,16 +508,16 @@ Alphabetical listing of every named rule and its production.
 | `primary_index` | `"primary" IDENT ("," IDENT)*` |
 | `primitive_type` | `"string"    -> pt_string \| "int"       -> pt_int \| "float"     -> pt_float \| "bool"      -> pt_bool \| "date"      -> pt_date \| "time"      -> pt_time \| "timestamp" -> pt_timestamp \| "uuid" ("(" INT ")")?  -> pt_uuid \| "duration"  -> pt_duration \| "binary"    -> pt_binary \| "json"      -> pt_json \| "u8"        -> pt_u8 \| "u16"       -> pt_u16 \| "u32"       -> pt_u32 \| "u64"       -> pt_u64 \| "u128"      -> pt_u128 \| "i8"        -> pt_i8 \| "i16"       -> pt_i16 \| "i32"       -> pt_i32 \| "i64"       -> pt_i64 \| "i128"      -> pt_i128` |
 | `principal` | `PRINCIPAL` |
-| `proj_field` | `annotation* IDENT "<-" qualified_field -> direct_field \| annotation* IDENT "=" FIELD_EXPRESSION  -> computed_field` |
+| `proj_field` | `annotation* field_ident "<-" qualified_field -> direct_field \| annotation* field_ident "=" FIELD_EXPRESSION  -> computed_field` |
 | `projection_body_item` | `proj_field \| access_block \| subscription_block \| generate_block \| materialisation_block \| reservation_block` |
 | `projection_decl` | `wire_annotation* "projection" IDENT "@" INT projection_source_block? source_clause? selection_clause? "{" projection_body_item* "}"` |
 | `projection_source_block` | `"{" source_clause "}"` |
 | `property_grant` | `"property" IDENT principal permission_list` |
-| `qualified_field` | `IDENT "." IDENT` |
+| `qualified_field` | `IDENT "." field_ident` |
 | `ref_type` | `"ref" "<" dotted_ref ("@" version_spec)? ">"` |
 | `registry_block` | `"registry" "{" ignored_block_item* "}"` |
-| `remove_operation` | `"remove" IDENT` |
-| `rename_operation` | `"rename" IDENT "->" IDENT` |
+| `remove_operation` | `"remove" field_ident` |
+| `rename_operation` | `"rename" field_ident "->" field_ident` |
 | `replace_operation` | `"replace" field_decl` |
 | `request_clause` | `"request" ":" dotted_ref "@" INT` |
 | `reservation_block` | `"reserved" "protobuf" "{" reservation_item* "}"` |
@@ -545,7 +561,7 @@ Alphabetical listing of every named rule and its production.
 | `wire_value` | `ESCAPED_STRING        -> wire_string \| wire_map` |
 | `workspace_decl` | `"workspace" workspace_label? "{" workspace_item* "}"` |
 | `workspace_description_attr` | `"description" ":" ESCAPED_STRING` |
-| `workspace_item` | `workspace_name_attr \| workspace_description_attr \| registry_block \| peers_block \| generate_block \| ai_block \| package_block` |
+| `workspace_item` | `workspace_name_attr \| workspace_description_attr \| registry_block \| peers_block \| generate_block \| package_block` |
 | `workspace_label` | `IDENT \| ESCAPED_STRING` |
 | `workspace_name_attr` | `"name" ":" ESCAPED_STRING` |
 

@@ -203,7 +203,7 @@ domain customer {
 
     assert props["active"]["type"] == "boolean"
     assert props["balance"]["type"] == "string"
-    assert props["balance"]["pattern"] == r"^-?\d+(\.\d+)?$"
+    assert props["balance"]["pattern"] == r"^-?\d{1,10}(?:\.\d{1,2})?$"
 
     assert props["tags"]["type"] == "array"
     assert props["tags"]["items"]["type"] == "string"
@@ -250,13 +250,13 @@ domain types {
     assert props["a"]["minimum"] == 0
     assert props["a"]["maximum"] == 255
 
-    assert props["e"]["type"] == "integer"
-    assert props["e"]["minimum"] == 0
-    assert props["e"]["maximum"] == 2**128 - 1
+    assert props["e"]["type"] == "string"
+    assert props["e"]["pattern"] == r"^\d+$"
+    assert props["e"]["x-modelable-integer"] == "u128"
 
-    assert props["j"]["type"] == "integer"
-    assert props["j"]["minimum"] == -(2**127)
-    assert props["j"]["maximum"] == 2**127 - 1
+    assert props["j"]["type"] == "string"
+    assert props["j"]["pattern"] == r"^-?\d+$"
+    assert props["j"]["x-modelable-integer"] == "i128"
 
     Draft202012Validator.check_schema(schema)
 
@@ -541,7 +541,7 @@ domain customer {
     # cannot silently change json_schema.py's output.
     assert artifacts[0].content["properties"]["balance"] == {
         "type": "string",
-        "pattern": r"^-?\d+(\.\d+)?$",
+        "pattern": r"^-?\d{1,10}(?:\.\d{1,2})?$",
         "x-modelable-field": {"decimalPrecision": 12, "decimalScale": 2},
     }
     assert artifacts[0].content["properties"]["avatar"] == {

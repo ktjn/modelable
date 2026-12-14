@@ -37,4 +37,8 @@ domain customer {
       sort: [loyaltyTier]
     }
   }
+
+  auto projections Customer @ 3 {
+    reply
+  }
 }

@@ -15,7 +15,6 @@ from modelable.compat.targets import (
     SEVERITIES,
     TargetCompatibilityReport,
     compare_avro_artifacts,
-    compare_fhir_artifacts,
     compare_grpc_artifacts,
     compare_json_schema_artifacts,
     compare_odcs_artifacts,
@@ -32,7 +31,6 @@ from modelable.consequence import (
     build_standalone_target_consequences,
 )
 from modelable.emitters.avro import emit_avro
-from modelable.emitters.fhir import emit_fhir_profile
 from modelable.emitters.grpc import emit_grpc
 from modelable.emitters.json_schema import emit_json_schema
 from modelable.emitters.odcs import emit_odcs
@@ -128,14 +126,20 @@ def validate_compat(
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
         if selected_profile.requirement == "forward":
-            report = _compare_target(new_workspace, old_workspace, target, "forward-new", "forward-old")
-            report = _merge_reports(report, _compare_semantic_workspaces(new_workspace, old_workspace))
+            report = _compare_target(
+                old_workspace, new_workspace, target, "forward-old", "forward-new", direction="forward"
+            )
+            report = _merge_reports(
+                report, _compare_semantic_workspaces(old_workspace, new_workspace, direction="forward")
+            )
         elif selected_profile.requirement == "full":
-            reverse = _compare_target(new_workspace, old_workspace, target, "full-new", "full-old")
-            report = _merge_reports(report, reverse)
-            semantic = _compare_semantic_workspaces(old_workspace, new_workspace)
-            reverse_semantic = _compare_semantic_workspaces(new_workspace, old_workspace)
-            report = _merge_reports(report, _merge_reports(semantic, reverse_semantic))
+            forward_report = _compare_target(
+                old_workspace, new_workspace, target, "full-old", "full-new", direction="forward"
+            )
+            report = _merge_reports(report, forward_report)
+            semantic = _compare_semantic_workspaces(old_workspace, new_workspace, direction="backward")
+            forward_semantic = _compare_semantic_workspaces(old_workspace, new_workspace, direction="forward")
+            report = _merge_reports(report, _merge_reports(semantic, forward_semantic))
         else:
             report = _merge_reports(report, _compare_semantic_workspaces(old_workspace, new_workspace))
     if policy_path is not None:
@@ -189,14 +193,16 @@ def validate_compat(
 
 
 def _compare_target(
-    old_workspace: Workspace, new_workspace: Workspace, target: str, old_label: str, new_label: str
+    old_workspace: Workspace,
+    new_workspace: Workspace,
+    target: str,
+    old_label: str,
+    new_label: str,
+    *,
+    direction: str = "backward",
 ) -> TargetCompatibilityReport:
     old_root = Path(".modelable/compat") / old_label
     new_root = Path(".modelable/compat") / new_label
-    if target == "fhir-profile":
-        return compare_fhir_artifacts(
-            emit_fhir_profile(old_workspace, old_root / target), emit_fhir_profile(new_workspace, new_root / target)
-        )
     if target == "odcs":
         return compare_odcs_artifacts(
             emit_odcs(old_workspace, old_root / target), emit_odcs(new_workspace, new_root / target)
@@ -210,15 +216,21 @@ def _compare_target(
         )
     if target == "json-schema":
         return compare_json_schema_artifacts(
-            emit_json_schema(old_workspace, old_root / target), emit_json_schema(new_workspace, new_root / target)
+            emit_json_schema(old_workspace, old_root / target),
+            emit_json_schema(new_workspace, new_root / target),
+            direction=direction,
         )
     if target == "avro":
         return compare_avro_artifacts(
-            emit_avro(old_workspace, old_root / target), emit_avro(new_workspace, new_root / target)
+            emit_avro(old_workspace, old_root / target),
+            emit_avro(new_workspace, new_root / target),
+            direction=direction,
         )
     if target == "protobuf":
         return compare_protobuf_manifests(
-            emit_protobuf(old_workspace, old_root / target), emit_protobuf(new_workspace, new_root / target)
+            emit_protobuf(old_workspace, old_root / target),
+            emit_protobuf(new_workspace, new_root / target),
+            direction=direction,
         )
     if target == "grpc":
         return compare_grpc_artifacts(
@@ -239,7 +251,9 @@ def _merge_reports(first: TargetCompatibilityReport, second: TargetCompatibility
     return TargetCompatibilityReport(target=first.target, status=worst, severity=worst, findings=findings)
 
 
-def _compare_semantic_workspaces(old_workspace: Workspace, new_workspace: Workspace) -> TargetCompatibilityReport:
+def _compare_semantic_workspaces(
+    old_workspace: Workspace, new_workspace: Workspace, *, direction: str = "backward"
+) -> TargetCompatibilityReport:
     """Compare matching model declarations for named profile evaluation."""
     reports: list[TargetCompatibilityReport] = []
     new_domains = {domain.name: domain for domain in new_workspace.mdl.domains}
@@ -255,7 +269,11 @@ def _compare_semantic_workspaces(old_workspace: Workspace, new_workspace: Worksp
             old_version = max(old_versions, key=lambda version: version.version)
             new_version = max(new_versions, key=lambda version: version.version)
             changes = compare_model_versions(old_version, new_version)
-            reports.append(compare_source_representation(old_domain.name, model_name, changes, target="source"))
+            reports.append(
+                compare_source_representation(
+                    old_domain.name, model_name, changes, target="source", direction=direction
+                )
+            )
     if not reports:
         return TargetCompatibilityReport(target="source", status="compatible", severity="compatible", findings=[])
     merged = reports[0]

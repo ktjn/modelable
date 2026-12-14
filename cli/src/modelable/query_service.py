@@ -14,10 +14,10 @@ from modelable.consequence import build_model_consequences
 from modelable.facets import FacetSubject, FacetSubjectKind, facets_for_subject, normalize_workspace_facets
 from modelable.graph.export import build_graph_export
 from modelable.lifecycle import parse_lifecycle_document
-from modelable.llm.context import parse_model_ref
 from modelable.migration import migration_edges, parse_migration_document
 from modelable.planner.protocol import facet_documents
 from modelable.query_protocol import QUERY_SCHEMA, validate_query_request
+from modelable.refs import parse_model_ref
 from modelable.registry.usage_protocol import validate_usage_manifest
 
 _RELATION_KINDS = frozenset({"references", "maps_to", "projects_from"})

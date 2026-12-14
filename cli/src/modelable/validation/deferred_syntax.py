@@ -42,6 +42,12 @@ _BINDING_OPAQUE_CONTENT_MESSAGE = (
 )
 
 
+_TOP_LEVEL_PROJECTION_MESSAGE = (
+    "top-level `projection` outside `domain {}` is parsed but discarded before IR; "
+    "declare projections inside a `domain {}` block."
+)
+
+
 def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
     """Diagnose grammar constructs that parse successfully but are discarded before IR."""
     diagnostics = [
@@ -50,11 +56,16 @@ def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnos
         for _node in tree.find_data(rule_name)
     ]
     diagnostics.extend(
+        Diagnostic(code="DEFERRED", message=_TOP_LEVEL_PROJECTION_MESSAGE, severity="warning", path=path)
+        for stmt in tree.find_data("statement")
+        if any(isinstance(child, Tree) and child.data == "projection_decl" for child in stmt.children)
+    )
+    diagnostics.extend(
         Diagnostic(code="DEFERRED", message=_BINDING_OPAQUE_CONTENT_MESSAGE, severity="warning", path=path)
         for binding in tree.find_data("binding_decl")
         for item in binding.children
         if isinstance(item, Tree) and item.data == "binding_item"
         for child in item.children
-        if isinstance(child, Tree) and child.data == "ignored_block_item"
+        if isinstance(child, Tree) and child.data in {"ignored_block_item", "binding_opaque_item"}
     )
     return diagnostics
