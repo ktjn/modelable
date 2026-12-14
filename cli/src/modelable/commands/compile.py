@@ -58,8 +58,8 @@ def register_compile_commands(cli_group: click.Group) -> None:
     "--registry",
     "registry_path",
     type=str,
-    default=".modelable/registry.db",
-    help="Path to the registry index file.",
+    default=None,
+    help="Path to the registry index file. Defaults to <source>/.modelable/registry.db.",
 )
 @click.option(
     "--snapshot",
@@ -131,7 +131,7 @@ def compile(
     source: Path,
     target: str,
     out_dir: Path | None,
-    registry_path: str,
+    registry_path: str | None,
     snapshot_path: Path | None,
     registry_ids_path: Path | None,
     allow_orphaned_registry_ids: bool,
@@ -146,7 +146,12 @@ def compile(
     """Compile Modelable definitions and write the local registry index."""
     try:
         source_root = source if source.is_dir() else source.parent
-        cache_dir = (source_root / ".modelable") if registry_path.startswith("oci://") else Path(registry_path).parent
+        resolved_registry = str(source_root / ".modelable" / "registry.db") if registry_path is None else registry_path
+        cache_dir = (
+            (source_root / ".modelable")
+            if (registry_path is None or resolved_registry.startswith("oci://"))
+            else Path(resolved_registry).parent
+        )
         if registry_ids_path is None:
             legacy_ids = source_root / "registry-ids.lock"
             registry_ids_path = legacy_ids if legacy_ids.exists() else cache_dir / "registry-ids.lock"
@@ -159,7 +164,7 @@ def compile(
                     source=source,
                     target=target,
                     out_dir=out_dir,
-                    registry_path=registry_path,
+                    registry_path=resolved_registry,
                     snapshot_path=snapshot_path,
                     registry_ids_path=registry_ids_path,
                     allow_orphaned_registry_ids=allow_orphaned_registry_ids,
@@ -195,12 +200,13 @@ def compile(
     ) as error:
         raise click.ClickException(str(error)) from error
 
-    if not registry_path.startswith("oci://"):
-        registry_dir = Path(registry_path).parent
-        registry_dir.mkdir(parents=True, exist_ok=True)
-        gitignore_path = registry_dir / ".gitignore"
-        if not gitignore_path.exists():
-            gitignore_path.write_text("*\n", encoding="utf-8")
+    if not resolved_registry.startswith("oci://"):
+        registry_dir = Path(resolved_registry).parent
+        if registry_dir.name == ".modelable":
+            registry_dir.mkdir(parents=True, exist_ok=True)
+            gitignore_path = registry_dir / ".gitignore"
+            if not gitignore_path.exists():
+                gitignore_path.write_text("*\n", encoding="utf-8")
 
     for event in result.events:
         render_compilation_event(event, console)

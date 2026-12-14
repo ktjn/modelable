@@ -303,6 +303,20 @@ def media_type_for_target(name: str) -> str:
     return get_codegen_target(canonical).media_type
 
 
+def _confine_artifact(artifact: EmittedArtifact, out_dir: Path) -> EmittedArtifact:
+    out_resolved = out_dir.resolve(strict=False)
+    art_resolved = Path(artifact.path).resolve(strict=False)
+    if art_resolved == out_resolved or not art_resolved.is_relative_to(out_resolved):
+        raise ValueError(f"emitted artifact path escapes output directory {out_dir!s}: {artifact.path!s}")
+    return artifact
+
+
+def _confine_artifacts(artifacts: list[EmittedArtifact], out_dir: Path) -> list[EmittedArtifact]:
+    for artifact in artifacts:
+        _confine_artifact(artifact, out_dir)
+    return artifacts
+
+
 def emit_target(
     name: str,
     workspace: Workspace,
@@ -313,7 +327,7 @@ def emit_target(
     canonical = resolve_target_name(name)
     custom = _CUSTOM_EMITTERS.get(canonical)
     if custom is not None:
-        return custom(workspace, out_dir, **kwargs)
+        return _confine_artifacts(custom(workspace, out_dir, **kwargs), out_dir)
 
     registry_ids: dict[str, int] | None = kwargs.get("registry_ids")
     enum_numbers: Any = kwargs.get("enum_numbers")
@@ -324,81 +338,91 @@ def emit_target(
     if canonical == "json-schema":
         from modelable.emitters.json_schema import emit_json_schema
 
-        return emit_json_schema(workspace, out_dir)
+        return _confine_artifacts(emit_json_schema(workspace, out_dir), out_dir)
     if canonical == "markdown":
         from modelable.emitters.markdown import emit_markdown
 
-        return emit_markdown(workspace, out_dir)
+        return _confine_artifacts(emit_markdown(workspace, out_dir), out_dir)
     if canonical == "typescript":
         from modelable.emitters.typescript import emit_typescript
 
-        return emit_typescript(workspace, out_dir, legacy_numeric_json=True if typescript_legacy_numbers else None)
+        return _confine_artifacts(
+            emit_typescript(workspace, out_dir, legacy_numeric_json=True if typescript_legacy_numbers else None),
+            out_dir,
+        )
     if canonical == "csharp":
         from modelable.emitters.csharp import emit_csharp
 
-        return emit_csharp(workspace, out_dir)
+        return _confine_artifacts(emit_csharp(workspace, out_dir), out_dir)
     if canonical == "java":
         from modelable.emitters.java import emit_java
 
-        return emit_java(workspace, out_dir)
+        return _confine_artifacts(emit_java(workspace, out_dir), out_dir)
     if canonical == "python":
         from modelable.emitters.python import emit_python
 
-        return emit_python(workspace, out_dir)
+        return _confine_artifacts(emit_python(workspace, out_dir), out_dir)
     if canonical == "rust":
         from modelable.emitters.rust import emit_rust
 
-        return emit_rust(
-            workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers, temporal=rust_temporal
+        return _confine_artifacts(
+            emit_rust(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers, temporal=rust_temporal),
+            out_dir,
         )
     if canonical == "go":
         from modelable.emitters.go import emit_go
 
-        return emit_go(workspace, out_dir)
+        return _confine_artifacts(emit_go(workspace, out_dir), out_dir)
     if canonical == "dbt-yaml":
         from modelable.emitters.dbt_yaml import emit_dbt_yaml
 
-        return emit_dbt_yaml(workspace, out_dir)
+        return _confine_artifacts(emit_dbt_yaml(workspace, out_dir), out_dir)
     if canonical == "openmetadata":
         from modelable.emitters.openmetadata import emit_openmetadata
 
-        return emit_openmetadata(workspace, out_dir)
+        return _confine_artifacts(emit_openmetadata(workspace, out_dir), out_dir)
     if canonical == "openlineage":
         from modelable.emitters.openlineage import emit_openlineage
 
-        return emit_openlineage(workspace, out_dir)
+        return _confine_artifacts(emit_openlineage(workspace, out_dir), out_dir)
     if canonical == "odcs":
         from modelable.emitters.odcs import emit_odcs
 
-        return emit_odcs(workspace, out_dir)
+        return _confine_artifacts(emit_odcs(workspace, out_dir), out_dir)
     if canonical == "openapi":
         from modelable.emitters.openapi import emit_openapi
 
-        return emit_openapi(workspace, out_dir)
+        return _confine_artifacts(emit_openapi(workspace, out_dir), out_dir)
     if canonical == "registry":
         from modelable.emitters.registry_manifest import emit_registry_manifest
 
-        return emit_registry_manifest(workspace, out_dir, registry_ids=registry_ids)
+        return _confine_artifacts(emit_registry_manifest(workspace, out_dir, registry_ids=registry_ids), out_dir)
     if canonical == "event-sink":
         from modelable.emitters.event_sink import emit_event_sink
 
-        return emit_event_sink(workspace, out_dir)
+        return _confine_artifacts(emit_event_sink(workspace, out_dir), out_dir)
     if canonical == "avro":
         from modelable.emitters.avro import emit_avro
 
-        return emit_avro(workspace, out_dir)
+        return _confine_artifacts(emit_avro(workspace, out_dir), out_dir)
     if canonical == "protobuf":
         from modelable.emitters.protobuf import emit_protobuf
 
-        return emit_protobuf(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers)
+        return _confine_artifacts(
+            emit_protobuf(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers),
+            out_dir,
+        )
     if canonical == "grpc":
         from modelable.emitters.grpc import emit_grpc
 
-        return emit_grpc(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers)
+        return _confine_artifacts(
+            emit_grpc(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers),
+            out_dir,
+        )
     if canonical in ("sql-postgres", "sql-clickhouse"):
         from modelable.emitters.sql import emit_sql
 
-        return emit_sql(workspace, out_dir, canonical.removeprefix("sql-"), overlay)
+        return _confine_artifacts(emit_sql(workspace, out_dir, canonical.removeprefix("sql-"), overlay), out_dir)
     raise KeyError(name)
 
 
@@ -412,71 +436,74 @@ def emit_plan_target(
     canonical = resolve_target_name(name)
     custom_plan = _CUSTOM_PLAN_EMITTERS.get(canonical)
     if custom_plan is not None:
-        return custom_plan(plan, out_dir, **kwargs)
+        return _confine_artifact(custom_plan(plan, out_dir, **kwargs), out_dir)
 
     from modelable.emitters.base import EmittedArtifact, artifact_id, compute_content_hash
 
     if canonical == "json-schema":
         from modelable.emitters.json_schema_plan import emit_json_schema_plan
 
-        return emit_json_schema_plan(plan, out_dir)
+        return _confine_artifact(emit_json_schema_plan(plan, out_dir), out_dir)
     if canonical == "markdown":
         from modelable.emitters.markdown_plan import emit_markdown_projection_plan
 
-        return emit_markdown_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_markdown_projection_plan(plan, out_dir), out_dir)
     if canonical == "typescript":
         from modelable.emitters.typescript_plan import emit_typescript_projection_plan
 
-        return emit_typescript_projection_plan(
-            plan,
+        return _confine_artifact(
+            emit_typescript_projection_plan(
+                plan,
+                out_dir,
+                legacy_numeric_json=bool(kwargs.get("typescript_legacy_numbers", False)),
+            ),
             out_dir,
-            legacy_numeric_json=bool(kwargs.get("typescript_legacy_numbers", False)),
         )
     if canonical == "csharp":
         from modelable.emitters.csharp_plan import emit_csharp_projection_plan
 
-        return emit_csharp_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_csharp_projection_plan(plan, out_dir), out_dir)
     if canonical == "java":
         from modelable.emitters.java_plan import emit_java_projection_plan
 
-        return emit_java_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_java_projection_plan(plan, out_dir), out_dir)
     if canonical == "python":
         from modelable.emitters.python_plan import emit_python_projection_plan
 
-        return emit_python_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_python_projection_plan(plan, out_dir), out_dir)
     if canonical == "rust":
         from modelable.emitters.rust_plan import emit_rust_projection_plan
 
-        return emit_rust_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_rust_projection_plan(plan, out_dir), out_dir)
     if canonical == "go":
         from modelable.emitters.go_plan import emit_go_projection_plan
 
-        return emit_go_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_go_projection_plan(plan, out_dir), out_dir)
     if canonical == "dbt-yaml":
         from modelable.emitters.dbt_plan import emit_dbt_projection_plan
 
-        return emit_dbt_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_dbt_projection_plan(plan, out_dir), out_dir)
     if canonical == "odcs":
         from modelable.emitters.odcs_plan import emit_odcs_projection_plan
 
-        return emit_odcs_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_odcs_projection_plan(plan, out_dir), out_dir)
     if canonical == "openlineage":
         from modelable.emitters.openlineage_plan import emit_openlineage_plan
 
-        return emit_openlineage_plan(plan, out_dir)
+        return _confine_artifact(emit_openlineage_plan(plan, out_dir), out_dir)
     if canonical == "avro":
         from modelable.emitters.avro_plan import emit_avro_projection_plan
 
-        return emit_avro_projection_plan(plan, out_dir)
+        return _confine_artifact(emit_avro_projection_plan(plan, out_dir), out_dir)
     if canonical == "protobuf":
         from modelable.emitters.protobuf_plan import emit_protobuf_projection_plan
 
         proto_artifact, _manifest_entry = emit_protobuf_projection_plan(plan, out_dir)
-        return proto_artifact
+        return _confine_artifact(proto_artifact, out_dir)
     if canonical in ("sql-postgres", "sql-clickhouse"):
         from modelable.emitters.sql_plan import emit_sql_projection_plan
 
-        return emit_sql_projection_plan(plan, out_dir, canonical.removeprefix("sql-"))
+        return _confine_artifact(emit_sql_projection_plan(plan, out_dir, canonical.removeprefix("sql-")), out_dir)
 
     domain = str(plan["domain"])
     projection = str(plan["projection"])
@@ -490,26 +517,32 @@ def emit_plan_target(
 
         components: dict[str, dict[str, Any]] = {}
         schema_doc = emit_openapi_projection_plan(plan, None, components)
-        return EmittedArtifact(
-            target="openapi",
-            ref=ref,
-            artifact_id=aid,
-            path=out_dir / f"{aid}.openapi.json",
-            content=schema_doc,
-            content_hash=compute_content_hash(schema_doc),
+        return _confine_artifact(
+            EmittedArtifact(
+                target="openapi",
+                ref=ref,
+                artifact_id=aid,
+                path=out_dir / f"{aid}.openapi.json",
+                content=schema_doc,
+                content_hash=compute_content_hash(schema_doc),
+            ),
+            out_dir,
         )
     if canonical == "openmetadata":
         from modelable.emitters.openmetadata_plan import emit_openmetadata_projection_plan
 
         asset, lineage = emit_openmetadata_projection_plan(plan)
         payload: dict[str, Any] = {"asset": asset, "lineage": lineage}
-        return EmittedArtifact(
-            target="openmetadata",
-            ref=ref,
-            artifact_id=aid,
-            path=out_dir / f"{aid}.openmetadata.json",
-            content=payload,
-            content_hash=compute_content_hash(payload),
+        return _confine_artifact(
+            EmittedArtifact(
+                target="openmetadata",
+                ref=ref,
+                artifact_id=aid,
+                path=out_dir / f"{aid}.openmetadata.json",
+                content=payload,
+                content_hash=compute_content_hash(payload),
+            ),
+            out_dir,
         )
     raise KeyError(name)
 

@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+from modelable.compat.projection_fields import (
+    resolve_projection_field_constraints,
+    resolve_projection_field_type_and_optionality,
+)
 from modelable.parser.ir import (
     AccessBlock,
     ArrayType,
@@ -20,6 +23,7 @@ from modelable.parser.ir import (
     MapType,
     MdlFile,
     ModelVersion,
+    ObjectType,
     PrimitiveType,
     ProjectionVersion,
     RefType,
@@ -257,10 +261,13 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
 
     old_common_order = [field.name for field in old_version.fields if field.name in new_fields]
     new_common_order = [field.name for field in new_version.fields if field.name in old_fields]
-    if old_common_order != new_common_order and any(
+    old_common_indices = [idx for idx, field in enumerate(old_version.fields) if field.name in new_fields]
+    new_common_indices = [idx for idx, field in enumerate(new_version.fields) if field.name in old_fields]
+    missing_proto_numbers = any(
         not _has_explicit_proto_number(old_fields[name]) or not _has_explicit_proto_number(new_fields[name])
         for name in old_common_order
-    ):
+    )
+    if old_common_order != new_common_order and missing_proto_numbers:
         changes.append(
             FieldChange(
                 kind="field_order_changed",
@@ -268,6 +275,20 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
                 from_type=json.dumps(old_common_order),
                 to_type=json.dumps(new_common_order),
                 note="declaration field order changed without explicit wire field numbers",
+            )
+        )
+    elif old_common_indices != new_common_indices and missing_proto_numbers:
+        changes.append(
+            FieldChange(
+                kind="positional_index_shifted",
+                field_name="fields",
+                from_type=json.dumps(old_common_indices),
+                to_type=json.dumps(new_common_indices),
+                breaking_override=False,
+                note=(
+                    "optional field inserted before existing fields; shifts positional wire tags "
+                    "unless explicit wire field numbers are assigned"
+                ),
             )
         )
 
@@ -542,12 +563,41 @@ def _deprecated_replacement(field: FieldDef) -> str | None:
 def _ref_aware_type_dump(field_type: FieldType) -> object:
     """Serialize a field type for breaking-change detection.
 
-    For ref<> specifically, only .target participates — pointing a ref at a
-    different model is a real type change, but bumping the version it
-    points at (target unchanged) is not breaking on its own.
+    For ref<> specifically (including inside containers/unions/objects), only .target
+    participates — pointing a ref at a different model is a real type change, while
+    bumping the target version is checked semantically via compat/checker.
     """
     if isinstance(field_type, RefType):
         return {"kind": "ref", "target": field_type.target}
+    if isinstance(field_type, ArrayType):
+        return {"kind": "array", "item": _ref_aware_type_dump(field_type.item)}
+    if isinstance(field_type, MapType):
+        return {
+            "kind": "map",
+            "key": _ref_aware_type_dump(field_type.key),
+            "value": _ref_aware_type_dump(field_type.value),
+        }
+    if isinstance(field_type, ObjectType):
+        return {
+            "kind": "object",
+            "fields": [
+                {
+                    "name": item.name,
+                    "optional": item.optional,
+                    "nullable": item.nullable,
+                    "type": _ref_aware_type_dump(item.type),
+                }
+                for item in field_type.fields
+            ],
+        }
+    if isinstance(field_type, UnionType):
+        return {
+            "kind": "union",
+            "discriminator": field_type.discriminator,
+            "variants": [
+                {"tag": variant.tag, "type": _ref_aware_type_dump(variant.type)} for variant in field_type.variants
+            ],
+        }
     return field_type.model_dump(mode="json")
 
 
@@ -614,6 +664,10 @@ def is_field_change_forward_breaking(change: FieldChange) -> bool:
         return change.from_optional is False and change.to_optional is True
     if change.kind == "nullability_changed":
         return change.from_nullable is False and change.to_nullable is True
+    if change.kind == "type_changed" and change.breaking_override is False:
+        return True
+    if change.kind == "constraint_changed" and change.breaking_override is False:
+        return True
     return is_field_change_breaking(change)
 
 
@@ -677,6 +731,8 @@ def describe_field_change(change: FieldChange) -> str:
         return f"pii_changed {change.field_name} (governance): {change.from_type} -> {change.to_type}"
     if change.kind == "classification_changed":
         return f"classification_changed {change.field_name} (governance): {change.from_type} -> {change.to_type}"
+    if change.kind == "positional_index_shifted":
+        return f"positional_index_shifted {change.field_name}: {change.note}"
     return f"{change.kind} {change.field_name}"
 
 
@@ -785,6 +841,49 @@ def _compare_shape(
                         message=f"field '{name}' optionality changed: {old_optional} -> {new_optional}",
                     )
                 )
+
+        old_cons = {c.kind: c.value for c in resolve_projection_field_constraints(old_field, old, mdl)}
+        new_cons = {c.kind: c.value for c in resolve_projection_field_constraints(new_field, new, mdl)}
+        if old_cons != new_cons:
+            tightened = False
+            for kind in sorted(set(old_cons) | set(new_cons)):
+                old_val = old_cons.get(kind)
+                new_val = new_cons.get(kind)
+                if old_val == new_val:
+                    continue
+                if (
+                    kind not in old_cons
+                    or (
+                        kind in {"min", "min_length", "min_items"}
+                        and isinstance(old_val, (int, float))
+                        and not isinstance(old_val, bool)
+                        and isinstance(new_val, (int, float))
+                        and not isinstance(new_val, bool)
+                        and new_val > old_val
+                    )
+                    or (
+                        kind in {"max", "max_length", "max_items"}
+                        and isinstance(old_val, (int, float))
+                        and not isinstance(old_val, bool)
+                        and isinstance(new_val, (int, float))
+                        and not isinstance(new_val, bool)
+                        and new_val < old_val
+                    )
+                ):
+                    tightened = True
+                elif kind not in new_cons:
+                    continue
+                else:
+                    tightened = True
+            changes.append(
+                ProjectionChange(
+                    dimension="shape",
+                    kind="constraint_changed",
+                    breaking=tightened,
+                    field_name=name,
+                    message=f"field '{name}' constraints changed: {old_cons!r} -> {new_cons!r}",
+                )
+            )
 
     return changes
 
@@ -1053,6 +1152,15 @@ def compare_projection_versions(mdl: MdlFile, old: ProjectionVersion, new: Proje
     from this module; the reverse would be circular).
     """
     changes: list[ProjectionChange] = []
+    if old.source.model != new.source.model:
+        changes.append(
+            ProjectionChange(
+                dimension="lineage",
+                kind="source_changed",
+                breaking=True,
+                message=f"projection source changed: {old.source.model} -> {new.source.model}",
+            )
+        )
     changes.extend(_compare_shape(mdl, old, new))
     changes.extend(_compare_lineage(old, new))
     changes.extend(_compare_governance(old, new))

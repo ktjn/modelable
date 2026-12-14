@@ -186,7 +186,14 @@ def _type_to_ts(
             return named_imports[name]
         underlying = field_type.get("resolved_underlying_type")
         return (
-            _type_to_ts(underlying, {}, ref_names, named_imports, named_enum_imports)
+            _type_to_ts(
+                underlying,
+                {},
+                ref_names,
+                named_imports,
+                named_enum_imports,
+                legacy_numeric_json=legacy_numeric_json,
+            )
             if isinstance(underlying, dict)
             else name
         )
@@ -210,6 +217,10 @@ def _enum_values(field_type: dict[str, Any], wire: object) -> list[str]:
     ]
 
 
+def _sanitize_jsdoc_entry(text: str) -> str:
+    return text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ").replace("*/", "*\\/")
+
+
 def _default_metadata(plan: PlanDocument) -> list[str]:
     source = _mapping(plan, "source")
     version = _mapping(source, "version")
@@ -223,7 +234,7 @@ def _default_metadata(plan: PlanDocument) -> list[str]:
     group_by = plan.get("group_by")
     if isinstance(group_by, list) and group_by:
         entries.append(f"@modelable groupBy: {', '.join(str(value) for value in group_by)}")
-    return ["/**", *[f" * {entry}" for entry in entries], " */"]
+    return ["/**", *[f" * {_sanitize_jsdoc_entry(entry)}" for entry in entries], " */"]
 
 
 def _ref_key(field_type: dict[str, Any]) -> str:

@@ -310,14 +310,13 @@ class FileTransaction:
         except (ValueError, KeyError, TypeError) as error:
             raise _JournalError(f"Unreadable compilation journal {path}: {error}") from error
 
-        confined_roots = (
-            (self.workspace_root if self.workspace_root is not None else path.parents[2]).resolve(),
-            (Path(".modelable") / "plans").resolve(),
-        )
+        if path.is_symlink():
+            raise _JournalError(f"Compilation journal {path} must not be a symlink")
+        confined_root = (self.workspace_root if self.workspace_root is not None else path.parents[2]).resolve()
 
         def _is_within_confined_roots(candidate: Path) -> bool:
             resolved = candidate.resolve(strict=False)
-            return any(resolved != root and resolved.is_relative_to(root) for root in confined_roots)
+            return resolved != confined_root and resolved.is_relative_to(confined_root)
 
         for destination, temporary, backup, _content_hash in entries:
             for candidate in (destination, temporary, *(() if backup is None else (backup,))):
@@ -325,6 +324,12 @@ class FileTransaction:
                     raise _JournalError(
                         f"Compilation journal {path} references path outside workspace root: {candidate}"
                     )
+            if ".modelable-tmp-" not in temporary.name:
+                raise _JournalError(
+                    f"Compilation journal {path} references non-temporary path as temporary: {temporary}"
+                )
+            if backup is not None and ".modelable-backup-" not in backup.name:
+                raise _JournalError(f"Compilation journal {path} references non-backup path as backup: {backup}")
         for directory in created:
             if not _is_within_confined_roots(directory):
                 raise _JournalError(f"Compilation journal {path} references path outside workspace root: {directory}")

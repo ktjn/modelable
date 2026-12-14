@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from modelable.compiler.workspace import Workspace
@@ -118,7 +119,7 @@ def _emit_model(
         params.append(f'    [JsonPropertyName("{json_name}")]')
         if shape.optional and not shape.nullable:
             params.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
-        attrs = _csharp_json_attrs(field.type, wire_targets)
+        attrs = _csharp_json_attrs(shape, wire_targets, named_shapes=named_shapes, current_domain=domain.name)
         params.extend(f"    {attr}" for attr in attrs)
         prefix = "required " if not shape.optional else ""
         params.append(f"    public {prefix}{csharp_type} {_property_name(field.name)} {{ get; init; }}")
@@ -208,13 +209,57 @@ def _named_plan_types(
     return result
 
 
-def _csharp_json_attrs(field_type: object, wire_targets: object) -> list[str]:
+def _unwrap_shape(shape: TypeShape, named_shapes: Mapping[str, TypeShape], current_domain: str) -> TypeShape:
+    seen: set[tuple[str, int | None]] = set()
+    cur = shape
+    while cur.kind == "named":
+        key = (cur.ref or "", cur.version)
+        if key in seen:
+            break
+        seen.add(key)
+        resolved = named_shapes.get(f"{cur.ref}|{cur.version if cur.version is not None else '?'}") or named_shapes.get(
+            f"{current_domain}.{cur.ref}|{cur.version if cur.version is not None else '?'}"
+        )
+        if resolved is None:
+            for k, v in named_shapes.items():
+                if k.startswith(f"{cur.ref}|") or k.endswith(f".{cur.ref}|?"):
+                    resolved = v
+                    break
+        if resolved is None:
+            break
+        cur = resolved
+    return cur
+
+
+def _csharp_json_attrs(
+    field_type: object,
+    wire_targets: object,
+    *,
+    named_shapes: Mapping[str, TypeShape] | None = None,
+    current_domain: str = "",
+) -> list[str]:
     json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
     encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
     if encoding == "number":
         return []
-    kind = getattr(field_type, "kind", None)
-    if type(field_type).__name__ == "DecimalType":
+    resolved = (
+        _unwrap_shape(field_type, named_shapes, current_domain)
+        if isinstance(field_type, TypeShape) and named_shapes is not None
+        else field_type
+    )
+    if isinstance(resolved, TypeShape):
+        if resolved.kind == "decimal":
+            return ["[JsonConverter(typeof(ModelableDecimalJsonConverter))]"]
+        if resolved.kind == "primitive" and (
+            resolved.ref in {"i64", "u64", "i128", "u128"}
+            or (encoding == "string" and resolved.ref in {"int", "float"})
+        ):
+            return [
+                "[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
+            ]
+        return []
+    kind = getattr(resolved, "kind", None)
+    if type(resolved).__name__ == "DecimalType":
         return ["[JsonConverter(typeof(ModelableDecimalJsonConverter))]"]
     if kind in {"i64", "u64", "i128", "u128"} or (encoding == "string" and kind in {"int", "float"}):
         return ["[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"]
@@ -453,12 +498,10 @@ def _build_record_definition(
         lines.append(f'    [JsonPropertyName("{field.name}")]')
         if child_shape.optional and not child_shape.nullable:
             lines.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
-        if child_shape.kind == "decimal":
-            lines.append("    [JsonConverter(typeof(ModelableDecimalJsonConverter))]")
-        elif child_shape.kind == "primitive" and child_shape.ref in {"i64", "u64", "i128", "u128"}:
-            lines.append(
-                "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
-            )
+        lines.extend(
+            f"    {attr}"
+            for attr in _csharp_json_attrs(child_shape, {}, named_shapes=named_shapes, current_domain=current_domain)
+        )
         lines.append(f"    public {prefix}{child_type} {_property_name(field.name)} {{ get; init; }}")
     lines.append("}")
     return lines

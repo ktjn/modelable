@@ -116,9 +116,7 @@
     "email",
     "status",
     "tags",
-    "metadata",
-    "address",
-    "favoriteProduct"
+    "metadata"
   ],
   "$defs": {
     "Address": {

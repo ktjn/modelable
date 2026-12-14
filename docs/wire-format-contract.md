@@ -73,7 +73,7 @@ Neither emitter sorts, groups, or otherwise reorders fields.
 | `.mdl` type | Rust | Protobuf | JSON wire (default) |
 |---|---|---|---|
 | `string` | `String` | `string` | string |
-| `int` | `i64` (JSON via `modelable_json_str`) | `int64` | decimal integer string |
+| `int` | `i64` | `int64` | JSON integer (`integer`/`int64`; use `i64`/`u64` or `@wire(json: "string")` for string encoding) |
 | `float` | `f64` | `double` | JSON number |
 | `bool` | `bool` | `bool` | JSON boolean |
 | `uuid`, `uuid(7)` | `uuid::Uuid` (identical for both versions) | `string` (identical for both versions) | string |
@@ -226,23 +226,28 @@ that later compatibility validation will compare.
 
 ## 7. JSON Wire Encoding (Modelable 2.0.0)
 
-Starting in Modelable **2.0.0**, 64-bit and 128-bit integers (`int`, `i64`,
+Starting in Modelable **2.0.0**, sized 64-bit and 128-bit integers (`i64`,
 `u64`, `i128`, `u128`) and `decimal(p, s)` default to **precision-safe decimal
 strings** on JSON wire boundaries to avoid IEEE-754 53-bit significand rounding
-or precision loss in JavaScript/TypeScript and JSON parsers:
+or precision loss in JavaScript/TypeScript and JSON parsers (`int` keeps JSON
+integer/number representation unless annotated with `@wire(json: "string")`):
 
 - **JSON Schema / OpenAPI:** Emits `"type": "string"` with integer/decimal regex
   patterns bounded to `(p - s, s)` on decimals and `x-modelable-integer` format
-  annotations for 64/128-bit integer widths.
-- **TypeScript:** Emits `string` for `int`/`i64`/`u64`/`i128`/`u128`/`decimal`.
+  annotations for 64/128-bit integer widths (`int` emits `"type": "integer",
+  "format": "int64"`).
+- **TypeScript:** Emits `string` for `i64`/`u64`/`i128`/`u128`/`decimal` (`number`
+  for `int`).
 - **C#:** Emits `[JsonNumberHandling(JsonNumberHandling.WriteAsString |
   JsonNumberHandling.AllowReadingFromString)]` and `ModelableDecimalJsonConverter`.
-- **Go:** Emits `json:"<name>,string"` on 64-bit integer fields and string-encoded
-  decimal helpers.
-- **Python:** Serializes and parses string-encoded large integers/decimals via
-  generated `to_json_dict` / `from_json_dict` methods.
+- **Go:** Emits `json:"<name>,string"` on 64-bit unsigned/signed `u64`/`i64`
+  fields (`omitempty` only when optional).
+- **Python:** Serializes and parses string-encoded `i64`/`u64`/`i128`/`u128`
+  and `decimal` values via generated `to_json_dict` / `from_json_dict` methods.
 - **Rust:** Uses the generated `modelable_json_str` serde helper on native
   integer fields (`i64`, `u64`, `i128`, `u128`) and `String` for `decimal`.
+- **Java:** Emits zero-dependency Java `record` types (`long`/`BigDecimal`;
+  does not emit Jackson JSON annotations).
 
 ### Opt-in legacy TypeScript numeric mode
 

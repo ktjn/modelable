@@ -382,9 +382,17 @@ def _plan_field_needs_json_str(field_type: dict[str, Any], field: dict[str, Any]
                 and targets["json"].get("encoding") == "number"
             ):
                 return False
-    kind = field_type.get("kind")
+    resolved = field_type
+    for _ in range(16):
+        if resolved.get("kind") != "named":
+            break
+        underlying = resolved.get("resolved_underlying_type")
+        if not isinstance(underlying, dict):
+            break
+        resolved = underlying
+    kind = resolved.get("kind")
     return kind in {"i64", "u64", "i128", "u128"} or (
-        kind == "primitive" and field_type.get("type") in {"i64", "u64", "i128", "u128"}
+        kind == "primitive" and resolved.get("type") in {"i64", "u64", "i128", "u128"}
     )
 
 

@@ -332,6 +332,7 @@ class CompilationService:
         )
         mapper = _DirectPathMapper(
             request=request,
+            workspace_root=workspace_root,
             staged_output=staged_output,
             staged_registry_ids=staged_registry_ids,
             staged_enum_numbers=staged_enum_numbers,
@@ -542,6 +543,7 @@ class _PreviewLayout:
 @dataclass(frozen=True)
 class _DirectPathMapper:
     request: CompilationRequest
+    workspace_root: Path
     staged_output: Path
     staged_registry_ids: Path
     staged_enum_numbers: Path
@@ -572,7 +574,7 @@ class _DirectPathMapper:
             return Path(self.request.registry_path)
         if resolved.is_relative_to(self.staged_plans.resolve()):
             relative = resolved.relative_to(self.staged_plans.resolve())
-            return (Path(".modelable") / "plans" / relative).resolve()
+            return (self.workspace_root / ".modelable" / "plans" / relative).resolve()
         if resolved.is_relative_to(self.staged_output.resolve()):
             relative = resolved.relative_to(self.staged_output.resolve())
             output = self.request.out_dir or default_output_dir(self.request.target)

@@ -173,9 +173,7 @@ def did_open(ls: ModelableLanguageServer, params: types.DidOpenTextDocumentParam
 
 @server.feature(types.TEXT_DOCUMENT_DID_CHANGE)
 async def did_change(ls: ModelableLanguageServer, params: types.DidChangeTextDocumentParams) -> None:
-    document = ls.workspace.get_text_document(params.text_document.uri)
-    uri = document.uri
-    ls.index_for(uri).upsert_document(uri, document.source)
+    uri = params.text_document.uri
 
     existing = ls._debounce_tasks.get(uri)
     if existing is not None and not existing.done():
@@ -183,7 +181,10 @@ async def did_change(ls: ModelableLanguageServer, params: types.DidChangeTextDoc
 
     async def _delayed_publish() -> None:
         await asyncio.sleep(_DEBOUNCE_DELAY)
-        _publish_document_diagnostics(ls, uri, ls.index_for(uri))
+        document = ls.workspace.get_text_document(uri)
+        index = ls.index_for(uri)
+        index.upsert_document(uri, document.source)
+        _publish_document_diagnostics(ls, uri, index)
 
     ls._debounce_tasks[uri] = asyncio.ensure_future(_delayed_publish())
 
@@ -347,16 +348,20 @@ def _get_index_for_root(ls: ModelableLanguageServer, root: Path) -> LspWorkspace
 
 def _scan_and_load_path(ls: ModelableLanguageServer, folder_path: Path, index: LspWorkspaceIndex) -> list[str]:
     ls._scanned_dirs.add(folder_path)
-    loaded: list[str] = []
+    items: list[tuple[str, str]] = []
     for mdl_file in sorted(folder_path.rglob("*.mdl")):
         file_uri = mdl_file.as_uri()
         ls._scanned_dirs.add(mdl_file.parent)
+        with contextlib.suppress(Exception):
+            items.append((file_uri, mdl_file.read_text(encoding="utf-8")))
+    if items:
         try:
-            index.load_background_document(file_uri, mdl_file.read_text(encoding="utf-8"))
-            loaded.append(file_uri)
+            index.load_background_documents(items)
         except Exception:
-            pass
-    return loaded
+            for file_uri, text in items:
+                with contextlib.suppress(Exception):
+                    index.load_background_document(file_uri, text)
+    return [file_uri for file_uri, _ in items]
 
 
 def _publish_document_diagnostics(ls: ModelableLanguageServer, uri: str, index: LspWorkspaceIndex) -> None:

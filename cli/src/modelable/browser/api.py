@@ -47,7 +47,7 @@ from modelable.emitters.targets import (
     resolve_target_name,
 )
 from modelable.extensions import ExtensionDescriptorError, validate_extension_admission
-from modelable.facets import FacetSubject, FacetSubjectKind, facets_for_subject
+from modelable.facets import FacetSubject, FacetSubjectKind, index_workspace_facets
 from modelable.language.completion import complete
 from modelable.language.definition import definition
 from modelable.language.dto import LanguagePosition
@@ -154,13 +154,14 @@ def _load_workspace(
 
 
 def _with_browser_graph_facets(result: BrowserGraphResult, workspace: Workspace) -> BrowserGraphResult:
+    facet_index = index_workspace_facets(workspace)
     nodes = []
     for node in result.graph.nodes:
         subject = _browser_graph_subject(node.id)
         if subject is None:
             nodes.append(node)
             continue
-        facets = facet_documents(facets_for_subject(workspace, subject))
+        facets = facet_documents(facet_index.get(subject, ()))
         nodes.append(replace(node, metadata={**node.metadata, "facets": facets}))
     return replace(result, graph=replace(result.graph, nodes=tuple(nodes)))
 

@@ -56,7 +56,7 @@ def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnos
         for _node in tree.find_data(rule_name)
     ]
     diagnostics.extend(
-        Diagnostic(code="DEFERRED", message=_TOP_LEVEL_PROJECTION_MESSAGE, severity="warning", path=path)
+        Diagnostic(code="SEM", message=_TOP_LEVEL_PROJECTION_MESSAGE, severity="error", path=path)
         for stmt in tree.find_data("statement")
         if any(isinstance(child, Tree) and child.data == "projection_decl" for child in stmt.children)
     )

@@ -8,6 +8,9 @@ domain customer {
   semantic CountryCode: string
 
   entity Customer @ 3 (additive) {
+    access {
+      entity analytics [read, project, redact]
+    }
     @key       customerId:         uuid
     @pii       email:              string
     @pii       phoneNumber?:       string

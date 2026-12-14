@@ -6,14 +6,19 @@ from modelable.dependency_graph import resolve_projection_aliases
 from modelable.expressions.cel import extract_field_refs, parse_cel
 from modelable.parser.ir import (
     AccessBlock,
+    ArrayType,
     ClassificationLevel,
     ComputedMapping,
     DirectMapping,
     FieldDef,
+    FieldType,
+    MapType,
     MdlFile,
     ModelVersion,
+    ObjectType,
     ProjectionField,
     ProjectionVersion,
+    UnionType,
 )
 
 
@@ -40,6 +45,7 @@ def build_projection_governance_findings(
     _check_computed_field_access(subject, domain_name, pv, mdl, findings)
     _check_projection_classification(subject, pv, mdl, findings)
     _check_where_clause_sensitivity(subject, domain_name, pv, mdl, findings)
+    _check_join_and_group_sensitivity(subject, domain_name, pv, mdl, findings)
 
     return findings
 
@@ -113,6 +119,45 @@ def _check_computed_field_access(
                 )
 
 
+def _merge_governance(
+    base_pii: bool,
+    base_cls: ClassificationLevel | None,
+    other_pii: bool,
+    other_cls: ClassificationLevel | None,
+) -> tuple[bool, ClassificationLevel | None]:
+    merged_pii = base_pii or other_pii
+    merged_cls = base_cls
+    if other_cls is not None and (
+        merged_cls is None or _classification_rank(other_cls) > _classification_rank(merged_cls)
+    ):
+        merged_cls = other_cls
+    return (merged_pii, merged_cls)
+
+
+def field_type_effective_governance(field_type: FieldType) -> tuple[bool, ClassificationLevel | None]:
+    """Return nested (is_pii, strictest_classification) contained inside a composite FieldType."""
+    eff_pii = False
+    eff_cls: ClassificationLevel | None = None
+    if isinstance(field_type, ObjectType):
+        for nested in field_type.fields:
+            eff_pii, eff_cls = _merge_governance(eff_pii, eff_cls, nested.is_pii, nested.classification)
+            nested_pii, nested_cls = field_type_effective_governance(nested.type)
+            eff_pii, eff_cls = _merge_governance(eff_pii, eff_cls, nested_pii, nested_cls)
+        return (eff_pii, eff_cls)
+    if isinstance(field_type, ArrayType):
+        return field_type_effective_governance(field_type.item)
+    if isinstance(field_type, MapType):
+        k_pii, k_cls = field_type_effective_governance(field_type.key)
+        v_pii, v_cls = field_type_effective_governance(field_type.value)
+        return _merge_governance(k_pii, k_cls, v_pii, v_cls)
+    if isinstance(field_type, UnionType):
+        for variant in field_type.variants:
+            v_pii, v_cls = field_type_effective_governance(variant.type)
+            eff_pii, eff_cls = _merge_governance(eff_pii, eff_cls, v_pii, v_cls)
+        return (eff_pii, eff_cls)
+    return (False, None)
+
+
 def effective_field_governance(
     version: ModelVersion | ProjectionVersion,
     field_name: str,
@@ -126,6 +171,9 @@ def effective_field_governance(
         return (False, None)
     eff_pii = target_field.is_pii
     eff_cls = target_field.classification
+    if isinstance(target_field, FieldDef):
+        nested_pii, nested_cls = field_type_effective_governance(target_field.type)
+        eff_pii, eff_cls = _merge_governance(eff_pii, eff_cls, nested_pii, nested_cls)
     if isinstance(version, ModelVersion) or not isinstance(target_field, ProjectionField):
         return (eff_pii, eff_cls)
 
@@ -202,7 +250,7 @@ def _check_where_clause_sensitivity(
         is_sensitive = src_pii or (src_cls is not None and _classification_rank(src_cls) >= 2)
         if not is_sensitive:
             continue
-        if _has_entity_permission(pv.access, "redact", domain_name):
+        if _has_entity_permission(target_version.access, "redact", domain_name):
             continue
         findings.append(
             GovernanceFinding(
@@ -211,6 +259,75 @@ def _check_where_clause_sensitivity(
                 message=(
                     f"{subject} filters on sensitive field {target_ref}.{field_name} "
                     "in `where` without documented redaction grant"
+                ),
+            )
+        )
+
+
+def _check_join_and_group_sensitivity(
+    subject: str,
+    domain_name: str,
+    pv: ProjectionVersion,
+    mdl: MdlFile,
+    findings: list[GovernanceFinding],
+) -> None:
+    resolved_sources = _build_resolved_sources(pv, mdl)
+    for join in pv.joins:
+        expr_ast, _ = parse_cel(join.on)
+        if expr_ast is None:
+            continue
+        seen_join: set[tuple[str, str]] = set()
+        for alias, field_name in extract_field_refs(expr_ast):
+            if (alias, field_name) in seen_join:
+                continue
+            seen_join.add((alias, field_name))
+            target = resolved_sources.get(alias)
+            if target is None:
+                continue
+            target_ref, target_version = target
+            src_pii, src_cls = effective_field_governance(target_version, field_name, mdl)
+            if not (src_pii or (src_cls is not None and _classification_rank(src_cls) >= 2)):
+                continue
+            target_field = _find_field(target_version, field_name)
+            if (
+                isinstance(target_field, FieldDef)
+                and target_field.is_key
+                and (src_cls is None or _classification_rank(src_cls) < 3)
+            ):
+                continue
+            if _has_entity_permission(target_version.access, "redact", domain_name):
+                continue
+            findings.append(
+                GovernanceFinding(
+                    code="sensitive_join_filter",
+                    subject=subject,
+                    message=(
+                        f"{subject} joins on sensitive field {target_ref}.{field_name} "
+                        "without documented redaction grant"
+                    ),
+                )
+            )
+    seen_group: set[str] = set()
+    for group_ref in pv.group_by:
+        if group_ref in seen_group or "." not in group_ref:
+            continue
+        seen_group.add(group_ref)
+        alias, field_name = group_ref.split(".", 1)
+        target = resolved_sources.get(alias)
+        if target is None:
+            continue
+        target_ref, target_version = target
+        src_pii, src_cls = effective_field_governance(target_version, field_name, mdl)
+        if not (src_pii or (src_cls is not None and _classification_rank(src_cls) >= 2)):
+            continue
+        if _has_entity_permission(target_version.access, "redact", domain_name):
+            continue
+        findings.append(
+            GovernanceFinding(
+                code="sensitive_group_by",
+                subject=subject,
+                message=(
+                    f"{subject} groups by sensitive field {target_ref}.{field_name} without documented redaction grant"
                 ),
             )
         )

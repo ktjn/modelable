@@ -100,29 +100,136 @@ def _is_scalar_max_min(expression: str, match: re.Match[str]) -> bool:
 
 
 _VALID_DOMAIN_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
-_RUST_WIRE_PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*(?:\s*<.*>)?$")
+_VALID_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_RUST_WIRE_TOKEN_RE = re.compile(
+    r"\s*(?:(::)|('[A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*)|([0-9]+)|([<>\(\)\[\],;&]))"
+)
+_RUST_WIRE_FORBIDDEN_KEYWORDS = frozenset(
+    {
+        "pub",
+        "fn",
+        "struct",
+        "enum",
+        "impl",
+        "use",
+        "mod",
+        "trait",
+        "let",
+        "const",
+        "static",
+        "unsafe",
+        "extern",
+        "type",
+        "where",
+    }
+)
 
 
-def _is_safe_rust_wire_type(value: str) -> bool:
-    """Validate that a @wire(rust.type: ...) string is a single Rust type path/generic without code injection."""
+def is_safe_rust_wire_type(value: str) -> bool:
+    """Validate that a @wire(rust.type: ...) string is a valid single Rust type path without code injection."""
     text = value.strip()
     if not text or text != value:
         return False
-    if any(forbidden in text for forbidden in ("\n", "\r", ";", "{", "}", '"', "'", "\\", "//", "/*", "*/", "=")):
-        return False
-    depth = 0
-    for ch in text:
-        if ch in "<([":
-            depth += 1
-        elif ch in ">)]":
-            depth -= 1
-            if depth < 0:
-                return False
-        elif ch == "," and depth == 0:
+
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(text):
+        match = _RUST_WIRE_TOKEN_RE.match(text, pos)
+        if match is None:
             return False
-    if depth != 0:
-        return False
-    return bool(_RUST_WIRE_PATH_RE.fullmatch(text))
+        pos = match.end()
+        if match.group(1) is not None:
+            tokens.append(("PATHSEP", "::"))
+        elif match.group(2) is not None:
+            tokens.append(("LIFETIME", match.group(2)))
+        elif match.group(3) is not None:
+            tokens.append(("IDENT", match.group(3)))
+        elif match.group(4) is not None:
+            tokens.append(("INT", match.group(4)))
+        else:
+            tokens.append(("PUNCT", match.group(5)))
+
+    idx = 0
+
+    def _peek() -> tuple[str, str] | None:
+        return tokens[idx] if idx < len(tokens) else None
+
+    def _parse_type() -> bool:
+        nonlocal idx
+        tok = _peek()
+        if tok is None:
+            return False
+        kind, lexeme = tok
+        if kind == "PUNCT" and lexeme == "&":
+            idx += 1
+            if _peek() is not None and _peek()[0] == "LIFETIME":  # type: ignore[index]
+                idx += 1
+            if _peek() == ("IDENT", "mut"):
+                idx += 1
+            return _parse_type()
+        if kind == "PUNCT" and lexeme == "(":
+            idx += 1
+            if _peek() == ("PUNCT", ")"):
+                idx += 1
+                return True
+            while True:
+                if not _parse_type():
+                    return False
+                nxt = _peek()
+                if nxt == ("PUNCT", ","):
+                    idx += 1
+                    if _peek() == ("PUNCT", ")"):
+                        idx += 1
+                        return True
+                    continue
+                if nxt == ("PUNCT", ")"):
+                    idx += 1
+                    return True
+                return False
+        if kind == "PUNCT" and lexeme == "[":
+            idx += 1
+            if not _parse_type():
+                return False
+            if _peek() == ("PUNCT", ";"):
+                idx += 1
+                if _peek() is None or _peek()[0] != "INT":  # type: ignore[index]
+                    return False
+                idx += 1
+            if _peek() != ("PUNCT", "]"):
+                return False
+            idx += 1
+            return True
+        if kind != "IDENT" or lexeme in _RUST_WIRE_FORBIDDEN_KEYWORDS:
+            return False
+        idx += 1
+        while _peek() == ("PATHSEP", "::"):
+            idx += 1
+            seg = _peek()
+            if seg is None or seg[0] != "IDENT" or seg[1] in _RUST_WIRE_FORBIDDEN_KEYWORDS:
+                return False
+            idx += 1
+        if _peek() == ("PUNCT", "<"):
+            idx += 1
+            while True:
+                if not _parse_type():
+                    return False
+                nxt = _peek()
+                if nxt == ("PUNCT", ","):
+                    idx += 1
+                    if _peek() == ("PUNCT", ">"):
+                        idx += 1
+                        return True
+                    continue
+                if nxt == ("PUNCT", ">"):
+                    idx += 1
+                    return True
+                return False
+        return True
+
+    return _parse_type() and idx == len(tokens)
+
+
+_is_safe_rust_wire_type = is_safe_rust_wire_type
 
 
 def validate(mdl: MdlFile) -> list[str]:
@@ -130,7 +237,13 @@ def validate(mdl: MdlFile) -> list[str]:
     return [diagnostic.message for diagnostic in validate_diagnostics(mdl)]
 
 
-def validate_diagnostics(mdl: MdlFile, path: str | Path | None = None) -> list[Diagnostic]:
+def validate_diagnostics(
+    mdl: MdlFile,
+    path: str | Path | None = None,
+    *,
+    check_compatibility: bool = True,
+    defer_cross_scope_compat: bool = False,
+) -> list[Diagnostic]:
     diagnostics: list[Diagnostic] = []
     for domain in mdl.domains:
         if not _VALID_DOMAIN_NAME_RE.fullmatch(domain.name):
@@ -149,7 +262,17 @@ def validate_diagnostics(mdl: MdlFile, path: str | Path | None = None) -> list[D
                     path,
                 )
             )
-        _validate_models(domain.name, domain.models, diagnostics, path)
+        evolved_models = {ev.name for ev in domain.model_evolutions}
+        _validate_models(
+            domain.name,
+            domain.models,
+            diagnostics,
+            path,
+            mdl=mdl,
+            check_compatibility=check_compatibility,
+            defer_cross_scope_models=evolved_models if defer_cross_scope_compat else None,
+            defer_cross_scope_refs=defer_cross_scope_compat,
+        )
         _validate_projections(domain.name, domain.projections, diagnostics, path, mdl)
         _validate_semantic_types(domain, mdl, diagnostics, path)
         _validate_index_decls(domain, diagnostics, path)
@@ -293,9 +416,22 @@ def _validate_models(
     models: dict[str, list[ModelVersion]],
     diagnostics: list[Diagnostic],
     path: str | Path | None,
+    *,
+    mdl: MdlFile | None = None,
+    check_compatibility: bool = True,
+    defer_cross_scope_models: set[str] | None = None,
+    defer_cross_scope_refs: bool = False,
 ) -> None:
     for model_name, versions in models.items():
         fqn = f"{domain_name}.{model_name}"
+        if not _VALID_IDENTIFIER_RE.fullmatch(model_name):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"{fqn}: model name '{model_name}' must match ^[A-Za-z_][A-Za-z0-9_]*$",
+                    path,
+                )
+            )
         version_numbers = [version.version for version in versions]
 
         for index in range(1, len(version_numbers)):
@@ -319,6 +455,18 @@ def _validate_models(
                     _diag(
                         "SEM",
                         f"{fqn}: {version.model_kind.value} must have a version header (e.g. @ 1 (additive))",
+                        path,
+                    )
+                )
+            elif (
+                version.model_kind in (ModelKind.entity, ModelKind.aggregate, ModelKind.event)
+                and version.has_version_header
+                and version.version < 1
+            ):
+                diagnostics.append(
+                    _diag(
+                        "SEM",
+                        f"{fqn}@{version.version}: {version.model_kind.value} must have a positive version (>= 1)",
                         path,
                     )
                 )
@@ -366,10 +514,15 @@ def _validate_models(
                 _validate_value_constraints(f"{fqn}@{version.version}", field, diagnostics, path)
                 _validate_enum_members(f"{fqn}@{version.version}", field.name, field.type, diagnostics, path)
 
-        for index in range(1, len(versions)):
-            previous_version = versions[index - 1]
-            current_version = versions[index]
-            _validate_change_kind(fqn, previous_version, current_version, diagnostics, path)
+        if check_compatibility and len(versions) > 1:
+            is_deferred = (defer_cross_scope_models is not None and model_name in defer_cross_scope_models) or (
+                defer_cross_scope_refs and _model_has_cross_scope_compat_deps(versions)
+            )
+            if not is_deferred:
+                for index in range(1, len(versions)):
+                    previous_version = versions[index - 1]
+                    current_version = versions[index]
+                    _validate_change_kind(fqn, previous_version, current_version, diagnostics, path, mdl=mdl)
 
 
 def _validate_projections(
@@ -381,7 +534,23 @@ def _validate_projections(
 ) -> None:
     for projection_name, versions in projections.items():
         fqn = f"{domain_name}.{projection_name}"
+        if not _VALID_IDENTIFIER_RE.fullmatch(projection_name):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"{fqn}: projection name '{projection_name}' must match ^[A-Za-z_][A-Za-z0-9_]*$",
+                    path,
+                )
+            )
         for version in versions:
+            if version.version < 1:
+                diagnostics.append(
+                    _diag(
+                        "SEM",
+                        f"{fqn}@{version.version}: projection must have a positive version (>= 1)",
+                        path,
+                    )
+                )
             _validate_declaration_wire_annotations(f"{fqn}@{version.version}", version, diagnostics, path)
             has_group_by = bool(version.group_by)
             for field in version.fields:
@@ -439,8 +608,16 @@ def _validate_change_kind(
     current: ModelVersion,
     diagnostics: list[Diagnostic],
     path: str | Path | None,
+    *,
+    mdl: MdlFile | None = None,
 ) -> None:
     changes = compare_model_versions(previous, current)
+    if mdl is not None:
+        from modelable.compat.checker import _check_ref_target_compatibility, _refine_enum_version_changes
+
+        domain_name = fqn.split(".", 1)[0]
+        changes = _refine_enum_version_changes(mdl, changes, from_model_domain=domain_name)
+        changes.extend(_check_ref_target_compatibility(mdl, previous, current))
     incompatible_changes: list[str] = []
 
     for change in changes:
@@ -474,7 +651,11 @@ def _validate_change_kind(
                     path,
                 )
             )
-    elif current.change_kind == ChangeKind.breaking and not incompatible_changes:
+    elif (
+        current.change_kind == ChangeKind.breaking
+        and not incompatible_changes
+        and not any(change.kind == "enum_version_changed" for change in changes)
+    ):
         diagnostics.append(
             _diag(
                 "COMPAT",
@@ -1339,17 +1520,71 @@ def _validate_index_decls_against_evolved_versions(
         _validate_index_decl_against_version(domain.name, decl, model_version, diagnostics, path)
 
 
+def _type_has_cross_scope_compat_deps(field_type: FieldType) -> bool:
+    if isinstance(field_type, (RefType, EnumRefType)):
+        return True
+    if isinstance(field_type, ArrayType):
+        return _type_has_cross_scope_compat_deps(field_type.item)
+    if isinstance(field_type, MapType):
+        return _type_has_cross_scope_compat_deps(field_type.key) or _type_has_cross_scope_compat_deps(field_type.value)
+    if isinstance(field_type, ObjectType):
+        return any(_type_has_cross_scope_compat_deps(item.type) for item in field_type.fields)
+    if isinstance(field_type, UnionType):
+        return any(_type_has_cross_scope_compat_deps(variant.type) for variant in field_type.variants)
+    return False
+
+
+def _model_has_cross_scope_compat_deps(versions: list[ModelVersion]) -> bool:
+    return any(_type_has_cross_scope_compat_deps(field.type) for version in versions for field in version.fields)
+
+
+def validate_workspace_model_compatibility(
+    mdl: MdlFile,
+    *,
+    multi_source_domains: set[str] | None = None,
+    only_deferred: bool = False,
+) -> list[Diagnostic]:
+    """Validate version-to-version compatibility across a fully merged workspace."""
+    diagnostics: list[Diagnostic] = []
+    for domain in mdl.domains:
+        evolved_models = {ev.name for ev in domain.model_evolutions}
+        is_multi_source = multi_source_domains is not None and domain.name in multi_source_domains
+        for model_name, versions in domain.models.items():
+            if len(versions) < 2:
+                continue
+            if only_deferred and not (
+                is_multi_source or model_name in evolved_models or _model_has_cross_scope_compat_deps(versions)
+            ):
+                continue
+            fqn = f"{domain.name}.{model_name}"
+            for index in range(1, len(versions)):
+                _validate_change_kind(
+                    fqn,
+                    versions[index - 1],
+                    versions[index],
+                    diagnostics,
+                    "<workspace>",
+                    mdl=mdl,
+                )
+    return diagnostics
+
+
 def _iter_ref_types(field_type: FieldType) -> list[RefType]:
     if isinstance(field_type, RefType):
         return [field_type]
     if isinstance(field_type, ArrayType):
         return _iter_ref_types(field_type.item)
     if isinstance(field_type, MapType):
-        return _iter_ref_types(field_type.value)
+        return [*_iter_ref_types(field_type.key), *_iter_ref_types(field_type.value)]
     if isinstance(field_type, ObjectType):
         found: list[RefType] = []
         for nested_field in field_type.fields:
             found.extend(_iter_ref_types(nested_field.type))
+        return found
+    if isinstance(field_type, UnionType):
+        found = []
+        for variant in field_type.variants:
+            found.extend(_iter_ref_types(variant.type))
         return found
     return []
 

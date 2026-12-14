@@ -434,9 +434,13 @@ def _typescript_plan_ref_key(key: tuple[object, ...]) -> str:
     return f"{key[0]}|?"
 
 
+def _sanitize_jsdoc_entry(text: str) -> str:
+    return text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ").replace("*/", "*\\/")
+
+
 def _metadata_lines(entries: list[str]) -> list[str]:
     lines = ["/**"]
-    lines.extend(f" * {entry}" for entry in entries)
+    lines.extend(f" * {_sanitize_jsdoc_entry(entry)}" for entry in entries)
     lines.append(" */")
     return lines
 

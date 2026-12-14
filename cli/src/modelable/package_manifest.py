@@ -157,7 +157,13 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
             walk(root)
         return visited
 
-    nogoods: set[tuple[str, frozenset[tuple[str, str, str]]]] = set()
+    nogoods: set[
+        tuple[
+            str,
+            frozenset[tuple[str, str]],
+            frozenset[tuple[str, str, str]],
+        ]
+    ] = set()
     conflict_reasons: list[str] = []
 
     def _solve(
@@ -173,6 +179,7 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
             return _solve(rest, selected_map, constraints)
         state_key = (
             pkg_name,
+            frozenset((k, v.identity.version) for k, v in selected_map.items()),
             frozenset((dep, req, expr) for dep, items in constraints.items() for req, expr in items),
         )
         if state_key in nogoods:
@@ -191,9 +198,11 @@ def resolve_package_manifests(manifests: Sequence[PackageManifest]) -> PackageRe
                 if dep.name == pkg_name:
                     raise PackageManifestError(f"package dependency cycle at {option_id}")
                 if dep.name not in candidates:
-                    raise PackageManifestError(
-                        f"no local package satisfies {dep.name!r} {dep.constraint!r} required by {option_id}"
-                    )
+                    reason = f"no local package satisfies {dep.name!r} {dep.constraint!r} required by {option_id}"
+                    if reason not in conflict_reasons and len(conflict_reasons) < 8:
+                        conflict_reasons.append(reason)
+                    conflict = True
+                    break
                 if dep.name in selected_map and not package_version_satisfies(
                     selected_map[dep.name].identity.version, dep.constraint
                 ):
@@ -272,6 +281,8 @@ def package_version_satisfies(version: str, constraint: str) -> bool:
             if not _compare_bound(candidate, bound_key, operator):
                 return False
         elif operator in {"^", "~"}:
+            if candidate[3] == 0 and (not bound_pre_text or candidate[:3] != bound):
+                return False
             if not _compare_bound(candidate, bound_key, ">="):
                 return False
             if operator == "^":
@@ -303,7 +314,8 @@ def _version_key_parts(
 
 
 def _version_key(version: str) -> tuple[int, int, int, int, tuple[tuple[int, object], ...]]:
-    core, _, prerelease = version.partition("-")
+    without_build = version.split("+", 1)[0]
+    core, _, prerelease = without_build.partition("-")
     numbers = [int(part) for part in core.split(".")]
     major, minor, patch = numbers
     return _version_key_parts(major, minor, patch, prerelease)
@@ -395,27 +407,29 @@ def _require_string(value: Any, label: str) -> str:
 def _validate_constraint(name: str, constraint: str) -> None:
     if constraint.strip() == "*":
         return
-    lower: tuple[tuple[int, int, int], bool] | None = None
-    upper: tuple[tuple[int, int, int], bool] | None = None
+    lower: tuple[tuple[int, int, int, int, tuple[tuple[int, object], ...]], bool] | None = None
+    upper: tuple[tuple[int, int, int, int, tuple[tuple[int, object], ...]], bool] | None = None
     for raw_part in constraint.split(","):
         match = _CONSTRAINT_PART.fullmatch(raw_part.strip())
         if match is None:
             raise PackageManifestError(f"invalid dependency constraint for {name!r}: {constraint!r}")
         operator = match.group("operator") or "="
-        version_parts = [int(part) for part in match.group("version").split("-", 1)[0].split(".")]
-        padded = (
+        core_text, _, pre_text = match.group("version").partition("-")
+        version_parts = [int(part) for part in core_text.split(".")]
+        padded_key = _version_key_parts(
             version_parts[0],
             version_parts[1] if len(version_parts) > 1 else 0,
             version_parts[2] if len(version_parts) > 2 else 0,
+            pre_text,
         )
         if operator in {"^", "~"}:
             continue
         if operator in {">=", ">", "="}:
-            candidate = (padded, operator != ">")
+            candidate = (padded_key, operator != ">")
             if lower is None or candidate[0] > lower[0] or (candidate[0] == lower[0] and not candidate[1] and lower[1]):
                 lower = candidate
         if operator in {"<", "<=", "="}:
-            candidate = (padded, operator != "<")
+            candidate = (padded_key, operator != "<")
             if upper is None or candidate[0] < upper[0] or (candidate[0] == upper[0] and not candidate[1] and upper[1]):
                 upper = candidate
     if (

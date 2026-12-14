@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 DEFAULT_POR_ISSUER = "modelable-registry.local"
 DEFAULT_POR_ISSUED_AT = "1970-01-01T00:00:00Z"
@@ -26,8 +28,22 @@ class PortableOwnershipRecord:
         }
 
 
-def build_por_reference(ref: str, *, issuer: str = DEFAULT_POR_ISSUER) -> dict[str, str | bool]:
-    """Return the explicitly unverified unsigned POR reference embedded in generated artifacts."""
+def build_por_reference(
+    ref: str,
+    *,
+    issuer: str = DEFAULT_POR_ISSUER,
+    signing_key: bytes | None = None,
+) -> dict[str, str | bool | None]:
+    """Return a POR reference; signs with HMAC-SHA256 when a signing key is supplied or configured."""
+    resolved_key = signing_key
+    if resolved_key is None:
+        env_key = os.environ.get("MODELABLE_POR_SIGNING_KEY")
+        if env_key:
+            resolved_key = env_key.encode("utf-8")
+    if resolved_key:
+        issued_at = os.environ.get("MODELABLE_POR_ISSUED_AT") or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        signed = sign_por_record(build_por_record(ref, issuer=issuer), resolved_key, issuer=issuer, issued_at=issued_at)
+        return signed.as_dict()
     return {
         "model": ref,
         "issuer": issuer,

@@ -58,7 +58,14 @@ class CelParseError(Exception):
 
 def _tokenize(expr: str) -> list[Token]:
     tokens: list[Token] = []
+    last_end = 0
     for m in _MASTER_RE.finditer(expr):
+        if m.start() > last_end:
+            gap = expr[last_end : m.start()].strip()
+            if gap:
+                bad_pos = expr.index(gap[0], last_end, m.start())
+                raise CelParseError(f"unexpected character {gap[0]!r}", bad_pos)
+        last_end = m.end()
         kind = m.lastgroup
         assert kind is not None
         if kind in {"WS", "LINE_COMMENT"}:
@@ -77,6 +84,11 @@ def _tokenize(expr: str) -> list[Token]:
             elif value == "where":
                 kind = "WHERE"
         tokens.append(Token(type=kind, value=value, pos=pos))
+    if last_end < len(expr):
+        trailing = expr[last_end:].strip()
+        if trailing:
+            bad_pos = expr.index(trailing[0], last_end)
+            raise CelParseError(f"unexpected character {trailing[0]!r}", bad_pos)
     tokens.append(Token(type="EOF", value="", pos=len(expr)))
     return tokens
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from modelable.dependency_graph import resolve_projection_aliases
 from modelable.parser.ir import (
     AnnClassification,
     AnnDeprecated,
@@ -275,21 +276,54 @@ def _type_to_json_schema(
                         return _type_to_json_schema(key_field.type, defs=defs, path=path, mdl=mdl, ref_base=ref_base)
                     return {"type": "string", "x-modelable-ref": field_type.target}
                 def_name = f"{resolved.domain_name}.{resolved.model_name}.v{resolved.version.version}"
-                if defs is not None and isinstance(resolved.version, ModelVersion) and def_name not in defs:
+                if defs is not None and def_name not in defs:
                     defs[def_name] = {"title": resolved.model_name, "type": "object"}
                     ref_props: dict[str, dict[str, Any]] = {}
                     ref_req: list[str] = []
-                    for target_field in resolved.version.fields:
-                        ref_props[target_field.name] = _field_to_json_schema(
-                            target_field,
-                            target_field.type,
-                            defs=defs,
-                            path=[resolved.model_name, target_field.name],
-                            mdl=mdl,
-                            ref_base=ref_base,
-                        )
-                        if not target_field.optional:
-                            ref_req.append(target_field.name)
+                    if isinstance(resolved.version, ModelVersion):
+                        for target_field in resolved.version.fields:
+                            ref_props[target_field.name] = _field_to_json_schema(
+                                target_field,
+                                target_field.type,
+                                defs=defs,
+                                path=[resolved.model_name, target_field.name],
+                                mdl=mdl,
+                                ref_base=ref_base,
+                            )
+                            if not target_field.optional:
+                                ref_req.append(target_field.name)
+                    elif isinstance(resolved.version, ProjectionVersion):
+                        alias_map = resolve_projection_aliases(resolved.version, mdl)
+                        for proj_field in resolved.version.fields:
+                            src_field_def: FieldDef | None = None
+                            resolved_type: FieldType = PrimitiveType(kind="string")
+                            if isinstance(proj_field.mapping, DirectMapping):
+                                src_target = alias_map.get(proj_field.mapping.source_alias)
+                                if src_target is not None:
+                                    cand = next(
+                                        (
+                                            f
+                                            for f in src_target.version.fields
+                                            if f.name == proj_field.mapping.source_field
+                                        ),
+                                        None,
+                                    )
+                                    if isinstance(cand, FieldDef):
+                                        src_field_def = cand
+                                        resolved_type = cand.type
+                            schema_field: FieldDef | ProjectionField = (
+                                src_field_def if src_field_def is not None else proj_field
+                            )
+                            ref_props[proj_field.name] = _field_to_json_schema(
+                                schema_field,
+                                resolved_type,
+                                defs=defs,
+                                path=[resolved.model_name, proj_field.name],
+                                mdl=mdl,
+                                ref_base=ref_base,
+                            )
+                            if not (src_field_def.optional if src_field_def is not None else False):
+                                ref_req.append(proj_field.name)
                     target_def: dict[str, Any] = {
                         "title": resolved.model_name,
                         "type": "object",
