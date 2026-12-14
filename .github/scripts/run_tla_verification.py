@@ -41,6 +41,10 @@ DEFAULT_SPECS: tuple[tuple[Path, Path], ...] = (
         Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
         Path("docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg"),
     ),
+    (
+        Path("docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"),
+        Path("docs/superpowers/specs/system-spec/evidence/formal/E_journal_tamper.cfg"),
+    ),
 )
 
 

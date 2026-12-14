@@ -164,6 +164,8 @@ def test_multi_language_target_fixture_compiles_to_every_native_emitter(tmp_path
     runner = CliRunner()
     with runner.isolated_filesystem(temp_dir=tmp_path) as cwd:
         cwd = Path(cwd)
+        source = cwd / "multi_language_target.mdl"
+        source.write_bytes((FIXTURES / "multi_language_target.mdl").read_bytes())
         for target, ext in [
             ("json-schema", "*.json"),
             ("markdown", "*.md"),
@@ -179,7 +181,7 @@ def test_multi_language_target_fixture_compiles_to_every_native_emitter(tmp_path
                 cli,
                 [
                     "compile",
-                    str(FIXTURES / "multi_language_target.mdl"),
+                    str(source),
                     "--target",
                     target,
                     "--out",
@@ -194,6 +196,8 @@ def test_governance_export_model_fixture_propagates_classification_to_all_export
     runner = CliRunner()
     with runner.isolated_filesystem(temp_dir=tmp_path) as cwd:
         cwd = Path(cwd)
+        source = cwd / "governance_export_model.mdl"
+        source.write_bytes((FIXTURES / "governance_export_model.mdl").read_bytes())
         for target, ext in [
             ("openmetadata", "*.json"),
             ("openlineage", "*.json"),
@@ -204,7 +208,7 @@ def test_governance_export_model_fixture_propagates_classification_to_all_export
                 cli,
                 [
                     "compile",
-                    str(FIXTURES / "governance_export_model.mdl"),
+                    str(source),
                     "--target",
                     target,
                     "--out",
@@ -218,12 +222,15 @@ def test_governance_export_model_fixture_propagates_classification_to_all_export
 def test_sql_and_dbt_targets_fixture_compiles_dbt_yaml(tmp_path):
     runner = CliRunner()
     with runner.isolated_filesystem(temp_dir=tmp_path) as cwd:
-        out = Path(cwd) / "dbt"
+        cwd = Path(cwd)
+        source = cwd / "sql_and_dbt_targets.mdl"
+        source.write_bytes((FIXTURES / "sql_and_dbt_targets.mdl").read_bytes())
+        out = cwd / "dbt"
         result = runner.invoke(
             cli,
             [
                 "compile",
-                str(FIXTURES / "sql_and_dbt_targets.mdl"),
+                str(source),
                 "--target",
                 "dbt-yaml",
                 "--out",

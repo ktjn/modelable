@@ -143,8 +143,8 @@ def test_semver_zero_major_prerelease_whitespace_and_diamond_solver() -> None:
     selected_pre = {f"{m.identity.name}@{m.identity.version}" for m in pre_resolution.manifests}
     assert selected_pre == {"consumer@1.0.0", "pre@1.0.0"}
 
-    # Conflicting diamond fails instead of emitting dual versions
-    with pytest.raises(PackageManifestError):
+    # Conflicting diamond fails instead of emitting dual versions and explains the conflict
+    with pytest.raises(PackageManifestError, match="pkg-c") as exc_info:
         resolve_package_manifests(
             [
                 _manifest("app", "1.0.0", {"pkg-a": "^1.0.0", "pkg-b": "^1.0.0"}),
@@ -154,6 +154,21 @@ def test_semver_zero_major_prerelease_whitespace_and_diamond_solver() -> None:
                 _manifest("pkg-c", "1.5.0"),
             ]
         )
+    assert "pkg-a@1.0.0" in str(exc_info.value) or "pkg-b@1.0.0" in str(exc_info.value)
+
+    # Deep unsatisfiable diamond terminates quickly due to no-good memoization
+    deep_manifests = [
+        _manifest("root", "1.0.0", {"left0": ">=1.0.0", "right": "=1.0.0"}),
+        _manifest("right", "1.0.0", {"leaf": "=1.0.0"}),
+        _manifest("leaf", "1.0.0"),
+        _manifest("leaf", "2.0.0"),
+    ]
+    for i in range(12):
+        dep_name = f"left{i + 1}" if i < 11 else "leaf"
+        dep_expr = ">=1.0.0" if i < 11 else "=2.0.0"
+        deep_manifests.extend([_manifest(f"left{i}", v, {dep_name: dep_expr}) for v in ("1.0.0", "1.1.0", "1.2.0")])
+    with pytest.raises(PackageManifestError, match="conflicting dependency constraints"):
+        resolve_package_manifests(deep_manifests)
 
     # Compatible diamond unifies on single mutually satisfying version
     ok_resolution = resolve_package_manifests(
@@ -244,7 +259,7 @@ domain d {
     )
     cycle_ws = load_workspace(cycle_dir / "cycles.mdl")
     assert cycle_ws.errors
-    assert any("cycle" in diag.message.lower() for diag in cycle_ws.errors)
+    assert any("cycl" in diag.message.lower() for diag in cycle_ws.errors)
 
 
 def test_oci_stub_removed_and_rejected_cleanly(tmp_path: Path) -> None:

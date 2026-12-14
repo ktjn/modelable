@@ -131,8 +131,23 @@ def load_workspace(path: str | Path) -> Workspace:
 
 
 def _clone_domain_containers(domain: DomainDef) -> DomainDef:
-    """Deep-copy a cached DomainDef before workspace expansion."""
-    return domain.model_copy(deep=True)
+    """Shallow-copy mutable containers inside a cached DomainDef before workspace expansion."""
+    return domain.model_copy(
+        update={
+            "models": {k: list(v) for k, v in domain.models.items()},
+            "projections": {
+                k: [pv.model_copy(update={"fields": list(pv.fields)}) for pv in v]
+                for k, v in domain.projections.items()
+            },
+            "auto_projections": list(domain.auto_projections),
+            "apis": list(domain.apis),
+            "generate_targets": list(domain.generate_targets),
+            "semantic_types": list(domain.semantic_types),
+            "enum_projections": list(domain.enum_projections),
+            "index_decls": list(domain.index_decls),
+            "model_evolutions": list(domain.model_evolutions),
+        }
+    )
 
 
 def load_workspace_from_sources(
