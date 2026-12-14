@@ -11,10 +11,12 @@ from modelable.planner.protocol import PLAN_SCHEMA, PLAN_V1_SCHEMA
 if TYPE_CHECKING:
     from modelable.compiler.workspace import Workspace
     from modelable.emitters.base import EmittedArtifact
+    from modelable.planner.protocol import PlanDocument
 
 TargetStatus = Literal["implemented", "deferred"]
 TargetKind = Literal["artifact", "language"]
 TargetEmitter = Callable[..., list["EmittedArtifact"]]
+PlanEmitter = Callable[..., "EmittedArtifact"]
 
 
 @dataclass(frozen=True)
@@ -253,6 +255,7 @@ _TARGET_MEDIA_TYPES: dict[str, str] = {
 
 _CUSTOM_TARGETS: dict[str, CodegenTarget] = {}
 _CUSTOM_EMITTERS: dict[str, TargetEmitter] = {}
+_CUSTOM_PLAN_EMITTERS: dict[str, PlanEmitter] = {}
 
 
 def register_codegen_target(
@@ -267,10 +270,23 @@ def register_codegen_target(
     _CUSTOM_EMITTERS[stored.name] = emitter
 
 
+def register_plan_target(
+    target: CodegenTarget,
+    emitter: PlanEmitter,
+    *,
+    media_type: str | None = None,
+) -> None:
+    """Register a dynamic Plan-IR emitter plugin callable taking ``(plan, out_dir, **kwargs)``."""
+    stored = replace(target, media_type=media_type) if media_type is not None else target
+    _CUSTOM_TARGETS[stored.name] = stored
+    _CUSTOM_PLAN_EMITTERS[stored.name] = emitter
+
+
 def unregister_codegen_target(name: str) -> None:
-    """Remove a previously registered dynamic codegen target."""
+    """Remove a previously registered dynamic codegen or Plan-IR target."""
     _CUSTOM_TARGETS.pop(name, None)
     _CUSTOM_EMITTERS.pop(name, None)
+    _CUSTOM_PLAN_EMITTERS.pop(name, None)
 
 
 def resolve_target_name(name: str) -> str:
@@ -383,6 +399,118 @@ def emit_target(
         from modelable.emitters.sql import emit_sql
 
         return emit_sql(workspace, out_dir, canonical.removeprefix("sql-"), overlay)
+    raise KeyError(name)
+
+
+def emit_plan_target(
+    name: str,
+    plan: PlanDocument,
+    out_dir: Path,
+    **kwargs: Any,
+) -> EmittedArtifact:
+    """Emit a single projection artifact directly from a ``PlanDocument`` (no workspace/AST needed)."""
+    canonical = resolve_target_name(name)
+    custom_plan = _CUSTOM_PLAN_EMITTERS.get(canonical)
+    if custom_plan is not None:
+        return custom_plan(plan, out_dir, **kwargs)
+
+    from modelable.emitters.base import EmittedArtifact, artifact_id, compute_content_hash
+
+    if canonical == "json-schema":
+        from modelable.emitters.json_schema_plan import emit_json_schema_plan
+
+        return emit_json_schema_plan(plan, out_dir)
+    if canonical == "markdown":
+        from modelable.emitters.markdown_plan import emit_markdown_projection_plan
+
+        return emit_markdown_projection_plan(plan, out_dir)
+    if canonical == "typescript":
+        from modelable.emitters.typescript_plan import emit_typescript_projection_plan
+
+        return emit_typescript_projection_plan(
+            plan,
+            out_dir,
+            legacy_numeric_json=bool(kwargs.get("typescript_legacy_numbers", False)),
+        )
+    if canonical == "csharp":
+        from modelable.emitters.csharp_plan import emit_csharp_projection_plan
+
+        return emit_csharp_projection_plan(plan, out_dir)
+    if canonical == "java":
+        from modelable.emitters.java_plan import emit_java_projection_plan
+
+        return emit_java_projection_plan(plan, out_dir)
+    if canonical == "python":
+        from modelable.emitters.python_plan import emit_python_projection_plan
+
+        return emit_python_projection_plan(plan, out_dir)
+    if canonical == "rust":
+        from modelable.emitters.rust_plan import emit_rust_projection_plan
+
+        return emit_rust_projection_plan(plan, out_dir)
+    if canonical == "go":
+        from modelable.emitters.go_plan import emit_go_projection_plan
+
+        return emit_go_projection_plan(plan, out_dir)
+    if canonical == "dbt-yaml":
+        from modelable.emitters.dbt_plan import emit_dbt_projection_plan
+
+        return emit_dbt_projection_plan(plan, out_dir)
+    if canonical == "odcs":
+        from modelable.emitters.odcs_plan import emit_odcs_projection_plan
+
+        return emit_odcs_projection_plan(plan, out_dir)
+    if canonical == "openlineage":
+        from modelable.emitters.openlineage_plan import emit_openlineage_plan
+
+        return emit_openlineage_plan(plan, out_dir)
+    if canonical == "avro":
+        from modelable.emitters.avro_plan import emit_avro_projection_plan
+
+        return emit_avro_projection_plan(plan, out_dir)
+    if canonical == "protobuf":
+        from modelable.emitters.protobuf_plan import emit_protobuf_projection_plan
+
+        proto_artifact, _manifest_entry = emit_protobuf_projection_plan(plan, out_dir)
+        return proto_artifact
+    if canonical in ("sql-postgres", "sql-clickhouse"):
+        from modelable.emitters.sql_plan import emit_sql_projection_plan
+
+        return emit_sql_projection_plan(plan, out_dir, canonical.removeprefix("sql-"))
+
+    domain = str(plan["domain"])
+    projection = str(plan["projection"])
+    raw_version = plan["version"]
+    version = raw_version if isinstance(raw_version, int) else int(str(raw_version))
+    ref = f"{domain}.{projection}@{version}"
+    aid = artifact_id(domain, projection, version)
+
+    if canonical == "openapi":
+        from modelable.emitters.openapi_plan import emit_openapi_projection_plan
+
+        components: dict[str, dict[str, Any]] = {}
+        schema_doc = emit_openapi_projection_plan(plan, None, components)
+        return EmittedArtifact(
+            target="openapi",
+            ref=ref,
+            artifact_id=aid,
+            path=out_dir / f"{aid}.openapi.json",
+            content=schema_doc,
+            content_hash=compute_content_hash(schema_doc),
+        )
+    if canonical == "openmetadata":
+        from modelable.emitters.openmetadata_plan import emit_openmetadata_projection_plan
+
+        asset, lineage = emit_openmetadata_projection_plan(plan)
+        payload: dict[str, Any] = {"asset": asset, "lineage": lineage}
+        return EmittedArtifact(
+            target="openmetadata",
+            ref=ref,
+            artifact_id=aid,
+            path=out_dir / f"{aid}.openmetadata.json",
+            content=payload,
+            content_hash=compute_content_hash(payload),
+        )
     raise KeyError(name)
 
 

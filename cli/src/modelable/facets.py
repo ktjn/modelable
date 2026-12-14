@@ -375,6 +375,8 @@ def normalize_workspace_facets(workspace: Workspace) -> tuple[Facet, ...]:
     are deliberately never candidates for semantic propagation.
     """
     explicit_by_subject = _explicit_facets_by_subject(workspace)
+    if not explicit_by_subject:
+        return ()
     subjects = _workspace_subjects(workspace.mdl)
     subjects.update(explicit_by_subject)
     resolved: dict[FacetSubject, tuple[Facet, ...]] = {}

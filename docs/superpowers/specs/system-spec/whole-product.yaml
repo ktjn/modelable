@@ -487,11 +487,11 @@ evidence:
     subject_version: "1.0"
     subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: bcfd020946a0439f8b98c0bbfbe01da6cfbabb91743b7e350c4c28d000eace65
-      docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: 3a047430c4b4260ce9ea0f867956515b39519a1025eb82d4314cce52b277bd21
-      docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 1851cc2f6b8155f53f5ade855fcff0b669c41515c2026de0e5de94066ccbcb88
-      docs/superpowers/specs/system-spec/evidence/formal/refresh-1.16.0-tlc-output.txt: 28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499
-    timestamp: "2026-12-13"
+      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
+      docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: df437889db15af8b50b7c050b7c1886de74192e5da62d89dd2ff4e67db05c346
+      docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 64c3af7bf71d55231b1aeb3f6c15741f4800ffb4e973ab3b4a31c13444762366
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
+    timestamp: "2026-12-14"
     verifier: "TLC 2.19 model checker"
     bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; configs A (no faults) and D (rollback may fail and crash; safety invariants only) explored exhaustively. Abstraction assumptions are listed in the module header; this is a bounded model of the observed protocol, not a proof of the implementation."
   - id: ev-mod-prod-11-tla
@@ -507,11 +507,11 @@ evidence:
     subject_version: "1.0"
     subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: bcfd020946a0439f8b98c0bbfbe01da6cfbabb91743b7e350c4c28d000eace65
-      docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg: 5e4b8c38f379f2da6a5f5e645d8889aaff9afbd70fe049706e7f55129aeb83d9
-      docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg: db56af8fab6ef072f2135020826e6efb3b9d823447d65b67022c0f0455baeaff
-      docs/superpowers/specs/system-spec/evidence/formal/refresh-1.16.0-tlc-output.txt: 28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499
-    timestamp: "2026-12-13"
+      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
+      docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg: e3cf4cbbde3605ea28f8f1d076896acdecf4506440ae8001c510aa0a82219a63
+      docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg: 4a8a0138fc5f565feab54bef0bffe77b586ac2cb546f4b881069426e626ea659
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
+    timestamp: "2026-12-14"
     verifier: "TLC 2.19 model checker"
     bounds: "Same bounds. Configs B (compensation may fail) and C (crash mid-promotion) pass exhaustively with the promotion journal, recovery by the next lock holder, and direct compilation recovering before it stages. Not modeled: a crash during preparation or during recovery, more than two processes, PID reuse. A bounded model, not a proof of the implementation."
 subject_bindings:

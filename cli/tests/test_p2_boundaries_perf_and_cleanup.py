@@ -99,6 +99,82 @@ def test_unified_target_registry_and_browser_parity(tmp_path: Path) -> None:
     register = register_codegen_target
     unregister = unregister_codegen_target
 
+    # Built-in Plan-IR targets dispatch directly from PlanDocument
+    from modelable.emitters.targets import emit_plan_target, register_plan_target
+    from modelable.planner.plans import build_plan_documents
+
+    compiled_ws = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="file:///inv.mdl",
+                text="""
+domain inventory {
+  owner: "inv-team"
+  entity Item @ 1 (additive) {
+    @key itemId: uuid
+    sku: string
+  }
+  projection ItemView @ 1 from inventory.Item @ 1 as i {
+    itemId <- i.itemId
+    sku <- i.sku
+  }
+}
+""",
+            )
+        ]
+    )
+    plans = build_plan_documents(compiled_ws)
+    item_plan = next(p for p in plans if p["projection"] == "ItemView")
+    for plan_target in (
+        "json-schema",
+        "typescript",
+        "csharp",
+        "java",
+        "python",
+        "rust",
+        "go",
+        "avro",
+        "protobuf",
+        "odcs",
+        "dbt-yaml",
+        "markdown",
+        "openapi",
+        "openmetadata",
+        "openlineage",
+        "sql-postgres",
+        "sql-clickhouse",
+    ):
+        plan_artifact = emit_plan_target(plan_target, item_plan, tmp_path / "plan-out")
+        assert plan_artifact.content_hash
+
+    def custom_plan_emit(plan: object, out_dir: Path, **_kwargs: object) -> EmittedArtifact:
+        return EmittedArtifact(
+            target="custom-plan-echo",
+            ref="custom.plan",
+            artifact_id="custom.plan",
+            path=out_dir / "plan.txt",
+            content=f"plan:{plan}",
+            content_hash="custom-plan",
+        )
+
+    register_plan_target(
+        TargetSpec(
+            name="custom-plan-echo",
+            description="Custom Plan-IR test plugin",
+            status="implemented",
+            kind="artifact",
+            default_out_dir=tmp_path / "custom-plan",
+        ),
+        custom_plan_emit,
+        media_type="text/plain",
+    )
+    try:
+        custom_plan_art = emit_plan_target("custom-plan-echo", item_plan, tmp_path / "plan-out")
+        assert custom_plan_art.target == "custom-plan-echo"
+    finally:
+        unregister("custom-plan-echo")
+
     compiler = BrowserCompiler()
     src = BrowserSource(
         uri="file:///inv.mdl",
@@ -198,3 +274,46 @@ def test_lalr_parser_and_incremental_language_sync() -> None:
     assert not sync2.diagnostics
     assert parse_calls == 1
     assert elapsed < 0.5
+
+
+def test_10k_declaration_full_and_incremental_sync_budgets() -> None:
+    import modelable.parser.parse as parse_mod
+
+    docs = []
+    for d in range(100):
+        parts = [f'domain d{d} {{\n  owner: "team-{d}"']
+        for e in range(10):
+            for v in range(1, 11):
+                parts.append(
+                    f"  entity E{e} @ {v} (additive) {{\n    @key id: uuid\n    name: string\n    qty: i64\n  }}"
+                )
+        parts.append("}")
+        docs.append(LanguageDocument.from_text(f"file:///d{d}.mdl", "\n".join(parts), 1))
+
+    lw = LanguageWorkspace()
+    t0 = time.perf_counter()
+    sync1 = lw.synchronize(1, tuple(docs))
+    full_elapsed = time.perf_counter() - t0
+    assert not sync1.diagnostics
+    assert full_elapsed < 10.0
+
+    parse_calls = 0
+    orig_parse = parse_mod.parse_text
+
+    def counted_parse(text: str):
+        nonlocal parse_calls
+        parse_calls += 1
+        return orig_parse(text)
+
+    edited = list(docs)
+    edited[0] = LanguageDocument.from_text(docs[0].uri, docs[0].text + "\n// edited", 2)
+    parse_mod.parse_text = counted_parse
+    t1 = time.perf_counter()
+    try:
+        sync2 = lw.synchronize(2, tuple(edited))
+    finally:
+        parse_mod.parse_text = orig_parse
+    inc_elapsed = time.perf_counter() - t1
+    assert not sync2.diagnostics
+    assert parse_calls == 1
+    assert inc_elapsed < 0.5

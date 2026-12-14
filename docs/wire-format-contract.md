@@ -70,27 +70,27 @@ Neither emitter sorts, groups, or otherwise reorders fields.
 
 ## 3. Per-Type Encoding
 
-| `.mdl` type | Rust | Protobuf |
-|---|---|---|
-| `string` | `String` | `string` |
-| `int` | `i64` | `int64` |
-| `float` | `f64` | `double` |
-| `bool` | `bool` | `bool` |
-| `uuid`, `uuid(7)` | `uuid::Uuid` (identical for both versions) | `string` (identical for both versions) |
-| `timestamp` | `chrono::DateTime<chrono::Utc>` (RFC 3339) | `google.protobuf.Timestamp` (nanosecond precision, no truncation) |
-| `date` | `chrono::NaiveDate` (ISO 8601) | `string` |
-| `time` | `chrono::NaiveTime` (`HH:MM:SS[.fraction]`) | `string` |
-| `duration` | `chrono::Duration` serialized as ISO 8601 (`P...`) | `string` |
-| `binary` | `Vec<u8>` | `bytes` |
-| `binary(N)` | `[u8; N]` | `bytes` (fixed length `N` recorded only in the companion `schema-manifest.json`, not in the `.proto` type itself) |
-| `decimal(p,s)` | `String` | `string` (the value's precision/scale are not encoded in the wire type; both emitters treat it as an opaque decimal-shaped string) |
-| `json` | `serde_json::Value` | `string` (protobuf has no dynamic-JSON well-known type in scope here) |
-| `u8`, `u16`, `u32` | `u8`, `u16`, `u32` | `uint32` (all three widths widen to the same wire type — `u8`/`u16` are not distinguished on the wire) |
-| `u64` | `u64` | `uint64` |
-| `u128` | `u128` (native) | `bytes`, fixed length 16 (no native 128-bit protobuf type) |
-| `i8`, `i16`, `i32` | `i8`, `i16`, `i32` | `int32` (same widening as the unsigned case) |
-| `i64` | `i64` | `int64` |
-| `i128` | `i128` (native) | `bytes`, fixed length 16 |
+| `.mdl` type | Rust | Protobuf | JSON wire (default) |
+|---|---|---|---|
+| `string` | `String` | `string` | string |
+| `int` | `i64` (JSON via `modelable_json_str`) | `int64` | decimal integer string |
+| `float` | `f64` | `double` | JSON number |
+| `bool` | `bool` | `bool` | JSON boolean |
+| `uuid`, `uuid(7)` | `uuid::Uuid` (identical for both versions) | `string` (identical for both versions) | string |
+| `timestamp` | `chrono::DateTime<chrono::Utc>` (RFC 3339) | `google.protobuf.Timestamp` (nanosecond precision, no truncation) | RFC 3339 string |
+| `date` | `chrono::NaiveDate` (ISO 8601) | `string` | ISO 8601 string |
+| `time` | `chrono::NaiveTime` (`HH:MM:SS[.fraction]`) | `string` | ISO 8601 string |
+| `duration` | `chrono::Duration` serialized as ISO 8601 (`P...`) | `string` | ISO 8601 string |
+| `binary` | `Vec<u8>` | `bytes` | base64 string |
+| `binary(N)` | `[u8; N]` | `bytes` (fixed length `N` recorded only in the companion `schema-manifest.json`, not in the `.proto` type itself) | base64 string |
+| `decimal(p,s)` | `String` (canonical decimal text) | `string` (the value's precision/scale are not encoded in the wire type; both emitters treat it as an opaque decimal-shaped string) | canonical decimal string bounded to `(p - s, s)` |
+| `json` | `serde_json::Value` | `string` (protobuf has no dynamic-JSON well-known type in scope here) | dynamic JSON value |
+| `u8`, `u16`, `u32` | `u8`, `u16`, `u32` | `uint32` (all three widths widen to the same wire type — `u8`/`u16` are not distinguished on the wire) | JSON integer |
+| `u64` | `u64` (JSON via `modelable_json_str`) | `uint64` | decimal integer string |
+| `u128` | `u128` (native; JSON via `modelable_json_str`) | `bytes`, fixed length 16 (no native 128-bit protobuf type) | decimal integer string |
+| `i8`, `i16`, `i32` | `i8`, `i16`, `i32` | `int32` (same widening as the unsigned case) | JSON integer |
+| `i64` | `i64` (JSON via `modelable_json_str`) | `int64` | decimal integer string |
+| `i128` | `i128` (native; JSON via `modelable_json_str`) | `bytes`, fixed length 16 | decimal integer string |
 | `enum(...)` | `pub enum` with `#[serde(rename = "...")]` per variant | a sibling `enum` message with a synthetic `_UNSPECIFIED = 0` plus declaration-order sequential values (see section 4) |
 | `array<T>` | `Vec<T>` | `repeated <T>` |
 | `map<K,V>` | `HashMap<K,V>` | native `map<K,V>` for supported Protobuf key/value shapes. Supported keys are string, bool, and integer primitives. Supported values include primitive scalars, timestamps, fixed bytes, inline enums, and semantic wrapper messages. Unsupported map shapes fail emission clearly instead of degrading to opaque `bytes`. |
@@ -223,3 +223,51 @@ golden files to make it pass; find and fix the unintended drift instead.
 When `--descriptor-set` is used, Modelable also emits compiled descriptor
 artifacts. These descriptors are the compiled target-specific contract surface
 that later compatibility validation will compare.
+
+## 7. JSON Wire Encoding (Modelable 2.0.0)
+
+Starting in Modelable **2.0.0**, 64-bit and 128-bit integers (`int`, `i64`,
+`u64`, `i128`, `u128`) and `decimal(p, s)` default to **precision-safe decimal
+strings** on JSON wire boundaries to avoid IEEE-754 53-bit significand rounding
+or precision loss in JavaScript/TypeScript and JSON parsers:
+
+- **JSON Schema / OpenAPI:** Emits `"type": "string"` with integer/decimal regex
+  patterns bounded to `(p - s, s)` on decimals and `x-modelable-integer` format
+  annotations for 64/128-bit integer widths.
+- **TypeScript:** Emits `string` for `int`/`i64`/`u64`/`i128`/`u128`/`decimal`.
+- **C#:** Emits `[JsonNumberHandling(JsonNumberHandling.WriteAsString |
+  JsonNumberHandling.AllowReadingFromString)]` and `ModelableDecimalJsonConverter`.
+- **Go:** Emits `json:"<name>,string"` on 64-bit integer fields and string-encoded
+  decimal helpers.
+- **Python:** Serializes and parses string-encoded large integers/decimals via
+  generated `to_json_dict` / `from_json_dict` methods.
+- **Rust:** Uses the generated `modelable_json_str` serde helper on native
+  integer fields (`i64`, `u64`, `i128`, `u128`) and `String` for `decimal`.
+
+### Opt-in legacy TypeScript numeric mode
+
+For TypeScript consumers migrating from 1.x that explicitly require JSON
+`number` on `i64`/`u64`/`i128`/`u128`/`decimal`, opt-in legacy mode is available
+at three levels:
+
+1. **Per-field annotation:** `@wire(json: "number")` on the `.mdl` field.
+2. **Workspace config (`modelable.toml`):** `[targets.typescript]` with
+   `legacy_numbers = true`.
+3. **Compiler / CLI flag:** `emit_typescript(..., legacy_numeric_json=True)` or
+   `modelable compile --legacy-ts-numbers`.
+
+### Nullable vs. optional JSON presence semantics
+
+Modelable preserves a strict three-way distinction between **present value**,
+**explicit `null` (`T?`)**, and **omitted optional key (`field?: T`)**:
+
+- **TypeScript:** Optional fields emit `field?: T`; nullable fields emit `| null`
+  (`field: T | null` or `field?: T | null`).
+- **C#:** Emits `[JsonPropertyName]` and
+  `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` so non-nullable
+  optionals are omitted when unset while required nullable properties retain
+  explicit `null`.
+- **Go:** Non-optional nullable fields omit `,omitempty` so explicit `null` is
+  serialized on the wire, whereas optional fields preserve `,omitempty`.
+- **Python / Rust / JSON Schema / Avro:** Respect the same optionality vs.
+  nullability matrix across serializers and schema validators.

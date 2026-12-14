@@ -70,6 +70,7 @@ components:
     test_paths:
       - cli/tests/test_compilation_service.py
       - cli/tests/test_compilation_cleanup_outcome.py
+      - cli/tests/test_p0_journal_confinement.py
     source_paths:
       - cli/src/modelable/operations/compilation.py
       - cli/src/modelable/operations/file_transaction.py
@@ -186,7 +187,9 @@ requirements:
     target: preview-compilation
     kind: non-functional
     category: security
-    criteria: [Preview rejects prohibited and overlapping control/output paths before publication; full symlink coverage is separately tracked.]
+    criteria:
+      - Preview rejects prohibited and overlapping control/output paths before publication; full symlink coverage is separately tracked.
+      - Interrupted promotion journal recovery confines restored destinations strictly inside the workspace root and .modelable/plans.
   - id: MOD-COMP-07
     version: "1.0"
     priority: must
@@ -463,13 +466,49 @@ evidence:
     subject_version: '1.0'
     subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: bcfd020946a0439f8b98c0bbfbe01da6cfbabb91743b7e350c4c28d000eace65
-      docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: 3a047430c4b4260ce9ea0f867956515b39519a1025eb82d4314cce52b277bd21
-      docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 1851cc2f6b8155f53f5ade855fcff0b669c41515c2026de0e5de94066ccbcb88
-      docs/superpowers/specs/system-spec/evidence/formal/refresh-1.16.0-tlc-output.txt: 28f48596e6a9a28c848857440a1ac2212c05a4328fe456eea86729b69202e499
-    timestamp: '2026-12-13'
+      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
+      docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: df437889db15af8b50b7c050b7c1886de74192e5da62d89dd2ff4e67db05c346
+      docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 64c3af7bf71d55231b1aeb3f6c15741f4800ffb4e973ab3b4a31c13444762366
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
+    timestamp: '2026-12-14'
     verifier: "TLC 2.19 model checker"
     bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; exhaustive bounded model check."
+  - id: ev-mod-comp-06-journal-test
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
+    criteria:
+      - Interrupted promotion journal recovery confines restored destinations strictly inside the workspace root and .modelable/plans.
+    requirement_id: MOD-COMP-06
+    requirement_version: '1.0'
+    method: test
+    passed: true
+    provenance: cli/tests/test_p0_journal_confinement.py
+    subject_id: preview-compilation
+    subject_version: '1.0'
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    artifacts:
+      cli/tests/test_p0_journal_confinement.py: 4dc7bccbb9dc9d357929ddfd9ddfc927ad23645857a0aefc1ea3b96adac2538d
+    timestamp: '2026-12-14'
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
+    bounds: "Journal recovery confinement regression tests against adversarial outside-root and created-directory traversal payloads."
+  - id: ev-mod-comp-06-journal-tla
+    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
+    criteria:
+      - Interrupted promotion journal recovery confines restored destinations strictly inside the workspace root and .modelable/plans.
+    requirement_id: MOD-COMP-06
+    requirement_version: '1.0'
+    method: model-check
+    passed: true
+    provenance: "tla+::docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"
+    subject_id: preview-compilation
+    subject_version: '1.0'
+    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    artifacts:
+      docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
+      docs/superpowers/specs/system-spec/evidence/formal/E_journal_tamper.cfg: b825d9f936f5fea40731b38a647a8588786e409d14c2141691d0af936c0003ff
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
+    timestamp: '2026-12-14'
+    verifier: "TLC 2.19 model checker"
+    bounds: "Config E_journal_tamper explores journal path tampering with OutsidePath=3 exhaustively across 542 distinct states."
 
 subject_bindings:
   direct-compilation:
