@@ -1282,8 +1282,12 @@ def test_semantic_wire_rust_type_is_accepted_on_temporal_and_int_types():
 
 def test_semantic_wire_rejects_other_targets_and_options():
     assert any(
-        "only supports @wire(rust.type" in error
+        'only supports @wire(json: "number")' in error
         for error in _semantic_wire_errors('@wire(json: "string") semantic Big: int')
+    )
+    assert any(
+        "only supports @wire(rust.type" in error
+        for error in _semantic_wire_errors('@wire(clickhouse: "uuid") semantic Big: int')
     )
     assert any(
         "only supports the rust.type option" in error
