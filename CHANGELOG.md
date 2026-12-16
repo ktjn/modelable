@@ -8,6 +8,14 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [2.1.0] - 2026-12-16
+
+### Added
+
 - Rust target: `temporal_wire = "canonical"` (`[[target]] name = "rust"` in `modelable.toml`) makes `timestamp`, `date`, `time` and `duration` serialize to one fixed text form whichever `temporal` crate is selected: RFC 3339 UTC with nine fractional digits for timestamps, `YYYY-MM-DD`, `HH:MM:SS.nnnnnnnnn`, and trimmed ISO 8601 durations. Swapping `chrono`, `jiff` or `time` no longer changes the encoded JSON or `postcard` bytes, which matters for digests and hashes over encoded values. Reading accepts any RFC 3339 / ISO 8601 spelling. The default stays `crate` (each crate's own text). Canonical output carries `TEMPORAL_WIRE = "rfc3339-ns-v1"`; like the crate selection it is not part of `SCHEMA_CONTENT_SIGNATURE` (#924).
 
 ### Fixed
