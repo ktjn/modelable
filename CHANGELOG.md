@@ -12,6 +12,14 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+## [2.1.1] - 2026-12-16
+
+### Added
+
+### Changed
+
+### Fixed
+
 ## [2.1.0] - 2026-12-16
 
 ### Added
