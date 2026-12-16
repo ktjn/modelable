@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import zipfile
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,6 +36,27 @@ def read_package_version(pyproject_path: Path) -> str:
     with pyproject_path.open("rb") as pyproject_file:
         data = tomllib.load(pyproject_file)
     return str(data["project"]["version"])
+
+
+def verify_vsix_runtime_dependencies(vsix: Path, package_json_path: Path) -> None:
+    """Fail when a declared runtime dependency is missing from the packaged VSIX.
+
+    The extension is installed without ``npm install``, so anything ``extension.js``
+    requires at runtime must ship inside the archive. A VSIX that omits it installs
+    fine and then fails to activate, which no source-tree test can detect.
+    """
+    manifest = json.loads(package_json_path.read_text(encoding="utf-8"))
+    dependencies = manifest.get("dependencies") or {}
+    if not dependencies:
+        return
+    with zipfile.ZipFile(vsix) as archive:
+        names = set(archive.namelist())
+    missing = sorted(name for name in dependencies if f"extension/node_modules/{name}/package.json" not in names)
+    if missing:
+        raise PreflightError(
+            f"VS Code extension {vsix.name} does not contain its runtime dependencies: {', '.join(missing)}; "
+            "check vscode/.vscodeignore (node_modules must not be excluded)"
+        )
 
 
 def read_extension_version(package_json_path: Path) -> str:
@@ -167,6 +189,7 @@ def run_preflight(
     source_vsix = repo_root / "vscode" / f"modelable-vscode-{resolved_extension_version}.vsix"
     if not source_vsix.is_file():
         raise PreflightError(f"VS Code extension artifact {source_vsix} is missing; run `npm run package` first")
+    verify_vsix_runtime_dependencies(source_vsix, repo_root / "vscode" / "package.json")
 
     prepare_dist_directory(dist_dir)
     _run(runner, ("uv", "run", "python", "-m", "build"), cwd=cli_root)

@@ -8,6 +8,7 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- VS Code extension: the packaged `.vsix` excluded `node_modules`, so an installed extension failed to activate with `Cannot find module 'vscode-languageclient/node'` (it only worked from a source checkout). The VSIX now ships its runtime dependencies (about 850 KB, no dev tooling), and the release preflight fails if a declared runtime dependency is missing from it.
 - A field named `reserved` or `access` parses again (a 2.0.0 regression from the LALR(1) grammar switch); the `reserved protobuf { ... }` and `access { ... }` blocks are unchanged (#942).
 - `@wire(json: "number")` and `@wire(json: "string")` now pass validation on `i64`/`u64`/`i128`/`u128` fields, as documented for 2.0.0; previously `modelable compile` rejected them. In Rust, `@wire(json: "number")` keeps the native integer instead of the `modelable_json_str` string helper, which is the way to store 64-bit integers with a non-JSON serde format. The `rust.type` diagnostics now say the hint applies to unsized `int` and temporal fields (#943).
 
