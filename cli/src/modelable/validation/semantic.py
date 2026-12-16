@@ -838,19 +838,29 @@ def _validate_semantic_wire(
     diagnostics: list[Diagnostic],
     path: str | Path | None,
 ) -> None:
-    """Allow only ``@wire(rust.type: ...)`` on an int or temporal semantic type.
+    """Allow ``@wire(rust.type: ...)`` and ``@wire(json: "number")`` on a semantic type.
 
-    The hint replaces the Rust type inside the generated newtype, so every field
-    that uses the semantic type picks it up.
+    ``rust.type`` replaces the Rust type inside the generated newtype on an int or
+    temporal underlying type, so every field that uses the semantic type picks it up.
+    ``json: "number"`` keeps a 64/128-bit integer semantic type a JSON number (and a
+    native integer in non-JSON serde formats) for every field that uses it, exactly
+    as the same hint does on one plain field.
     """
     label = f"{domain_name}: semantic type '{decl.name}'"
     for annotation in decl.annotations:
         if not isinstance(annotation, AnnWire):
             continue
         for target_name, hint in annotation.targets.items():
-            if target_name != "rust":
+            if target_name == "json":
+                _validate_semantic_json_wire(label, decl, hint, diagnostics, path)
+            elif target_name != "rust":
                 diagnostics.append(
-                    _diag("SEM", f"{label} only supports @wire(rust.type: ...), not target '{target_name}'", path)
+                    _diag(
+                        "SEM",
+                        f'{label} only supports @wire(rust.type: ...) and @wire(json: "number"), '
+                        f"not target '{target_name}'",
+                        path,
+                    )
                 )
             elif hint.type is None or hint.encoding is not None or hint.case is not None or hint.overrides:
                 diagnostics.append(_diag("SEM", f"{label} only supports the rust.type option in @wire", path))
@@ -863,6 +873,26 @@ def _validate_semantic_wire(
                 )
             elif not _is_safe_rust_wire_type(hint.type):
                 diagnostics.append(_diag("SEM", f"{label} has unsafe or invalid rust.type {hint.type!r}", path))
+
+
+def _validate_semantic_json_wire(
+    label: str,
+    decl: SemanticTypeDecl,
+    hint: WireTargetHint,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    if hint.encoding != "number" or hint.type is not None or hint.case is not None or hint.overrides:
+        diagnostics.append(_diag("SEM", f'{label} only supports @wire(json: "number")', path))
+    elif not (isinstance(decl.underlying, PrimitiveType) and decl.underlying.kind in _JSON_ENCODABLE_INT_KINDS):
+        diagnostics.append(
+            _diag(
+                "SEM",
+                f'{label} only supports @wire(json: "number") directly on an int, i64, u64, i128, or u128 '
+                "underlying type (an alias of another semantic type inherits the hint from the type it aliases)",
+                path,
+            )
+        )
 
 
 def _validate_semantic_types(
@@ -1209,6 +1239,17 @@ def _validate_json_wire_hint(
             _diag(
                 "SEM",
                 f"{fqn}: field '{label}' uses @wire(json.case / json.overrides) on a non-enum field",
+                path,
+            )
+        )
+        return
+    if isinstance(field_type, NamedType):
+        diagnostics.append(
+            _diag(
+                "SEM",
+                f"{fqn}: field '{label}' only supports @wire(json: ...) on int, i64, u64, i128, u128, decimal, "
+                f"or enum fields; to keep a semantic type such as '{field_type.name}' a JSON number, put "
+                '@wire(json: "number") on the semantic declaration instead',
                 path,
             )
         )

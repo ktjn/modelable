@@ -315,6 +315,16 @@ field out of the precision-safe default; `"string"` states the default
 explicitly (and makes an `int` field string-encoded). Smaller integers
 (`u8`..`u32`, `i8`..`i32`) are always JSON numbers and reject the hint.
 
+A `semantic` type over `int`, `i64`, `u64`, `i128`, or `u128` takes the same hint on
+its declaration, `@wire(json: "number") semantic Count : u64`, and every field whose
+type is that semantic type (including an alias of it) then follows it: a JSON number
+in all targets, and a native integer rather than a string in non-JSON serde formats
+such as postcard in Rust. The hint on the *field* (`@wire(json: "number") c: Count`)
+is rejected for a semantic-typed field, and a hinted semantic type may not appear
+inside an `array`, `map`, `object`, or `union`, because the per-field hint has no
+element-level form. Without the hint, a semantic type over a 64-bit integer keeps
+the decimal-string default.
+
 `@wire(rust.type: ...)` only applies to unsized `int` and temporal fields (and
 semantic types over them); it does not apply to sized integers such as `u64`,
 which already map to one fixed Rust type.
