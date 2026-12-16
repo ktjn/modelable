@@ -491,6 +491,12 @@ this flow; `release-tag.yml` fails with an explicit error if it's missing.
    into a dated `## [<version>] - <date>` section (leaving a fresh empty
    `Unreleased` section), and regenerates `cli/uv.lock`. It then opens a
    `Release <version>` PR.
+   The workflow opens the PR with the default `GITHUB_TOKEN`, which GitHub does
+   not let trigger `pull_request` workflows, so it also dispatches the **Build**
+   workflow (`validate.yml`) on the release branch. That run's "Browser build"
+   check attaches to the release commit (see the commit's checks or the Actions
+   tab; GitHub's pull-request checks list may still show nothing for it). No
+   extra token is needed. Wait for it to pass before merging the release PR.
 3. Review the PR diff (especially `CHANGELOG.md` and the English of the entries)
    and merge it. If `auto_merge` was enabled, the PR merges itself once CI is
    green. The automation does not touch `ROADMAP.md`'s "The latest published
