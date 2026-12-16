@@ -20,7 +20,7 @@
     "cli/pyproject.toml": "8c004ea791f154b3e706fc49d54b2573917828f63103d7abfea4d17f3f9a8086"
   },
   "artifact_sha256": {
-    "compilation.yaml": "bb07de089d8554f107dcc62d6b76738693bba167ba6d8c58066537fe9fa84b56",
+    "compilation.yaml": "c76a04e5697da74579e0c878ea2bae9fb73b54a44226684ad74fc10b0f301234",
     "inventory.yaml": "c66062f034400a4d93c3150d5a12b88fdf394319df6f0e727a3d12da093c5bb1",
     "schema.json": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
     "schema-baseline.json": "3ae1d114cf78793e8573f97995a74befa56c6c9f9de45e547f5282e8af745d22",
@@ -51,8 +51,8 @@
     "evidence/compilation-before-recovery.yaml": "eb35b4f727f6f2aa3cea367d1258fe9ee99f675a32975ce2465caa44d8518486",
     "compilation-recovery.md": "4f3d8507e379c87b2fdb6a3e970eb472ea56632543f379ea169880fe51b9f85a",
     "evidence/recovery-validation.json": "fcd703e5809076897bf8c0372669cbd44587e69b4c950b09b30d94dd9eb02ab3",
-    "whole-product.yaml": "b50b184535667486b37f4fda37eebb5d9179fefa90fd831cc74c38d729053651",
-    "compilation-contract-proposal.yaml": "5bc24c349b42b9319700d3c06480e5b368f0ae52700a2aa7318fb9f6342c2985",
+    "whole-product.yaml": "611cd9fbd6963c8ad65101b629a790a3e6f304fbe4107eb355c61c61ea6e92cd",
+    "compilation-contract-proposal.yaml": "7fd86dcb5b59d01fa75f5df1147ee88dc5083ea0f7eaf6eff9a671fe0b97d3e4",
     "evidence/refresh-1.16.0-characterization.txt": "a83d89d07d0a97356f5cf1a5796ab234d6581a423f266fc17edf2b3c126bb7d9",
     "evidence/refresh-1.16.0-characterization.xml": "be0a0619d4661a7228d0fa011ca0bf44b3bb5c949d8e3f8e10a715a3a4678567",
     "evidence/refresh-1.16.0-environment.json": "a8b068d969a77689c70cca8df2fab3c0928e70e2d310c6ecd5f985dda726d4c5",
@@ -83,7 +83,13 @@
     "evidence/level2/refresh-2.0.0-web.txt": "bd8d963e7b390c61662b61d1e50210a9ed7f2e0e4459558ecb50e550c2613c53",
     "evidence/compilation-before-2.0.0-refresh.yaml": "2649556d0c5d2a8396ece8b174ca005cad817c797d3f883012448b77af5134e2",
     "evidence/whole-product-before-2.0.0-refresh.yaml": "66bf5563b449713b826ad831bcebcc0eff86d66e8609cfcae951c4f51902044e",
-    "evidence/compilation-contract-proposal-before-2.0.0-refresh.yaml": "0566396b4476ef7706ef6eb2b595d6f458d0c2a38811404042291560c08933db"
+    "evidence/compilation-contract-proposal-before-2.0.0-refresh.yaml": "0566396b4476ef7706ef6eb2b595d6f458d0c2a38811404042291560c08933db",
+    "evidence/refresh-2.0.0-r2-characterization.txt": "18a4f54cf9499d757d045ce3626b03b4f7ae041a33a19e5f023e3b7aeb5e45d9",
+    "evidence/refresh-2.0.0-r2-characterization.xml": "9c00c9d377bee7efd7bb3071ff05aa4cc1e39c81e01be221ca701567a747e62f",
+    "evidence/refresh-2.0.0-r2-environment.json": "4dfb36d8526835b627236ea6fcd51f19c31bfd6e76c165d18b7eeefae94c18db",
+    "evidence/level2/refresh-2.0.0-r2-toolchain.txt": "d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16",
+    "evidence/level2/refresh-2.0.0-r2-toolchain.xml": "f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53",
+    "evidence/formal/refresh-2.0.0-r2-tlc-output.txt": "e33d1c5b33c452160b767fb02b0d151109e6df602221c00af387ab1c26423df3"
   },
   "scope": "Current bounded compilation evidence only; inventory.yaml and baseline.json preserve the original whole-product observation.",
   "classification_policy": "Existing restricted handling policy retained; observed product classification and full data mapping remain open.",
@@ -209,6 +215,26 @@
         "files": 4
       }
     },
-    "note": "Source-bound evidence for MOD-COMP-01..08 and MOD-COMP-10 and MOD-PROD-02/04/05/09 re-run on a clean checkout after the 2.0.0 source changes; Linux only. Conversation and LSP-conversation test modules were removed in 2.0.0. The failed Windows record ev-mod-comp-10-skipped is archived, not re-attested. Top-level fields above describe the earlier 1.16.0 capture and are retained as historical. inventory.yaml pin not refreshed."
+    "note": "Source-bound evidence for MOD-COMP-01..08 and MOD-COMP-10 and MOD-PROD-02/04/05/09 re-run on a clean checkout after the 2.0.0 source changes; Linux only. Conversation and LSP-conversation test modules were removed in 2.0.0. The failed Windows record ev-mod-comp-10-skipped is archived, not re-attested. Top-level fields above describe the earlier 1.16.0 capture and are retained as historical. inventory.yaml pin not refreshed.",
+    "second_refresh": {
+      "recorded_date": "2026-12-16",
+      "source_revision": "6a12aee1cca80b00a1e3788a27395f36983d8d0c",
+      "reason": "operations/compilation.py (a bound source) changed again to plumb the Rust temporal_wire option.",
+      "result": {
+        "compilation_characterization": {
+          "passed": 335,
+          "failed": 0,
+          "skipped": 0,
+          "modules": 11
+        },
+        "toolchain": {
+          "passed": 52,
+          "failed": 0,
+          "skipped": 0
+        },
+        "tlc": "all configurations passed (ModelLifecycle, CompilationProtocol A-E)"
+      },
+      "note": "Supersedes the matching first-refresh logs for the characterization, toolchain and TLC records. Python level-2 and web logs from the first refresh still describe unchanged sources. Linux/WSL2 only."
+    }
   }
 }

@@ -333,6 +333,7 @@ def emit_target(
     enum_numbers: Any = kwargs.get("enum_numbers")
     overlay: Any = kwargs.get("overlay")
     rust_temporal: str | None = kwargs.get("rust_temporal")
+    rust_temporal_wire: str | None = kwargs.get("rust_temporal_wire")
     typescript_legacy_numbers: bool = bool(kwargs.get("typescript_legacy_numbers", False))
 
     if canonical == "json-schema":
@@ -366,7 +367,14 @@ def emit_target(
         from modelable.emitters.rust import emit_rust
 
         return _confine_artifacts(
-            emit_rust(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers, temporal=rust_temporal),
+            emit_rust(
+                workspace,
+                out_dir,
+                registry_ids=registry_ids,
+                enum_numbers=enum_numbers,
+                temporal=rust_temporal,
+                temporal_wire=rust_temporal_wire,
+            ),
             out_dir,
         )
     if canonical == "go":

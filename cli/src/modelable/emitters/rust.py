@@ -20,7 +20,10 @@ from modelable.emitters.naming import snake_case as _snake_case
 from modelable.emitters.package_graph import PackageGraph, build_package_graph
 from modelable.emitters.rust_plan import emit_rust_projection_plan
 from modelable.emitters.rust_temporal import (
+    CANONICAL_TEXT_KINDS,
+    CANONICAL_WIRE_PROFILE,
     TEMPORAL_BACKENDS,
+    canonical_wire,
     crates_in,
     current_backend,
     requires_header,
@@ -258,18 +261,21 @@ def emit_rust(
     registry_ids: dict[str, int] | None = None,
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
     temporal: str | None = None,
+    temporal_wire: str | None = None,
 ) -> list[EmittedArtifact]:
     """Emit Rust source files for every model and projection version.
 
     ``temporal`` selects the crate temporal primitives map to: ``chrono``
-    (default), ``jiff`` or ``time``.
+    (default), ``jiff`` or ``time``. ``temporal_wire`` selects their serde
+    form: ``crate`` (default; each crate's own text) or ``canonical`` (one
+    fixed RFC 3339 / ISO 8601 form independent of the crate).
 
     When the workspace has no ``package {}`` blocks, this emits the flat
     single-crate layout unchanged. When packages are configured, each
     package's domains are emitted under their own ``src/`` tree with a
     generated Cargo.toml, lib.rs, and per-domain mod.rs.
     """
-    with use_backend(temporal):
+    with use_backend(temporal, temporal_wire):
         return _emit_rust(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers)
 
 
@@ -925,7 +931,10 @@ def _render_schema_identity_impl(
     for offset in range(0, len(values), 8):
         row = ", ".join(f"0x{value:02x}" for value in values[offset : offset + 8])
         lines.append(f"        {row},")
-    lines.extend(["    ];", "}"])
+    lines.append("    ];")
+    if canonical_wire():
+        lines.append(f'    pub const TEMPORAL_WIRE: &str = "{CANONICAL_WIRE_PROFILE}";')
+    lines.append("}")
     return lines
 
 
@@ -940,6 +949,12 @@ def _semantic_temporal_serde_attr(underlying: FieldType) -> str | None:
     if not isinstance(underlying, PrimitiveType):
         return None
     backend = current_backend()
+    if canonical_wire():
+        if underlying.kind in CANONICAL_TEXT_KINDS:
+            return f'#[serde(with = "modelable_wire_{underlying.kind}")]'
+        if underlying.kind == "duration":
+            return '#[serde(with = "modelable_duration")]'
+        return None
     if underlying.kind in backend.serde_modules:
         return f'#[serde(with = "{backend.serde_modules[underlying.kind]}")]'
     if underlying.kind == "duration" and backend.name != "chrono":
@@ -1493,7 +1508,7 @@ def _can_route_rust_projection_plan(
         if field.get("optional") is True and isinstance(field_type, dict) and field_type.get("kind") == "array":
             return False
         if (
-            current_backend().name != "chrono"
+            (current_backend().name != "chrono" or canonical_wire())
             and isinstance(field_type, dict)
             and _plan_type_needs_temporal_serde(field_type)
         ):
@@ -1505,7 +1520,8 @@ def _can_route_rust_projection_plan(
 
 def _plan_type_needs_temporal_serde(field_type: dict[str, object]) -> bool:
     kind = field_type.get("kind")
-    if kind in {"timestamp", "duration"} or field_type.get("type") in {"timestamp", "duration"}:
+    kinds = {"timestamp", "duration", "date", "time"} if canonical_wire() else {"timestamp", "duration"}
+    if kind in kinds or field_type.get("type") in kinds:
         return True
     for key in ("item", "value"):
         nested = field_type.get(key)
@@ -1700,9 +1716,19 @@ def _serde_attrs_for_field(wire: dict[str, WireTargetHint], shape: TypeShape, *,
     if temporal == "duration" and not has_type_override:
         return [f'#[serde(with = "modelable_duration{suffix}")]']
     backend = current_backend()
-    if temporal in backend.serde_modules and not has_type_override:
+    if canonical_wire() and not has_type_override:
+        if temporal in CANONICAL_TEXT_KINDS:
+            return [f'#[serde(with = "modelable_wire_{temporal}{suffix}")]']
+        unsupported = _collection_temporal_kinds(shape)
+        if unsupported:
+            raise ValueError(
+                f"Rust temporal_wire 'canonical' cannot serialize {'/'.join(sorted(unsupported))} values "
+                'inside array/map fields; use temporal_wire = "crate" or annotate the field with '
+                "@wire(rust.type: ...)"
+            )
+    if temporal in backend.serde_modules and not has_type_override and not canonical_wire():
         return [f'#[serde(with = "{backend.serde_modules[temporal]}{suffix}")]']
-    if backend.serde_modules and not has_type_override:
+    if backend.serde_modules and not has_type_override and not canonical_wire():
         unsupported = _collection_temporal_kinds(shape) & backend.serde_modules.keys()
         if unsupported:
             raise ValueError(
@@ -1785,7 +1811,7 @@ def _temporal_crates(field_specs: list[_FieldSpec], nested_definitions: dict[str
         crates |= crates_in(spec.annotation)
         for attr in spec.serde_attrs:
             crates |= crates_in(attr)
-            if "modelable_duration" in attr:
+            if "modelable_duration" in attr or "modelable_wire_" in attr:
                 crates.add(current_backend().name)
     for lines in (nested_definitions or {}).values():
         for line in lines:
@@ -1834,7 +1860,7 @@ def _render_json_str_serde_module() -> list[str]:
         "            serializer: S,",
         "        ) -> Result<S::Ok, S::Error> {",
         "            match value {",
-        "                Some(v) => serializer.serialize_str(&v.to_string()),",
+        "                Some(v) => serializer.serialize_some(&v.to_string()),",
         "                None => serializer.serialize_none(),",
         "            }",
         "        }",
@@ -1860,26 +1886,111 @@ def _render_temporal_serde_helpers_for(attrs: str) -> list[str]:
         lines.extend(_render_json_str_serde_module())
     if "modelable_duration" in attrs:
         lines.extend(_render_duration_serde_module())
+    for kind in CANONICAL_TEXT_KINDS:
+        # Exact attribute value: "modelable_wire_time" must not match "modelable_wire_timestamp".
+        if re.search(rf'"modelable_wire_{kind}(::option)?"', attrs):
+            lines.extend(_render_canonical_text_module(kind))
     for name, source in current_backend().serde_helper_items.items():
         if f'"{name}' in attrs:
             lines.extend(["", *source])
     return lines
 
 
+def _render_canonical_text_module(kind: str) -> list[str]:
+    """Render ``modelable_wire_<kind>``: a serde adapter with one fixed text form for every crate."""
+    backend = current_backend()
+    text = backend.canonical[kind]
+    rust_type = backend.types[kind]
+    return [
+        "",
+        f"mod modelable_wire_{kind} {{",
+        "    use serde::{Deserialize, Deserializer, Serializer};",
+        *(f"    {line}" for line in text.items),
+        "",
+        f"    fn to_text(value: &{rust_type}) -> Result<String, String> {{",
+        *(f"        {line}" for line in text.to_text),
+        "    }",
+        "",
+        f"    fn from_text(s: &str) -> Result<{rust_type}, String> {{",
+        *(f"        {line}" for line in text.from_text),
+        "    }",
+        "",
+        f"    pub fn serialize<S>(value: &{rust_type}, serializer: S) -> Result<S::Ok, S::Error>",
+        "    where",
+        "        S: Serializer,",
+        "    {",
+        "        serializer.serialize_str(&to_text(value).map_err(serde::ser::Error::custom)?)",
+        "    }",
+        "",
+        f"    pub fn deserialize<'de, D>(deserializer: D) -> Result<{rust_type}, D::Error>",
+        "    where",
+        "        D: Deserializer<'de>,",
+        "    {",
+        "        let text = String::deserialize(deserializer)?;",
+        "        from_text(&text).map_err(serde::de::Error::custom)",
+        "    }",
+        "",
+        "    #[allow(dead_code)]",
+        "    pub mod option {",
+        "        use super::*;",
+        "",
+        f"        pub fn serialize<S>(value: &Option<{rust_type}>, serializer: S) -> Result<S::Ok, S::Error>",
+        "        where",
+        "            S: Serializer,",
+        "        {",
+        "            match value {",
+        "                Some(inner) => serializer.serialize_some(&to_text(inner).map_err(serde::ser::Error::custom)?),",
+        "                None => serializer.serialize_none(),",
+        "            }",
+        "        }",
+        "",
+        f"        pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<{rust_type}>, D::Error>",
+        "        where",
+        "            D: Deserializer<'de>,",
+        "        {",
+        "            Option::<String>::deserialize(deserializer)?",
+        "                .map(|text| from_text(&text).map_err(serde::de::Error::custom))",
+        "                .transpose()",
+        "        }",
+        "    }",
+        "}",
+    ]
+
+
+_DURATION_ISO_FROM_NANOS = (
+    '        let sign = if nanos < 0 { "-" } else { "" };',
+    "        let nanos = nanos.unsigned_abs();",
+    "        let (secs, frac) = (nanos / 1_000_000_000, nanos % 1_000_000_000);",
+    "        if frac == 0 {",
+    '            format!("{sign}PT{secs}S")',
+    "        } else {",
+    '            let frac = format!("{frac:09}");',
+    "            format!(\"{sign}PT{secs}.{}S\", frac.trim_end_matches('0'))",
+    "        }",
+)
+
+
 def _render_duration_serde_module() -> list[str]:
     """Render a dependency-light ISO-8601 serde adapter for the active backend's duration type."""
     backend = current_backend()
+    iso_body = backend.duration_to_iso_body
+    if iso_body is None and canonical_wire():
+        # Every crate renders the same text, whatever its own ``Display`` does.
+        iso_body = (
+            f"        let nanos: i128 = {backend.duration_nanos_expr};",
+            *_DURATION_ISO_FROM_NANOS,
+        )
     to_iso_lines = (
         []
-        if backend.duration_to_iso_body is None
+        if iso_body is None
         else [
             "    fn to_iso(value: &__DURATION__) -> String {",
-            *backend.duration_to_iso_body,
+            *iso_body,
             "    }",
             "",
         ]
     )
-    custom_iso = backend.duration_to_iso_body is not None
+    custom_iso = iso_body is not None
     replacements = {
         "__DURATION__": backend.types["duration"],
         "__FROM_NANOS__": backend.duration_from_nanos,

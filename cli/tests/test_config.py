@@ -123,3 +123,27 @@ def test_config_rejects_temporal_on_non_rust_target(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="only supported for the rust target"):
         load_config(tmp_path)
+
+
+def test_config_exposes_rust_temporal_wire(tmp_path: Path) -> None:
+    assert load_config(tmp_path).rust_temporal_wire() is None
+    (tmp_path / "modelable.toml").write_text(
+        '[[target]]\nname = "rust"\ntemporal = "jiff"\ntemporal_wire = "canonical"\n', encoding="utf-8"
+    )
+
+    assert load_config(tmp_path).rust_temporal_wire() == "canonical"
+    assert load_config(tmp_path).rust_temporal() == "jiff"
+
+
+def test_config_rejects_unknown_rust_temporal_wire(tmp_path: Path) -> None:
+    (tmp_path / "modelable.toml").write_text('[[target]]\nname = "rust"\ntemporal_wire = "nanos"\n', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsupported Rust temporal wire mode"):
+        load_config(tmp_path).rust_temporal_wire()
+
+
+def test_config_rejects_temporal_wire_on_non_rust_target(tmp_path: Path) -> None:
+    (tmp_path / "modelable.toml").write_text('[[target]]\nname = "go"\ntemporal_wire = "canonical"\n', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="only supported for the rust target"):
+        load_config(tmp_path)

@@ -127,12 +127,65 @@ temporal = "jiff"   # "chrono" (default) | "jiff" | "time"
 | `time` | `chrono::NaiveTime` | `jiff::civil::Time` | `time::Time` |
 | `duration` | `chrono::Duration` | `jiff::SignedDuration` | `time::Duration` |
 
-The JSON wire form is the same for all three crates. Durations go through the
+By default (`temporal_wire = "crate"`) the instant is the same for all three
+crates and every crate reads the others' text, but the **text written is the
+crate's own serde form**, so it is not byte-identical: for `500 ms` chrono
+writes `…20.500Z` and jiff writes `…20.5Z`, and the same applies to `time`
+values (`12:30:00.250` versus `12:30:00.25`). Durations go through the
 generated `modelable_duration` ISO 8601 adapter. With `time`, timestamps use
 `time::serde::rfc3339` and `time` values accept `HH:MM:SS[.fraction]` (written
 with a fraction, e.g. `12:30:00.0`). The generated `Cargo.toml` (package
 layouts) and each file's `// requires:` header name the selected crate, and no
 `chrono` dependency is emitted.
+
+#### Fixing the temporal wire form: `temporal_wire = "canonical"`
+
+Anything that hashes or compares encoded bytes (a state digest, a content hash,
+a signature over a postcard or JSON payload) must not depend on which crate or
+crate version produced them. Set `temporal_wire` to make the generated serde
+helpers write one fixed form whatever `temporal` is:
+
+```toml
+[[target]]
+name = "rust"
+temporal = "jiff"
+temporal_wire = "canonical"   # "crate" (default) | "canonical"
+```
+
+| `.mdl` type | Written form (`canonical`) |
+|---|---|
+| `timestamp` | RFC 3339 in UTC with exactly nine fractional digits: `2023-11-14T22:13:20.500000000Z` |
+| `date` | `YYYY-MM-DD` |
+| `time` | `HH:MM:SS.nnnnnnnnn` (nine fractional digits) |
+| `duration` | ISO 8601 with trailing fractional zeros trimmed (`PT1.5S`, `-PT0.25S`), for every crate |
+
+Reading accepts any RFC 3339 / ISO 8601 spelling (other offsets are converted
+to UTC; short or missing fractions are fine), so data written by `crate` mode
+or by other languages still decodes. The helpers are plain serde modules
+(`modelable_wire_timestamp`, `modelable_wire_date`, `modelable_wire_time`,
+plus the shared `modelable_duration`), so the same text is written to every
+serde format, JSON and `postcard` alike; optional fields keep the serde option
+tag so non-self-describing formats round-trip.
+
+Notes:
+
+- **Opt-in.** The default stays `crate` because switching changes the bytes of
+  existing data. Moving a deployed system to `canonical` is a wire change:
+  readers accept both forms, but anything comparing bytes sees new bytes.
+- **Recorded in the output, not the signature.** Like the crate selection,
+  `temporal_wire` is build configuration and does **not** change
+  `SCHEMA_CONTENT_SIGNATURE`. In `canonical` mode each generated type carries
+  `pub const TEMPORAL_WIRE: &str = "rfc3339-ns-v1";` so a consumer can assert
+  the profile it was built with. The identifier changes if the fixed form ever
+  does.
+- `canonical` fails emission for `timestamp`/`date`/`time`/`duration` values
+  inside `array`/`map` fields, since the field-level helpers cannot wrap
+  collections; use `crate` mode or `@wire(rust.type: "...")` for those fields.
+- A per-field `@wire(rust.type: "...")` still wins over `temporal_wire`.
+- The fixed form is verified by compiling the generated code with `chrono`,
+  `jiff` and `time` and comparing the JSON and `postcard` bytes
+  (`MODELABLE_RUST_COMPILE_TESTS=1 pytest tests/test_rust_temporal_wire_compile.py`;
+  needs `cargo` and network access).
 
 Notes:
 

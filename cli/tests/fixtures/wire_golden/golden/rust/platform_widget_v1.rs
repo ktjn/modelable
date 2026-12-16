@@ -31,7 +31,7 @@ mod modelable_json_str {
             serializer: S,
         ) -> Result<S::Ok, S::Error> {
             match value {
-                Some(v) => serializer.serialize_str(&v.to_string()),
+                Some(v) => serializer.serialize_some(&v.to_string()),
                 None => serializer.serialize_none(),
             }
         }

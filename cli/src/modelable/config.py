@@ -68,6 +68,18 @@ class ModelableConfig:
         except ValueError as exc:
             raise ValueError(f"rust target temporal: {exc}") from exc
 
+    def rust_temporal_wire(self) -> str | None:
+        """Return the configured Rust temporal wire mode (``[targets.rust].temporal_wire``), if any."""
+        configured = self.values.get("targets.rust.temporal_wire")
+        if configured is None:
+            return None
+        from modelable.emitters.rust_temporal import validate_temporal_wire
+
+        try:
+            return validate_temporal_wire(configured.value)
+        except ValueError as exc:
+            raise ValueError(f"rust target temporal_wire: {exc}") from exc
+
     def typescript_legacy_numbers(self) -> bool:
         """Return whether TypeScript legacy numeric mode is enabled in configuration."""
         configured = self.values.get("targets.typescript.legacy_numbers")
@@ -167,6 +179,14 @@ def load_config(path: str | Path) -> ModelableConfig:
                 raise ValueError(f"[[target]] 'temporal' is only supported for the rust target, not {target_name!r}")
             values["targets.rust.temporal"] = ConfigValue(
                 target_values["temporal"], f"{config_path} [[target]] ({target_name})"
+            )
+        if "temporal_wire" in target_values:
+            if target_name != "rust":
+                raise ValueError(
+                    f"[[target]] 'temporal_wire' is only supported for the rust target, not {target_name!r}"
+                )
+            values["targets.rust.temporal_wire"] = ConfigValue(
+                target_values["temporal_wire"], f"{config_path} [[target]] ({target_name})"
             )
         if "legacy_numbers" in target_values:
             if target_name != "typescript":

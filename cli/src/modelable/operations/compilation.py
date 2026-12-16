@@ -792,6 +792,12 @@ def _configured_rust_temporal(request: CompilationRequest, workspace_root: Path)
     return load_config(workspace_root).rust_temporal()
 
 
+def _configured_rust_temporal_wire(request: CompilationRequest, workspace_root: Path) -> str | None:
+    if request.target != "rust":
+        return None
+    return load_config(workspace_root).rust_temporal_wire()
+
+
 def _configuration_input_path(request: CompilationRequest, workspace_root: Path) -> Path | None:
     if request.overlay_path is not None:
         return None
@@ -1493,6 +1499,7 @@ def _run_compilation(
             enum_numbers=enum_numbers,
             overlay=overlay,
             rust_temporal=_configured_rust_temporal(request, workspace_root),
+            rust_temporal_wire=_configured_rust_temporal_wire(request, workspace_root),
             typescript_legacy_numbers=load_config(workspace_root).typescript_legacy_numbers(),
         )
     except ValueError as exc:
@@ -1709,6 +1716,7 @@ def _emit_target(
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
     overlay: OverlayDocument | None = None,
     rust_temporal: str | None = None,
+    rust_temporal_wire: str | None = None,
     typescript_legacy_numbers: bool = False,
 ) -> list[EmittedArtifact]:
     try:
@@ -1720,6 +1728,7 @@ def _emit_target(
             enum_numbers=enum_numbers,
             overlay=overlay,
             rust_temporal=rust_temporal,
+            rust_temporal_wire=rust_temporal_wire,
             typescript_legacy_numbers=typescript_legacy_numbers,
         )
     except KeyError as exc:
