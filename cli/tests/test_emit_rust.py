@@ -12,9 +12,11 @@ from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.rust_plan import emit_rust_projection_plan
+from modelable.parser.parse import parse_text_to_ir
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
 from modelable.registry.signature import compute_version_signature
+from modelable.validation.semantic import validate
 
 
 def _emitted_schema_signature(content: str) -> str:
@@ -841,6 +843,44 @@ domain tracing {
     assert art.content.count("serde_with::rust::display_fromstr") == 1
     # file header documents the serde_with dependency
     assert "requires: serde_with" in art.content
+
+
+def test_emit_rust_wire_json_number_keeps_native_64bit_integer(tmp_path):
+    # Regression (#943): @wire(json: "number") is documented, and must validate and
+    # opt a 64-bit integer out of the decimal-string serde helper.
+    (tmp_path / "test.mdl").write_text(
+        """
+domain ledger {
+  owner: "test-team"
+  entity Posting @ 1 (additive) {
+    @key postingId: uuid
+    default64: u64
+    @wire(json: "number")
+    native64: u64
+    @wire(json: "number")
+    nativeSigned: i64
+    @wire(json: "number")
+    nativeMaybe?: u64
+    @wire(json: "string")
+    explicit64: i128
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    assert validate(parse_text_to_ir((tmp_path / "test.mdl").read_text(encoding="utf-8"))) == []
+    workspace = load_workspace(tmp_path)
+    art = next(a for a in emit_rust(workspace, tmp_path / "out") if a.ref == "ledger.Posting@1")
+
+    helper = '#[serde(with = "modelable_json_str")]\n    pub '
+    assert f"{helper}default64: u64," in art.content
+    assert f"{helper}explicit64: i128," in art.content
+    # json: "number" keeps the native integer, with no string helper on any serde format.
+    assert "    pub native64: u64," in art.content
+    assert "    pub native_signed: i64," in art.content
+    assert "    pub native_maybe: Option<u64>," in art.content
+    assert f"{helper}native64" not in art.content
+    assert f"{helper}native_signed" not in art.content
 
 
 def test_emit_rust_sqlx_fromrow_on_postgres_bound_projection(tmp_path):

@@ -43,7 +43,10 @@ from modelable.registry.resolver import resolve_model_ref, resolve_named_declara
 _VALID_CLASSIFICATION_LEVELS = {level.value for level in ClassificationLevel}
 _CLASSIFICATION_LEVELS_DISPLAY = ", ".join(sorted(_VALID_CLASSIFICATION_LEVELS))
 _VALID_WIRE_TARGETS = {"json", "rust", "clickhouse"}
-_VALID_JSON_ENCODINGS = {"string"}
+_VALID_JSON_ENCODINGS = {"number", "string"}
+# Integer kinds whose JSON encoding is selectable: plain ``int`` (number by default)
+# and the sized 64/128-bit integers (precision-safe string by default since 2.0.0).
+_JSON_ENCODABLE_INT_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
 _VALID_CLICKHOUSE_ENCODINGS = {"uuid", "string", "u8"}
 _VALID_RUST_CASE_VALUES = {
     "snake_case",
@@ -856,7 +859,7 @@ def _validate_semantic_wire(
                 and decl.underlying.kind in {"int", "date", "time", "timestamp", "duration"}
             ):
                 diagnostics.append(
-                    _diag("SEM", f"{label} only supports rust.type on int and temporal underlying types", path)
+                    _diag("SEM", f"{label} only supports rust.type on unsized int and temporal underlying types", path)
                 )
             elif not _is_safe_rust_wire_type(hint.type):
                 diagnostics.append(_diag("SEM", f"{label} has unsafe or invalid rust.type {hint.type!r}", path))
@@ -1214,13 +1217,15 @@ def _validate_json_wire_hint(
         field_type is not None
         and not is_enum
         and not (
-            (isinstance(field_type, PrimitiveType) and field_type.kind == "int") or isinstance(field_type, DecimalType)
+            (isinstance(field_type, PrimitiveType) and field_type.kind in _JSON_ENCODABLE_INT_KINDS)
+            or isinstance(field_type, DecimalType)
         )
     ):
         diagnostics.append(
             _diag(
                 "SEM",
-                f"{fqn}: field '{label}' only supports @wire(json: ...) on int, decimal, or enum fields",
+                f"{fqn}: field '{label}' only supports @wire(json: ...) on int, i64, u64, i128, u128, decimal, "
+                "or enum fields",
                 path,
             )
         )
@@ -1257,7 +1262,9 @@ def _validate_rust_wire_hint(
         diagnostics.append(
             _diag(
                 "SEM",
-                f"{fqn}: field '{label}' only supports rust.type on int and temporal fields",
+                f"{fqn}: field '{label}' only supports rust.type on unsized int and temporal fields "
+                "(sized integers such as u64 already map to a fixed Rust type; to keep a native 64-bit integer "
+                'on a non-JSON serde format, use @wire(json: "number"))',
                 path,
             )
         )

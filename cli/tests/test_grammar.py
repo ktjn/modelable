@@ -708,3 +708,52 @@ def test_empty_enum_is_parse_error():
         raise AssertionError("expected ParseError")
     except ParseError as exc:
         assert "enum" in str(exc).lower()
+
+
+@pytest.mark.parametrize("word", ["reserved", "access", "protobuf", "numbers", "names"])
+def test_grammar_words_are_valid_field_names(word):
+    # Regression: 2.0.0's LALR grammar rejected `reserved` and `access` as field names.
+    mdl = parse_text_to_ir(f"""
+    domain probe {{
+      owner: "t"
+      value A @ 1 (additive) {{
+        {word}: u32
+        {word}2?: u32
+      }}
+      entity E @ 1 (additive) {{
+        @key id: uuid
+        {word}: u32
+      }}
+      entity E @ 2 (additive) evolves @ 1 {{
+        rename {word} -> other
+        add {word}: string
+      }}
+      projection P @ 1
+        from probe.E @ 1 as e
+      {{
+        {word} <- e.{word}
+      }}
+    }}
+    """)
+    assert [f.name for f in mdl.domains[0].models["A"][0].fields] == [word, f"{word}2"]
+
+
+def test_reserved_and_access_blocks_still_parse_next_to_same_named_fields():
+    parse_text("""
+    domain probe {
+      owner: "t"
+      entity E @ 1 (additive) {
+        @key id: uuid
+        reserved: u32
+        access: string
+      }
+      projection P @ 1
+        from probe.E @ 1 as e
+      {
+        reserved <- e.reserved
+        access <- e.access
+        access { entity * [read] }
+        reserved protobuf { numbers: [3] }
+      }
+    }
+    """)

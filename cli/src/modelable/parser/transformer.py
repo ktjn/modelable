@@ -552,6 +552,12 @@ class MdlTransformer(Transformer[list[object], Any]):
     def fi_operation(self, _items: list[object]) -> Token:
         return Token("IDENT", "operation")
 
+    def fi_reserved(self, _items: list[object]) -> Token:
+        return Token("IDENT", "reserved")
+
+    def fi_access(self, _items: list[object]) -> Token:
+        return Token("IDENT", "access")
+
     def field_decl(self, items: list[object]) -> FieldDef:
         annotations = [item for item in items if isinstance(item, ANNOTATION_TYPES)]
         rest = [item for item in items if not isinstance(item, ANNOTATION_TYPES)]
