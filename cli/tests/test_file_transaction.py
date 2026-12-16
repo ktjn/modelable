@@ -813,3 +813,71 @@ def test_unreadable_journal_blocks_promotion_and_keeps_the_journal(
     assert journal.read_bytes() == b"{not json"
     assert not (workspace / "x.txt").exists()
     assert not (workspace / ".modelable" / "locks" / "compilation.lock").exists()
+
+
+class _FakeKernel32:
+    def __init__(self, *, handle: int, exit_code: int | None) -> None:
+        self.handle = handle
+        self.exit_code = exit_code
+        self.closed: list[int] = []
+
+    def OpenProcess(self, _access: int, _inherit: bool, _pid: int) -> int:  # noqa: N802
+        return self.handle
+
+    def GetExitCodeProcess(self, _handle: int, out) -> bool:  # noqa: N802
+        if self.exit_code is None:
+            return False
+        out.value = self.exit_code
+        return True
+
+    def CloseHandle(self, handle: int) -> None:  # noqa: N802
+        self.closed.append(handle)
+
+
+def _patch_ctypes(monkeypatch: pytest.MonkeyPatch, kernel32: _FakeKernel32, *, last_error: int = 0) -> None:
+    import ctypes
+
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *_args, **_kwargs: kernel32, raising=False)
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: last_error, raising=False)
+    monkeypatch.setattr(ctypes, "byref", lambda value: value)
+
+
+@pytest.mark.parametrize(
+    ("handle", "exit_code", "last_error", "alive"),
+    [
+        (0, None, 5, True),  # access denied: the process exists
+        (0, None, 87, False),  # invalid parameter: no such process
+        (7, 259, 0, True),  # STILL_ACTIVE
+        (7, 1, 0, False),  # exited
+        (7, None, 0, True),  # exit code unreadable: never reclaim the lock
+    ],
+)
+def test_windows_process_alive_interprets_kernel32_state(
+    monkeypatch: pytest.MonkeyPatch, handle: int, exit_code: int | None, last_error: int, alive: bool
+) -> None:
+    from modelable.operations.file_transaction import _windows_process_alive
+
+    kernel32 = _FakeKernel32(handle=handle, exit_code=exit_code)
+    _patch_ctypes(monkeypatch, kernel32, last_error=last_error)
+
+    assert _windows_process_alive(4242) is alive
+    assert kernel32.closed == ([handle] if handle else [])
+
+
+@pytest.mark.parametrize(
+    ("error", "alive"),
+    [(ProcessLookupError(), False), (PermissionError(), True), (OSError("boom"), True)],
+)
+def test_process_alive_never_reclaims_when_liveness_is_unconfirmed(
+    monkeypatch: pytest.MonkeyPatch, error: OSError, alive: bool
+) -> None:
+    from modelable.operations.file_transaction import _process_alive
+
+    def fake_kill(_pid: int, _sig: int) -> None:
+        raise error
+
+    monkeypatch.setattr(os, "kill", fake_kill)
+    if sys.platform == "win32":
+        pytest.skip("POSIX os.kill liveness probe")
+
+    assert _process_alive(4242) is alive
