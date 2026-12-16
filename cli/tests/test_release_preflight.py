@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
@@ -232,3 +233,48 @@ def test_release_workflow_calls_the_shared_preflight() -> None:
     assert not any("python -m build" in script for script in run_scripts)
     assert not any("twine check" in script for script in run_scripts)
     assert not any("modelable.release" in script for script in run_scripts)
+
+
+def _write_vsix(path: Path, entries: dict[str, str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, payload in entries.items():
+            archive.writestr(name, payload)
+
+
+def test_vsix_with_runtime_dependencies_passes(tmp_path: Path) -> None:
+    module = _load_preflight()
+    manifest = tmp_path / "package.json"
+    manifest.write_text(json.dumps({"dependencies": {"vscode-languageclient": "^12.0.0"}}), encoding="utf-8")
+    vsix = tmp_path / "ext.vsix"
+    _write_vsix(vsix, {"extension/extension.js": "", "extension/node_modules/vscode-languageclient/package.json": "{}"})
+
+    module.verify_vsix_runtime_dependencies(vsix, manifest)
+
+
+def test_vsix_missing_runtime_dependencies_is_rejected(tmp_path: Path) -> None:
+    # Regression: .vscodeignore excluded node_modules, so the VSIX installed but could not activate.
+    module = _load_preflight()
+    manifest = tmp_path / "package.json"
+    manifest.write_text(json.dumps({"dependencies": {"vscode-languageclient": "^12.0.0"}}), encoding="utf-8")
+    vsix = tmp_path / "ext.vsix"
+    _write_vsix(vsix, {"extension/extension.js": ""})
+
+    with pytest.raises(module.PreflightError, match="vscode-languageclient"):
+        module.verify_vsix_runtime_dependencies(vsix, manifest)
+
+
+def test_vsix_without_declared_dependencies_is_not_opened(tmp_path: Path) -> None:
+    module = _load_preflight()
+    manifest = tmp_path / "package.json"
+    manifest.write_text(json.dumps({"version": "1.0.0"}), encoding="utf-8")
+    vsix = tmp_path / "ext.vsix"
+    vsix.write_bytes(b"not a zip")
+
+    module.verify_vsix_runtime_dependencies(vsix, manifest)
+
+
+def test_repository_vscode_ignore_keeps_runtime_dependencies() -> None:
+    ignore = (REPO_ROOT / "vscode" / ".vscodeignore").read_text(encoding="utf-8").splitlines()
+
+    assert not any(line.strip().startswith("node_modules") for line in ignore)
