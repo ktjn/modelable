@@ -127,10 +127,10 @@ jobs:
 
       # The branch push and `gh pr create` above use the default GITHUB_TOKEN, and GitHub
       # does not start `pull_request`/`push` workflows from events that token causes, so
-      # the release PR would otherwise sit with no checks and `main` requires the Build
-      # check. workflow_dispatch is exempt from that rule. Check runs attach to the commit
-      # SHA, so the dispatched "Browser build" run satisfies the PR's required check
-      # without needing a PAT with pull-request scope.
+      # the release PR would otherwise get no CI at all. workflow_dispatch is exempt from
+      # that rule, and its "Browser build" check run attaches to the release commit's SHA
+      # (visible on the commit and in Actions; the PR's own checks list may not show it).
+      # This needs only `actions: write`, not a PAT with pull-request scope.
       - name: Start CI for the release PR
         shell: bash
         env:
