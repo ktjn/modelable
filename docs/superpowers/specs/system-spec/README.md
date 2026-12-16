@@ -46,6 +46,12 @@
 
 ## Characterization and gate record
 
+2.0.0 source-bound refresh (2026-12-16, source `4441aacd`, clean checkout, **Linux/WSL2 only**): after the 2.0.0 source changes the active compilation and whole-product evidence was re-run and re-bound; the earlier Windows captures below are historical. No Windows claim is made for this refresh.
+- Compilation characterization (11 test modules): **335 passed, 0 skipped**; the changed-parent and escaping-symlink MOD-COMP-10 cases ran and passed. [Output](evidence/refresh-2.0.0-characterization.txt), [JUnit](evidence/refresh-2.0.0-characterization.xml), [environment/source pins](evidence/refresh-2.0.0-environment.json). 2.0.0 removed the conversation and LSP-conversation test modules, so five of the sixteen 1.16.0 modules no longer exist.
+- Whole-product toolchain subset (`test_registry_ids.py`, `test_file_transaction.py`): **52 passed**, [output](evidence/level2/refresh-2.0.0-toolchain.txt). Python level-2 suite (9 modules): **226 passed**, [output](evidence/level2/refresh-2.0.0-python-level2.txt). Browser playground persistence subset (4 Vitest files): **29 passed**, [output](evidence/level2/refresh-2.0.0-web.txt).
+- Re-bound sources: `compilation_audit.py` (compilation subjects) and the two `web/src` persistence files. The failed Windows record `ev-mod-comp-10-skipped` is archived with the pre-refresh specs ([compilation](evidence/compilation-before-2.0.0-refresh.yaml), [whole-product](evidence/whole-product-before-2.0.0-refresh.yaml), [proposal](evidence/compilation-contract-proposal-before-2.0.0-refresh.yaml)) rather than re-attested.
+- Not re-run here: the VS Code extension-host suite (MOD-PROD-06) and the TLC formal checks, whose bound files did not change.
+
 Current run (Modelable 1.16.0 refresh at `5c82de6f` + Phases 1–6 worktree edits):
 - Compilation characterization (16 test modules): **448 passed, 6 skipped** (Windows symlinks / POSIX metadata), CPython 3.14.5 / pytest 9.1.1 / Windows. [Output](evidence/refresh-1.16.0-characterization.txt), [JUnit](evidence/refresh-1.16.0-characterization.xml), [environment/source pins](evidence/refresh-1.16.0-environment.json), [manifest](adoption.json).
 - Whole-product toolchain subset (`test_registry_ids.py`, `test_file_transaction.py`): **41 passed, 3 skipped**, [output](evidence/level2/refresh-1.16.0-toolchain.txt), [JUnit](evidence/level2/refresh-1.16.0-toolchain.xml).
