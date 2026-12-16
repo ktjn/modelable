@@ -29,6 +29,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Needed to dispatch the Build workflow on the release branch (see "Start CI").
+  actions: write
 
 jobs:
   prepare:
@@ -122,6 +124,20 @@ jobs:
             --body "Version bump and changelog freeze for ${VERSION}."
           )
           echo "url=${URL}" >> "$GITHUB_OUTPUT"
+
+      # The branch push and `gh pr create` above use the default GITHUB_TOKEN, and GitHub
+      # does not start `pull_request`/`push` workflows from events that token causes, so
+      # the release PR would otherwise sit with no checks and `main` requires the Build
+      # check. workflow_dispatch is exempt from that rule. Check runs attach to the commit
+      # SHA, so the dispatched "Browser build" run satisfies the PR's required check
+      # without needing a PAT with pull-request scope.
+      - name: Start CI for the release PR
+        shell: bash
+        env:
+          BRANCH: ${{ steps.branch.outputs.branch }}
+        run: |
+          set -euo pipefail
+          gh workflow run validate.yml --ref "$BRANCH"
 
       - name: Enable auto-merge when requested
         if: github.event.inputs.auto_merge == 'true'

@@ -219,6 +219,24 @@ def test_release_prep_drives_scripts_and_release_notes() -> None:
     )
 
 
+def test_release_prep_starts_ci_for_the_release_pr() -> None:
+    # The release PR is opened with GITHUB_TOKEN, which never triggers pull_request workflows,
+    # so the required Build check must be dispatched explicitly (before auto-merge is enabled).
+    workflow = _workflow("release-prep.yml")
+    assert workflow["permissions"]["actions"] == "write"
+    assert workflow_dispatch_enabled("validate.yml")
+
+    steps = workflow["jobs"]["prepare"]["steps"]
+    names = [step.get("name") for step in steps]
+    ci_index = names.index("Start CI for the release PR")
+    assert 'gh workflow run validate.yml --ref "$BRANCH"' in steps[ci_index]["run"]
+    assert names.index("Open release pull request") < ci_index < names.index("Enable auto-merge when requested")
+
+
+def workflow_dispatch_enabled(workflow_name: str) -> bool:
+    return "workflow_dispatch" in _workflow(workflow_name)[True]
+
+
 def test_release_tag_workflow_tags_merged_release_prs() -> None:
     workflow = _workflow("release-tag.yml")
     assert workflow[True]["pull_request"]["types"] == ["closed"]
