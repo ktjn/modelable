@@ -8,6 +8,14 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## [2.2.0] - 2026-12-16
+
+### Added
+
 - `@wire(json: "number")` is now valid on a `semantic` declaration over `int`, `i64`, `u64`, `i128`, or `u128` (#950). Every field using the semantic type, including through an alias, is then a JSON number in all targets, and in Rust the generated newtype is a native integer in non-JSON serde formats such as postcard (no per-field string encode/decode). The hint on a semantic-typed *field* is still rejected, with an error that points at the declaration; a hinted semantic type inside an `array`/`map`/`object`/`union` is rejected rather than emitted differently per target.
 
 ### Changed
