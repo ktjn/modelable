@@ -343,7 +343,7 @@ evidence:
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
   - id: ev-mod-prod-02
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 226 passed, 0 skipped"
     criteria:
       - Known compilation operational failures render as CLI errors with nonzero status.
     requirement_id: MOD-PROD-02
@@ -353,16 +353,16 @@ evidence:
     provenance: "cli/tests/test_cli_compilation_errors.py::test_compile_renders_known_operational_errors[ledger-lock]"
     subject_id: native-command-workflows
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_cli_compilation_errors.py: f50ac380689c416c54999bd5b106fa3e8dbc42056a5f44c39b718531b1d3e820
-    timestamp: "2026-11-05"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-python-level2.xml: 4839837e2af78f9a244114d63c2a96a5636a57d88bfc7d81c7ce9843e6958e78
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-python-level2.txt: 9dd104727c5027528a82f0f11369b71c48f744975f6e7f7175a8fce4750b923f
+      cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability. Re-run on a clean checkout at HEAD 4441aacd (Linux/WSL2); earlier Windows runs are retained as historical."
   - id: ev-mod-prod-04
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 307 passed, 4 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 226 passed, 0 skipped"
     criteria:
       - Native and browser compilation snapshots are deterministic for the same scenarios.
     requirement_id: MOD-PROD-04
@@ -372,16 +372,16 @@ evidence:
     provenance: "cli/tests/test_browser_conformance.py::test_native_browser_snapshots_are_deterministic"
     subject_id: browser-compiler-api
     subject_version: "1.0"
-    subject_revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    subject_revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.xml: 8e71367d6459c0028f709f814b96f3c72e4144574be28c15c7dd62e0485b2fda
-      docs/superpowers/specs/system-spec/evidence/level2/python-level2.txt: be8fd7e5faced7388ee46e633bf9323c04e5b1f1d3801bd7d03dbb58938fa9c5
-      cli/tests/test_browser_conformance.py: 6ee86288dfd252a670cf6d3ccecaa501a126e54bac8f7f7dfde08f883a7a808a
-    timestamp: "2026-11-05"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-python-level2.xml: 4839837e2af78f9a244114d63c2a96a5636a57d88bfc7d81c7ce9843e6958e78
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-python-level2.txt: 9dd104727c5027528a82f0f11369b71c48f744975f6e7f7175a8fce4750b923f
+      cli/tests/test_browser_conformance.py: 34461c2448cb1057173e4a792c0be44b044a09ba9abf65e767d66dc86ec23583
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability. Re-run on a clean checkout at HEAD 4441aacd (Linux/WSL2); earlier Windows runs are retained as historical."
   - id: ev-mod-prod-05
-    environment: "Windows; Node v26.13.0; vitest 4.1.10; 29 passed (4 files)"
+    environment: "Linux (WSL2); Node v24.22.3; vitest 4.1.10; 29 passed (4 files)"
     criteria:
       - The workspace repository does not overwrite a stored record with a greater revision.
     requirement_id: MOD-PROD-05
@@ -391,14 +391,14 @@ evidence:
     provenance: "web/src/workspace-repository.test.ts::a stale revision cannot overwrite a newer workspace"
     subject_id: playground-workspace
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-web.txt: ac9b41c15fc51dcb20a5f80266925d7e5274f7414b3e6ef7a07c521acaf2c442
-      web/src/workspace-repository.test.ts: 4e62b239f2ab4d4b8bc61eb6d18def7ca537aed62efe7d67c6ddbb3eecc8584f
-      web/src/usePersistentWorkspace.test.tsx: 03d1255e08f16521c270f0e28ac48be446e7220809b113bff1ed737a3056a9d0
-    timestamp: "2026-12-13"
-    verifier: "Node v26.13.0; vitest 4.1.10; Windows"
-    bounds: "Persistence subset (workspace-repository, usePersistentWorkspace, workspace, WorkspaceRecovery); historical web-level2.txt retained untouched."
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-web.txt: bd8d963e7b390c61662b61d1e50210a9ed7f2e0e4459558ecb50e550c2613c53
+      web/src/workspace-repository.test.ts: 3914e3c5751d0b0f0c51a5c87d14b0b1c43e7474d286aea1da19f30cb87b6da7
+      web/src/usePersistentWorkspace.test.tsx: fe7f8a9463624143cd81adb1f3d7fda17724f807a5bb5eb97f4fb8c660bd3b04
+    timestamp: "2026-12-16"
+    verifier: "Node v24.22.3; vitest 4.1.10; Linux (WSL2)"
+    bounds: "Persistence subset (workspace-repository, usePersistentWorkspace, workspace, WorkspaceRecovery); historical web-level2.txt retained untouched. Re-run on a clean checkout at HEAD 4441aacd (Linux/WSL2); earlier Windows runs are retained as historical."
   - id: ev-mod-prod-06-start
     environment: "Windows; Electron / VS Code 1.150.0; mocha 12.0.3; 38 passed"
     criteria:
@@ -456,7 +456,7 @@ evidence:
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
     bounds: "Single named test only; the suite totals are in the retained output."
   - id: ev-mod-prod-09
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
       - A promoted file whose hash does not verify is rolled back by the file transaction.
     requirement_id: MOD-PROD-09
@@ -466,14 +466,14 @@ evidence:
     provenance: "cli/tests/test_file_transaction.py::test_transaction_verifies_promoted_hash_and_rolls_back"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
-      cli/tests/test_file_transaction.py: 7757da8d9f92b697d9eeda58aa71f372b84db762ee6f4e3f5c16476e056cabaa
-    timestamp: "2026-12-13"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output."
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-toolchain.xml: e10c8a9b3d9996746c0d3d6c427f915d9470bbfdd22e8c1b171ebf774fd84777
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-toolchain.txt: 45e9ac0cd6d42c96a499d3c650687a1d15f3fcec49d828fb93437a6354668dd1
+      cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 4441aacd (Linux/WSL2); earlier Windows runs are retained as historical."
   - id: ev-mod-prod-10-tla
     environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
     criteria:
@@ -517,7 +517,7 @@ evidence:
 subject_bindings:
   local-contract-toolchain:
     version: "1.0"
-    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
       cli/src/modelable/registry/ids.py: ec72ddd3cfd41131b872fedb2d6bd02b1a89aee7987aa8881616f13d1a44e58a
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
@@ -540,10 +540,10 @@ subject_bindings:
       cli/src/modelable/browser/dispatch.py: 42b0cb1d242797f91b1870a6caf83cb953c5e267b658ca0dad59f94c4bdda030
   playground-workspace:
     version: "1.0"
-    revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    revision: 4441aacda418a082f024aa23d224522c0f4015b0
     artifacts:
-      web/src/workspace-repository.ts: f9604c1768e472faab787efb2192ceb40e3f614c5fe2b0a6d5ff74c3a970ac39
-      web/src/usePersistentWorkspace.ts: c6bbe523e21857f978c327d07ed8762295d6e80feddda791e66ecb5e4558f493
+      web/src/workspace-repository.ts: ce9eb8723e639e82cdd56078841411065a58ee86df5c348a94b5748f8e353adf
+      web/src/usePersistentWorkspace.ts: a3101d9417e0ccc87c7aa8084f3e90f9958a2857ca469edabc9d1f2fc9154554
   vscode-model-authoring:
     version: "1.0"
     revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc

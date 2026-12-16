@@ -246,8 +246,25 @@ integer/number representation unless annotated with `@wire(json: "string")`):
   and `decimal` values via generated `to_json_dict` / `from_json_dict` methods.
 - **Rust:** Uses the generated `modelable_json_str` serde helper on native
   integer fields (`i64`, `u64`, `i128`, `u128`) and `String` for `decimal`.
+  The helper is a serde attribute, so it applies to every serde format, not
+  only JSON. Annotate the field with `@wire(json: "number")` to keep the native
+  integer (for example for a binary serde format such as `postcard`); the
+  field then also reads and writes a JSON number.
 - **Java:** Emits zero-dependency Java `record` types (`long`/`BigDecimal`;
   does not emit Jackson JSON annotations).
+
+### Per-field JSON encoding: `@wire(json: "number" | "string")`
+
+`@wire(json: "number")` and `@wire(json: "string")` are valid on `int`, `i64`,
+`u64`, `i128`, `u128`, and `decimal` fields, and are honored by the JSON Schema,
+OpenAPI, TypeScript, C#, Go, Python, and Rust targets. `"number"` opts a single
+field out of the precision-safe default; `"string"` states the default
+explicitly (and makes an `int` field string-encoded). Smaller integers
+(`u8`..`u32`, `i8`..`i32`) are always JSON numbers and reject the hint.
+
+`@wire(rust.type: ...)` only applies to unsized `int` and temporal fields (and
+semantic types over them); it does not apply to sized integers such as `u64`,
+which already map to one fixed Rust type.
 
 ### Opt-in legacy TypeScript numeric mode
 

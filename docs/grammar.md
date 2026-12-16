@@ -115,6 +115,8 @@ field_ident: IDENT         -> fi_ident
            | "numbers"     -> fi_numbers
            | "names"       -> fi_names
            | "operation"   -> fi_operation
+           | "reserved"    -> fi_reserved
+           | "access"      -> fi_access
 field_decl: annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?
 optional_marker: "?"
 nullable_marker: "?"
@@ -462,7 +464,7 @@ Alphabetical listing of every named rule and its production.
 | `exclude_option` | `"exclude" "[" auto_projection_exclusion ("," auto_projection_exclusion)* "]"` |
 | `field_decl` | `annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?` |
 | `field_default` | `"=" EXPRESSION` |
-| `field_ident` | `IDENT         -> fi_ident \| "description" -> fi_description \| "owner"       -> fi_owner \| "contact"     -> fi_contact \| "value"       -> fi_value \| "name"        -> fi_name \| "model"       -> fi_model \| "table"       -> fi_table \| "adapter"     -> fi_adapter \| "method"      -> fi_method \| "path"        -> fi_path \| "request"     -> fi_request \| "responses"   -> fi_responses \| "key"         -> fi_key \| "index"       -> fi_index \| "sort"        -> fi_sort \| "unique"      -> fi_unique \| "cardinality" -> fi_cardinality \| "left"        -> fi_left \| "numbers"     -> fi_numbers \| "names"       -> fi_names \| "operation"   -> fi_operation` |
+| `field_ident` | `IDENT         -> fi_ident \| "description" -> fi_description \| "owner"       -> fi_owner \| "contact"     -> fi_contact \| "value"       -> fi_value \| "name"        -> fi_name \| "model"       -> fi_model \| "table"       -> fi_table \| "adapter"     -> fi_adapter \| "method"      -> fi_method \| "path"        -> fi_path \| "request"     -> fi_request \| "responses"   -> fi_responses \| "key"         -> fi_key \| "index"       -> fi_index \| "sort"        -> fi_sort \| "unique"      -> fi_unique \| "cardinality" -> fi_cardinality \| "left"        -> fi_left \| "numbers"     -> fi_numbers \| "names"       -> fi_names \| "operation"   -> fi_operation \| "reserved"    -> fi_reserved \| "access"      -> fi_access` |
 | `fixed_binary_type` | `"binary" "(" INT ")"` |
 | `generate_block` | `"generate" "{" generate_target* "}"` |
 | `generate_target` | `target_name ("->" ESCAPED_STRING)?` |

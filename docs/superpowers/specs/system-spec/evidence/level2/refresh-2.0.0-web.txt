@@ -1,0 +1,38 @@
+
+ RUN  v4.1.10 /home/cjot/src/Modellable/web
+
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path  1ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path ../secret.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path /absolute.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path file:///main.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path domain//model.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path domain/./model.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path domain/model.txt 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > rejects unsafe path domain/‮model.mdl 0ms
+ ✓ src/workspace.test.ts > playground workspace paths > normalizes separators and creates the default workspace 1ms
+ ✓ src/workspace.test.ts > mutations are immutable and increment exact versions 1ms
+ ✓ src/workspace.test.ts > rejects duplicates, missing selections, and final-file deletion 0ms
+ ✓ src/workspace.test.ts > parses only complete valid records and emits sorted browser sources 5ms
+ ✓ src/workspace.test.ts > distinguishes malformed records from incompatible schema versions 0ms
+ ✓ src/workspace.test.ts > a failed batch leaves the original workspace unchanged 0ms
+ ✓ src/workspace-repository.test.ts > round-trips a valid multi-file workspace 7ms
+ ✓ src/workspace-repository.test.ts > removes only the requested workspace 4ms
+ ✓ src/workspace-repository.test.ts > a stale revision cannot overwrite a newer workspace 1ms
+ ✓ src/workspace-repository.test.ts > returns invalid raw state without overwriting it 1ms
+ ✓ src/WorkspaceRecovery.test.tsx > explains recovery without exposing raw source and offers every action 94ms
+ ✓ src/usePersistentWorkspace.test.tsx > restores before exposing a stored workspace 61ms
+ ✓ src/usePersistentWorkspace.test.tsx > an older save completion cannot mark newer state saved 4ms
+ ✓ src/usePersistentWorkspace.test.tsx > keeps invalid storage recoverable until reset 54ms
+ ✓ src/usePersistentWorkspace.test.tsx > reset bumps revision forward instead of reverting 55ms
+ ✓ src/usePersistentWorkspace.test.tsx > retry saves newer in-memory work instead of loading older storage 55ms
+ ✓ src/usePersistentWorkspace.test.tsx > a stale save result is not reported as saved 105ms
+ ✓ src/usePersistentWorkspace.test.tsx > announces saved revisions to other tabs 108ms
+ ✓ src/usePersistentWorkspace.test.tsx > a clean tab reloads when another tab saves a newer revision 106ms
+ ✓ src/usePersistentWorkspace.test.tsx > a dirty tab is flagged memory-only when another tab saves newer 54ms
+ ✓ src/usePersistentWorkspace.test.tsx > flushes a pending debounced save on unmount 2ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  16:55:32
+   Duration  1.15s (transform 132ms, setup 65ms, import 217ms, tests 722ms, environment 745ms)
+

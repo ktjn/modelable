@@ -98,6 +98,8 @@ field_ident: IDENT         -> fi_ident
            | "numbers"     -> fi_numbers
            | "names"       -> fi_names
            | "operation"   -> fi_operation
+           | "reserved"    -> fi_reserved
+           | "access"      -> fi_access
 field_decl: annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?
 optional_marker: "?"
 nullable_marker: "?"

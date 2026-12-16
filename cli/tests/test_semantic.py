@@ -331,6 +331,45 @@ def test_json_wire_requires_string_encoding():
     assert any("unsupported json wire encoding" in error.lower() for error in errors)
 
 
+def test_json_wire_encoding_is_valid_on_sized_64_bit_integers():
+    # Regression (#943): both documented encodings validate on i64/u64/i128/u128.
+    mdl = parse_text_to_ir("""
+    domain metrics {
+      owner: "test-team"
+      entity Span @ 1 (additive) {
+        @key spanId: string
+        @wire(json: "number")
+        a: u64
+        @wire(json: "string")
+        b: i64
+        @wire(json: "number")
+        c: i128
+        @wire(json: "string")
+        d: u128
+        @wire(json: "number")
+        e: decimal(18, 4)
+      }
+    }
+    """)
+
+    assert validate(mdl) == []
+
+
+def test_json_wire_encoding_still_rejected_on_small_integers():
+    mdl = parse_text_to_ir("""
+    domain metrics {
+      owner: "test-team"
+      entity Span @ 1 (additive) {
+        @key spanId: string
+        @wire(json: "number")
+        small: u32
+      }
+    }
+    """)
+
+    assert any("only supports @wire(json: ...)" in error for error in validate(mdl))
+
+
 def test_json_wire_rejects_non_integer_string_fields():
     mdl = parse_text_to_ir("""
     domain metrics {
@@ -1255,4 +1294,4 @@ def test_semantic_wire_rejects_other_targets_and_options():
 def test_semantic_wire_rust_type_rejects_non_int_non_temporal_underlying():
     errors = _semantic_wire_errors('@wire(rust.type: "String") semantic Label: string')
 
-    assert any("only supports rust.type on int and temporal" in error for error in errors)
+    assert any("only supports rust.type on unsized int and temporal" in error for error in errors)
