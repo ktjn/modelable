@@ -6,11 +6,17 @@ releases could contain breaking changes when called out explicitly.
 
 ## [Unreleased]
 
+### Added
+
+- Rust target: `temporal_wire = "canonical"` (`[[target]] name = "rust"` in `modelable.toml`) makes `timestamp`, `date`, `time` and `duration` serialize to one fixed text form whichever `temporal` crate is selected: RFC 3339 UTC with nine fractional digits for timestamps, `YYYY-MM-DD`, `HH:MM:SS.nnnnnnnnn`, and trimmed ISO 8601 durations. Swapping `chrono`, `jiff` or `time` no longer changes the encoded JSON or `postcard` bytes, which matters for digests and hashes over encoded values. Reading accepts any RFC 3339 / ISO 8601 spelling. The default stays `crate` (each crate's own text). Canonical output carries `TEMPORAL_WIRE = "rfc3339-ns-v1"`; like the crate selection it is not part of `SCHEMA_CONTENT_SIGNATURE` (#924).
+
 ### Fixed
 
 - VS Code extension: the packaged `.vsix` excluded `node_modules`, so an installed extension failed to activate with `Cannot find module 'vscode-languageclient/node'` (it only worked from a source checkout). The VSIX now ships its runtime dependencies (about 850 KB, no dev tooling), and the release preflight fails if a declared runtime dependency is missing from it.
 - A field named `reserved` or `access` parses again (a 2.0.0 regression from the LALR(1) grammar switch); the `reserved protobuf { ... }` and `access { ... }` blocks are unchanged (#942).
 - `@wire(json: "number")` and `@wire(json: "string")` now pass validation on `i64`/`u64`/`i128`/`u128` fields, as documented for 2.0.0; previously `modelable compile` rejected them. In Rust, `@wire(json: "number")` keeps the native integer instead of the `modelable_json_str` string helper, which is the way to store 64-bit integers with a non-JSON serde format. The `rust.type` diagnostics now say the hint applies to unsized `int` and temporal fields (#943).
+- Rust: optional `i64`/`u64`/`i128`/`u128` fields serialized with `modelable_json_str::option` omitted the option tag for `Some`, so non-self-describing serde formats such as `postcard` could not read them back. `Some` now goes through `serialize_some`; JSON output is unchanged.
+- `docs/wire-format-contract.md` no longer claims the three temporal crates write identical text in the default `crate` mode: chrono writes `…20.500Z` and jiff `…20.5Z`.
 
 ## [2.0.0] - 2026-12-13
 

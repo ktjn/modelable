@@ -2951,3 +2951,104 @@ def test_semantic_wire_annotation_changes_semantic_signature_only_when_present()
     assert annotated != signature('@wire(rust.type: "time::OffsetDateTime") semantic When : timestamp')
     # Declarations without a hint keep the signature they always had.
     assert plain == signature("semantic When : timestamp")
+
+
+_CANONICAL_MDL = """
+domain probe {
+  owner: "test-team"
+  semantic Instant @ 1 (additive): timestamp
+  value Sample @ 1 (additive) {
+    at: timestamp
+    maybe?: timestamp
+    nullable: timestamp?
+    day: date
+    clock: time
+    span: duration
+    wrapped: Instant
+  }
+}
+"""
+
+
+def _emit_canonical(tmp_path, temporal, text=_CANONICAL_MDL, wire="canonical"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "test.mdl").write_text(text, encoding="utf-8")
+    workspace = load_workspace(tmp_path)
+    return {
+        a.ref: a.content
+        for a in emit_rust(workspace, tmp_path / "out", temporal=temporal, temporal_wire=wire)
+        if isinstance(a.content, str)
+    }
+
+
+@pytest.mark.parametrize("backend", ["chrono", "jiff", "time"])
+def test_emit_rust_canonical_temporal_wire_is_crate_independent(tmp_path, backend):
+    # Regression (#924): the wire text of timestamp/date/time must not be the temporal crate's own serde.
+    texts = _emit_canonical(tmp_path, backend)
+    sample = texts["probe.Sample@1"]
+
+    assert '#[serde(with = "modelable_wire_timestamp")]\n    pub at: ' in sample
+    assert '#[serde(with = "modelable_wire_timestamp::option")]' in sample
+    assert '#[serde(with = "modelable_wire_date")]\n    pub day: ' in sample
+    assert '#[serde(with = "modelable_wire_time")]\n    pub clock: ' in sample
+    assert '#[serde(with = "modelable_duration")]\n    pub span: ' in sample
+    for kind in ("timestamp", "date", "time"):
+        assert sample.count(f"mod modelable_wire_{kind} {{") == 1
+    # Every crate renders the same duration text, whatever its own Display does.
+    assert "fn to_iso(value: &" in sample
+    assert "time::serde::rfc3339" not in sample
+    # Optional fields keep the Option tag, so non-self-describing formats such as postcard round-trip.
+    assert "serializer.serialize_some(&to_text(inner)" in sample
+    assert 'pub const TEMPORAL_WIRE: &str = "rfc3339-ns-v1";' in sample
+    # The semantic newtype uses the same fixed form.
+    assert 'pub struct Instant(#[serde(with = "modelable_wire_timestamp")]' in texts["probe.Instant"]
+
+
+def test_emit_rust_canonical_helper_modules_are_only_rendered_when_used(tmp_path):
+    # `modelable_wire_time` is a string prefix of `modelable_wire_timestamp`.
+    texts = _emit_canonical(
+        tmp_path,
+        "jiff",
+        text='domain p {\n  owner: "t"\n  value A @ 1 (additive) {\n    at: timestamp\n  }\n}\n',
+    )
+    content = texts["p.A@1"]
+
+    assert "mod modelable_wire_timestamp {" in content
+    assert "mod modelable_wire_time {" not in content
+    assert "mod modelable_wire_date {" not in content
+
+
+@pytest.mark.parametrize("backend", ["chrono", "jiff", "time"])
+def test_emit_rust_crate_temporal_wire_is_unchanged(tmp_path, backend):
+    explicit = _emit_canonical(tmp_path / "explicit", backend, wire="crate")
+    default = _emit_canonical(tmp_path / "default", backend, wire=None)
+
+    assert explicit == default
+    assert "modelable_wire_" not in explicit["probe.Sample@1"]
+    assert "TEMPORAL_WIRE" not in explicit["probe.Sample@1"]
+
+
+def test_emit_rust_canonical_temporal_wire_rejects_collections_of_temporals(tmp_path):
+    with pytest.raises(ValueError, match="temporal_wire 'canonical' cannot serialize date"):
+        _emit_canonical(
+            tmp_path,
+            "chrono",
+            text='domain p {\n  owner: "t"\n  value A @ 1 (additive) {\n    days: array<date>\n  }\n}\n',
+        )
+
+
+def test_emit_rust_rejects_unknown_temporal_wire(tmp_path):
+    with pytest.raises(ValueError, match="unsupported Rust temporal wire mode"):
+        _emit_canonical(tmp_path, "chrono", wire="fancy")
+
+
+def test_emit_rust_optional_json_string_helper_keeps_option_tag(tmp_path):
+    # Regression: Some(..) must go through serialize_some, otherwise non-self-describing
+    # formats (postcard) cannot read an optional 64-bit integer back.
+    (tmp_path / "test.mdl").write_text(
+        'domain p {\n  owner: "t"\n  value A @ 1 (additive) {\n    n?: u64\n  }\n}\n', encoding="utf-8"
+    )
+    content = next(a.content for a in emit_rust(load_workspace(tmp_path), tmp_path / "out") if a.ref == "p.A@1")
+
+    assert "Some(v) => serializer.serialize_some(&v.to_string())," in content
+    assert "serializer.serialize_str(&v.to_string())" not in content

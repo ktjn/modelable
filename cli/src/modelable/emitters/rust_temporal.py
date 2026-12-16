@@ -9,6 +9,14 @@ temporal = "..."`` in ``modelable.toml``, instead of annotating every field.
 The selection is held in a :class:`~contextvars.ContextVar` for the duration of
 one ``emit_rust`` call so the many rendering helpers don't each need an extra
 parameter.
+
+``temporal_wire`` is a second, independent setting. ``"crate"`` (default) keeps
+each crate's own serde text for ``timestamp``/``date``/``time``. ``"canonical"``
+makes the generated serde helpers write one fixed form whichever crate is
+selected, so swapping crates cannot change the encoded bytes: RFC 3339 UTC
+``YYYY-MM-DDTHH:MM:SS.nnnnnnnnnZ`` for ``timestamp``, ``YYYY-MM-DD`` for
+``date``, ``HH:MM:SS.nnnnnnnnn`` for ``time`` and the shared ISO 8601 text for
+``duration``. Reading accepts any RFC 3339 / ISO 8601 spelling.
 """
 
 from __future__ import annotations
@@ -21,6 +29,26 @@ from dataclasses import dataclass, field
 
 TEMPORAL_KINDS = ("timestamp", "date", "time", "duration")
 DEFAULT_BACKEND = "chrono"
+
+
+TEMPORAL_WIRE_MODES = ("crate", "canonical")
+DEFAULT_TEMPORAL_WIRE = "crate"
+#: Identifier emitted as ``TEMPORAL_WIRE`` in canonical mode; bump it if the fixed form changes.
+CANONICAL_WIRE_PROFILE = "rfc3339-ns-v1"
+#: Kinds whose canonical text is produced by a generated ``modelable_wire_<kind>`` module.
+CANONICAL_TEXT_KINDS = ("timestamp", "date", "time")
+
+
+@dataclass(frozen=True)
+class CanonicalText:
+    """Rust source for one fixed-form text adapter of a temporal kind."""
+
+    #: Items placed at the top of the helper module (``const`` format descriptions).
+    items: tuple[str, ...]
+    #: Body of ``fn to_text(value: &T) -> Result<String, String>``.
+    to_text: tuple[str, ...]
+    #: Body of ``fn from_text(s: &str) -> Result<T, String>``.
+    from_text: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -42,6 +70,10 @@ class TemporalBackend:
     #: Source for generated helper modules named in ``serde_modules`` (keyed by
     #: module name) that live in the emitted file rather than in the crate.
     serde_helper_items: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Fixed-form text adapters used when ``temporal_wire = "canonical"``.
+    canonical: dict[str, CanonicalText] = field(default_factory=dict)
+    #: Rust expression for a ``Duration`` as an ``i128`` nanosecond count (``value`` is the duration).
+    duration_nanos_expr: str = ""
 
 
 TEMPORAL_BACKENDS: dict[str, TemporalBackend] = {
@@ -55,6 +87,28 @@ TEMPORAL_BACKENDS: dict[str, TemporalBackend] = {
         },
         cargo_dependency='chrono = { version = "0.4", features = ["serde"] }',
         duration_from_nanos="chrono::Duration::nanoseconds(total_nanos)",
+        duration_nanos_expr="i128::from(value.num_seconds()) * 1_000_000_000 + i128::from(value.subsec_nanos())",
+        canonical={
+            "timestamp": CanonicalText(
+                items=(),
+                to_text=('Ok(value.format("%Y-%m-%dT%H:%M:%S%.9fZ").to_string())',),
+                from_text=(
+                    "chrono::DateTime::parse_from_rfc3339(s)",
+                    "    .map(|parsed| parsed.with_timezone(&chrono::Utc))",
+                    "    .map_err(|error| error.to_string())",
+                ),
+            ),
+            "date": CanonicalText(
+                items=(),
+                to_text=('Ok(value.format("%Y-%m-%d").to_string())',),
+                from_text=('chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|error| error.to_string())',),
+            ),
+            "time": CanonicalText(
+                items=(),
+                to_text=('Ok(value.format("%H:%M:%S%.9f").to_string())',),
+                from_text=('chrono::NaiveTime::parse_from_str(s, "%H:%M:%S%.f").map_err(|error| error.to_string())',),
+            ),
+        },
     ),
     "jiff": TemporalBackend(
         name="jiff",
@@ -66,6 +120,24 @@ TEMPORAL_BACKENDS: dict[str, TemporalBackend] = {
         },
         cargo_dependency='jiff = { version = "0.2", features = ["serde"] }',
         duration_from_nanos="jiff::SignedDuration::from_nanos(total_nanos)",
+        duration_nanos_expr="value.as_nanos()",
+        canonical={
+            "timestamp": CanonicalText(
+                items=(),
+                to_text=('Ok(value.strftime("%Y-%m-%dT%H:%M:%S%.9fZ").to_string())',),
+                from_text=("s.parse::<jiff::Timestamp>().map_err(|error| error.to_string())",),
+            ),
+            "date": CanonicalText(
+                items=(),
+                to_text=('Ok(value.strftime("%Y-%m-%d").to_string())',),
+                from_text=("s.parse::<jiff::civil::Date>().map_err(|error| error.to_string())",),
+            ),
+            "time": CanonicalText(
+                items=(),
+                to_text=('Ok(value.strftime("%H:%M:%S%.9f").to_string())',),
+                from_text=("s.parse::<jiff::civil::Time>().map_err(|error| error.to_string())",),
+            ),
+        },
     ),
     "time": TemporalBackend(
         name="time",
@@ -89,6 +161,44 @@ TEMPORAL_BACKENDS: dict[str, TemporalBackend] = {
             "            format!(\"{sign}PT{secs}.{}S\", frac.trim_end_matches('0'))",
             "        }",
         ),
+        duration_nanos_expr="value.whole_nanoseconds()",
+        canonical={
+            "timestamp": CanonicalText(
+                items=(
+                    "const TEXT: &[time::format_description::BorrowedFormatItem<'static>] =",
+                    '    time::macros::format_description!("[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:9]Z");',
+                ),
+                to_text=(
+                    "value",
+                    "    .to_offset(time::UtcOffset::UTC)",
+                    "    .format(TEXT)",
+                    "    .map_err(|error| error.to_string())",
+                ),
+                from_text=(
+                    "time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339)",
+                    "    .map(|parsed| parsed.to_offset(time::UtcOffset::UTC))",
+                    "    .map_err(|error| error.to_string())",
+                ),
+            ),
+            "date": CanonicalText(
+                items=(
+                    "const TEXT: &[time::format_description::BorrowedFormatItem<'static>] =",
+                    '    time::macros::format_description!("[year]-[month]-[day]");',
+                ),
+                to_text=("value.format(TEXT).map_err(|error| error.to_string())",),
+                from_text=("time::Date::parse(s, TEXT).map_err(|error| error.to_string())",),
+            ),
+            "time": CanonicalText(
+                items=(
+                    "const TEXT: &[time::format_description::BorrowedFormatItem<'static>] =",
+                    '    time::macros::format_description!("[hour]:[minute]:[second].[subsecond digits:9]");',
+                    "const LENIENT: &[time::format_description::BorrowedFormatItem<'static>] =",
+                    '    time::macros::format_description!("[hour]:[minute]:[second][optional [.[subsecond]]]");',
+                ),
+                to_text=("value.format(TEXT).map_err(|error| error.to_string())",),
+                from_text=("time::Time::parse(s, LENIENT).map_err(|error| error.to_string())",),
+            ),
+        },
         serde_modules={"timestamp": "time::serde::rfc3339", "time": "modelable_time"},
         serde_helper_items={
             # time::Time's default text form requires a subsecond part ("12:30:00.0");
@@ -105,6 +215,7 @@ TEMPORAL_BACKENDS: dict[str, TemporalBackend] = {
 }
 
 _current: ContextVar[str] = ContextVar("modelable_rust_temporal", default=DEFAULT_BACKEND)
+_wire: ContextVar[str] = ContextVar("modelable_rust_temporal_wire", default=DEFAULT_TEMPORAL_WIRE)
 
 #: Matches the crate prefix of a Rust path such as ``jiff::Timestamp`` or
 #: ``chrono::NaiveDate``, but not ``std::time::Duration`` or ``my_time::X``.
@@ -119,18 +230,34 @@ def validate_backend(name: object) -> str:
     return name
 
 
+def validate_temporal_wire(mode: object) -> str:
+    if not isinstance(mode, str) or mode not in TEMPORAL_WIRE_MODES:
+        raise ValueError(
+            f"unsupported Rust temporal wire mode {mode!r}; valid values are: {', '.join(TEMPORAL_WIRE_MODES)}"
+        )
+    return mode
+
+
 def current_backend() -> TemporalBackend:
     return TEMPORAL_BACKENDS[_current.get()]
 
 
+def canonical_wire() -> bool:
+    """Whether temporal fields use the crate-independent fixed wire form."""
+    return _wire.get() == "canonical"
+
+
 @contextmanager
-def use_backend(name: str | None) -> Iterator[TemporalBackend]:
-    """Select the temporal backend for the enclosed emission."""
+def use_backend(name: str | None, wire: str | None = None) -> Iterator[TemporalBackend]:
+    """Select the temporal backend (and wire mode) for the enclosed emission."""
     backend = validate_backend(name if name is not None else DEFAULT_BACKEND)
+    mode = validate_temporal_wire(wire if wire is not None else DEFAULT_TEMPORAL_WIRE)
     token = _current.set(backend)
+    wire_token = _wire.set(mode)
     try:
         yield TEMPORAL_BACKENDS[backend]
     finally:
+        _wire.reset(wire_token)
         _current.reset(token)
 
 
