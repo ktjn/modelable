@@ -324,7 +324,7 @@ risks:
   - {id: coarse-toolchain-boundary, target: modelable-product, treatment: mitigation, mitigated_by: [MOD-ADOPT-04], waives: context-budget, expires: release}
 evidence:
   - id: ev-mod-prod-01
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
       - Registry IDs are never reassigned once allocated.
     requirement_id: MOD-PROD-01
@@ -334,14 +334,14 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_allocate_never_reassigns_existing_ids"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
       cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-13"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability."
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
   - id: ev-mod-prod-02
     environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 226 passed, 0 skipped"
     criteria:
@@ -418,7 +418,7 @@ evidence:
     verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
     bounds: "Activation failure uses injected vscodeApi and FailingLanguageClient fakes inside the VS Code test host."
   - id: ev-mod-prod-07
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
       - The registry ID ledger round-trips through its JSON file sorted by id.
     requirement_id: MOD-PROD-07
@@ -428,16 +428,16 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_write_then_read_lock_file_round_trips_sorted_by_id"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
       cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-13"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output."
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
   - id: ev-mod-prod-08
-    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 41 passed, 3 skipped"
+    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
       - Registry ID ledger access is serialized across processes by the ledger lock.
     requirement_id: MOD-PROD-08
@@ -447,14 +447,14 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_registry_id_lock_serializes_processes"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.xml: 4ef192622a9343ce52ecb9229bc3dc081aec42ca2a8f7d064fdf9461d5aad604
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-1.16.0-toolchain.txt: 20fa84729c9b608c61fd13173a5b5ec0b97e3e5fefd6dbf04e35afad81d89ad5
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
       cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-13"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
-    bounds: "Single named test only; the suite totals are in the retained output."
+    timestamp: "2026-12-16"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
   - id: ev-mod-prod-09
     environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
@@ -466,16 +466,16 @@ evidence:
     provenance: "cli/tests/test_file_transaction.py::test_transaction_verifies_promoted_hash_and_rolls_back"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 4441aacda418a082f024aa23d224522c0f4015b0
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-toolchain.xml: e10c8a9b3d9996746c0d3d6c427f915d9470bbfdd22e8c1b171ebf774fd84777
-      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-toolchain.txt: 45e9ac0cd6d42c96a499d3c650687a1d15f3fcec49d828fb93437a6354668dd1
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
+      docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
       cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
     timestamp: "2026-12-16"
     verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
-    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 4441aacd (Linux/WSL2); earlier Windows runs are retained as historical."
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
   - id: ev-mod-prod-10-tla
-    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
+    environment: "Linux (WSL2); TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.1"
     criteria:
       - "Promotion of staged files is exclusive, and an apply based on a stale preview cannot commit alongside a conflicting direct compilation (bounded model: two processes, two files)."
     requirement_id: MOD-PROD-10
@@ -485,17 +485,17 @@ evidence:
     provenance: "tla+::docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
       docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
       docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg: df437889db15af8b50b7c050b7c1886de74192e5da62d89dd2ff4e67db05c346
       docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg: 64c3af7bf71d55231b1aeb3f6c15741f4800ffb4e973ab3b4a31c13444762366
-      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
-    timestamp: "2026-12-14"
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-r2-tlc-output.txt: e33d1c5b33c452160b767fb02b0d151109e6df602221c00af387ab1c26423df3
+    timestamp: "2026-12-16"
     verifier: "TLC 2.19 model checker"
-    bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; configs A (no faults) and D (rollback may fail and crash; safety invariants only) explored exhaustively. Abstraction assumptions are listed in the module header; this is a bounded model of the observed protocol, not a proof of the implementation."
+    bounds: "Two processes (direct d, apply a), two destination files, one workspace lock, ID and enum locks as an ordered pair; configs A (no faults) and D (rollback may fail and crash; safety invariants only) explored exhaustively. Abstraction assumptions are listed in the module header; this is a bounded model of the observed protocol, not a proof of the implementation. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
   - id: ev-mod-prod-11-tla
-    environment: "Windows; TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.5.1"
+    environment: "Linux (WSL2); TLC 2.19 (tla2tools.jar v1.7.4); OpenJDK 25.0.1"
     criteria:
       - Promotion leaves destination files consistent after a process crash or a failed compensation.
     requirement_id: MOD-PROD-11
@@ -505,23 +505,23 @@ evidence:
     provenance: "tla+::docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 5c82de6f30fca78719bfed0718f810bafa9aaadc
+    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
       docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla: c9ccb691973fe61d3547e97049754e72d20063de42b4b45e00b865b7bb402125
       docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg: e3cf4cbbde3605ea28f8f1d076896acdecf4506440ae8001c510aa0a82219a63
       docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg: 4a8a0138fc5f565feab54bef0bffe77b586ac2cb546f4b881069426e626ea659
-      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-tlc-output.txt: fce9231c5e41a44488d23efe79d7cde5a2e855519d1cba00eb793d1ea382e3ef
-    timestamp: "2026-12-14"
+      docs/superpowers/specs/system-spec/evidence/formal/refresh-2.0.0-r2-tlc-output.txt: e33d1c5b33c452160b767fb02b0d151109e6df602221c00af387ab1c26423df3
+    timestamp: "2026-12-16"
     verifier: "TLC 2.19 model checker"
-    bounds: "Same bounds. Configs B (compensation may fail) and C (crash mid-promotion) pass exhaustively with the promotion journal, recovery by the next lock holder, and direct compilation recovering before it stages. Not modeled: a crash during preparation or during recovery, more than two processes, PID reuse. A bounded model, not a proof of the implementation."
+    bounds: "Same bounds. Configs B (compensation may fail) and C (crash mid-promotion) pass exhaustively with the promotion journal, recovery by the next lock holder, and direct compilation recovering before it stages. Not modeled: a crash during preparation or during recovery, more than two processes, PID reuse. A bounded model, not a proof of the implementation. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
 subject_bindings:
   local-contract-toolchain:
     version: "1.0"
-    revision: 4441aacda418a082f024aa23d224522c0f4015b0
+    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
     artifacts:
       cli/src/modelable/registry/ids.py: ec72ddd3cfd41131b872fedb2d6bd02b1a89aee7987aa8881616f13d1a44e58a
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
-      cli/src/modelable/operations/compilation.py: 0842e39ab6065707d32ab18c41ad263e4158b342d1fe8b7e570f6d7f02d4c7c3
+      cli/src/modelable/operations/compilation.py: 155818250c7f3d85d969e9722c8865088ae1835a35cbdd4d139de8ef0779f6c9
   native-command-workflows:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb

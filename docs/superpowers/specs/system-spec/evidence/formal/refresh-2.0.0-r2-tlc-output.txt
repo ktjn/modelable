@@ -1,0 +1,145 @@
+Downloading pinned tla2tools.jar from https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar ...
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-kwkjs58u -config $HOME/src/Modellable/formal/tla/ModelLifecycle.cfg $HOME/src/Modellable/formal/tla/ModelLifecycle.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 101 and seed 858645605417041820 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489362] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/formal/tla/ModelLifecycle.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module ModelLifecycle
+Starting... (2026-12-16 17:36:17)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:17.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 2.2E-12
+19985 states generated, 2236 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 16.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 10 and the 95th percentile is 3).
+Finished in 00s at (2026-12-16 17:36:17)
+
+TLC verification completed successfully: all invariants hold.
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-3nqt9mgc -config $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/A_no_faults.cfg $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 127 and seed 1120452732668465560 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489413] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CompilationProtocol
+Starting... (2026-12-16 17:36:18)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:18.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 3.2E-16
+194 states generated, 156 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 21.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 3 and the 95th percentile is 3).
+Finished in 00s at (2026-12-16 17:36:18)
+
+TLC verification completed successfully: all invariants hold.
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-rt_iu3b4 -config $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/B_rollback_may_fail.cfg $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 42 and seed -5811601032696034350 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489532] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CompilationProtocol
+Starting... (2026-12-16 17:36:18)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:19.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 8.6E-16
+300 states generated, 232 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 21.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 3 and the 95th percentile is 2).
+Finished in 00s at (2026-12-16 17:36:19)
+
+TLC verification completed successfully: all invariants hold.
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-24ywz4sg -config $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/C_crash.cfg $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 96 and seed -7146427114891700244 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489570] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CompilationProtocol
+Starting... (2026-12-16 17:36:19)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:19.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.9E-15
+422 states generated, 308 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 21.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 00s at (2026-12-16 17:36:19)
+
+TLC verification completed successfully: all invariants hold.
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-jdmmfwti -config $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/D_all_faults_safety.cfg $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 22 and seed -6145442262739573711 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489609] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CompilationProtocol
+Starting... (2026-12-16 17:36:20)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:20.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 3.6E-15
+574 states generated, 412 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 21.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 00s at (2026-12-16 17:36:20)
+
+TLC verification completed successfully: all invariants hold.
+Running TLC: java -XX:+UseParallelGC -cp $HOME/.cache/modelable/formal/tla2tools-1.7.4.jar tlc2.TLC -metadir /tmp/modelable-tlc-1g9otr8s -config $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/E_journal_tamper.cfg $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 15 and seed -1948695216898469577 with 1 worker on 8 cores with 8020MB heap and 64MB offheap memory [pid: 1489650] (Linux 6.18.58.1-microsoft-standard-WSL2 amd64, Ubuntu 25.0.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file $HOME/src/Modellable/docs/superpowers/specs/system-spec/evidence/formal/CompilationProtocol.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/FiniteSets.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module CompilationProtocol
+Starting... (2026-12-16 17:36:21)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-16 17:36:21.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 8.3E-15
+826 states generated, 542 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 22.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 4 and the 95th percentile is 3).
+Finished in 00s at (2026-12-16 17:36:21)
+
+TLC verification completed successfully: all invariants hold.
