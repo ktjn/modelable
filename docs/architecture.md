@@ -567,13 +567,21 @@ Overlays must never execute code. Unknown keys or selectors are diagnostics acco
 
 `@wire` is existing stable syntax. It is therefore not reinterpreted or silently removed.
 
-Current migration policy:
+Removal requires a major language-version decision and explicit migration
+support. The default deprecation period is one full stable release cycle
+with diagnostics.
 
-1. existing `@wire` keeps its current meaning;
-2. new target-specific capabilities prefer overlays;
-3. tooling may offer migration to equivalent overlay entries;
-4. deprecation requires at least one full stable release cycle with diagnostics before removal is even considered;
-5. removal requires a major language-version decision and explicit migration support.
+For the 2.x → 3.0 transition only, verified migration of every known
+consumer and workspace replaces the elapsed-cycle requirement.
+
+1. Keep 2.x semantics and output stable. Ship located diagnostics in 2.3.0.
+   Run `modelable migrate --prepare` on 2.3.0 for each workspace before upgrading.
+2. Convert inline hints and TOML overlays to independent MDL mappings.
+   Compare each migration with its matching 2.3.0 baseline. Block missing
+   or stale evidence. Record individual decisions on intentional differences.
+3. Verify every consumer against a local 3.0 build, including recovery.
+   Require complete evidence before retiring obsolete syntax from normal
+   compilation. Keep legacy source reading confined to migration.
 
 ## 15. Registry, usage, change, and consequence graphs
 

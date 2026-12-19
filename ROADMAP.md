@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** Sole source of forward-looking product work as of 2026-09-12.
+> **Status:** Product priorities and links to active delivery plans.
 > Shipped behavior belongs in the references and changelog; historical plans
 > belong in archives.
 
@@ -18,6 +18,9 @@ The architecture source of truth is
 retained in [docs/roadmap-archive-2026-08.md](docs/roadmap-archive-2026-08.md)
 and completed implementation plans under
 [docs/superpowers/plans/archived/](docs/superpowers/plans/archived/).
+
+The [Conversational Compilation Management](docs/superpowers/specs/archived/2026-07-19-conversational-compilation-management-design.md)
+design is archived. Modelable 2.0 removed embedded chat (F-023).
 
 ## Product boundary
 
@@ -56,14 +59,9 @@ The following are complete product capabilities, not roadmap work:
 - deterministic target overlays outside `.mdl`;
 - built-in extension descriptors plus a pinned, least-capability native WASM
   extension host;
-- browser/native compiler parity, Playground, VS Code language services, and
-  conversational authoring/compilation;
+- browser/native compiler parity, Playground and VS Code language services;
 - a side-effect-free release packaging preflight (wheel, sdist, VSIX, manifest,
   checksums) shared by the local validation gate and release CI.
-
-Conversational Compilation Management remains a supported shipped surface. Its
-completed design is archived at
-`docs/superpowers/specs/archived/2026-07-19-conversational-compilation-management-design.md`.
 
 ## Active roadmap
 
@@ -133,6 +131,21 @@ Implementation is specified in
 produce useful counterexample traces, and TLA+ remains development-only with no
 production runtime dependency.
 
+### Modelable 3.0 — Language and migration
+
+Keep data semantics and derived projections independent of representation.
+Mappings may share an MDL file with their models or live in separate MDL files.
+The [language audit](docs/superpowers/specs/modelable-3.0-language-audit.md)
+and [design](docs/superpowers/specs/modelable-3.0-design.md)
+record D1–D9. The full `3.0-draft.2` baseline awaits G0 approval. Follow the
+[3.0 implementation plan](docs/superpowers/plans/modelable-3.0-roadmap.md) for
+verification cases, PR order and release gates. Maintain 2.2.x. Ship migration
+diagnostics and `modelable migrate --prepare` in 2.3.0, then freeze 2.x features.
+Prepare every workspace before upgrading. Use local builds from `next` to
+migrate and verify all known consumers under [§14.5](docs/architecture.md#145-wire-migration).
+Release 3.0.0 through a reviewed PR to protected `main` and the existing stable
+pipeline. Retire 2.x after verified migration.
+
 ## Continuous engineering gates
 
 These are invariants, not finishable programme phases.
@@ -171,8 +184,8 @@ These are invariants, not finishable programme phases.
 
 ## Parsed-but-deferred syntax
 
-These stable forms remain accepted for language compatibility but are not
-runtime commitments:
+These 2.x forms remain accepted for language compatibility through the
+transition. D4 retires them in 3.0 with migration diagnostics.
 
 - `subscription` — explicit `DEFERRED`; no subscription runtime;
 - projection `materialisation` — explicit `DEFERRED`; no materializer;
@@ -199,7 +212,9 @@ consumer demonstrates a requirement that existing boundaries cannot satisfy:
   third-party boundary;
 - generic external-extension overlay handoff when versioned extension
   configuration already represents the requirement;
-- target/framework concepts in `.mdl` when overlays/extensions suffice;
+- target/framework concepts in 2.x `.mdl` when overlays/extensions suffice.
+  In 3.0 independent MDL mappings replace TOML overlays. Representation
+  choices stay outside semantic declarations.
 - emitter breadth solely to increase target count;
 - duplicate browser/agent semantic implementations;
 - new grammar for governance facts that fit typed namespaced facets.
