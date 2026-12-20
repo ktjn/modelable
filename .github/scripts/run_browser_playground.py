@@ -8,7 +8,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-COMMANDS = (
+CLI_QUALITY_COMMANDS = (
     ("cli", ("uv", "run", "ruff", "check", ".")),
     ("cli", ("uv", "run", "ruff", "format", "--check", ".")),
     (
@@ -54,6 +54,9 @@ COMMANDS = (
             "coverage-baseline.txt",
         ),
     ),
+)
+
+SYSTEM_SPEC_COMMANDS = (
     (
         ".",
         (
@@ -139,6 +142,9 @@ COMMANDS = (
             ".",
         ),
     ),
+)
+
+DEPENDENCY_AUDIT_COMMANDS = (
     (
         "cli",
         (
@@ -166,6 +172,9 @@ COMMANDS = (
             "audit-requirements.txt",
         ),
     ),
+)
+
+WEB_COMMANDS = (
     ("web", ("npm", "ci")),
     ("web", ("npm", "run", "check")),
     ("web", ("npm", "test")),
@@ -173,13 +182,54 @@ COMMANDS = (
     ("web", ("npm", "exec", "--", "playwright", "install", "chromium")),
     ("web", ("npm", "run", "test:e2e")),
     ("web", ("npm", "run", "check:budgets")),
+)
+
+VSCODE_COMMANDS = (
     ("vscode", ("npm", "ci")),
     ("vscode", ("npm", "run", "check")),
     ("vscode", ("npm", "run", "build")),
     ("vscode", ("npm", "test")),
     ("vscode", ("npm", "run", "package")),
-    ("cli", ("uv", "run", "python", "../.github/scripts/run_release_preflight.py")),
 )
+
+RELEASE_COMMANDS = (("cli", ("uv", "run", "python", "../.github/scripts/run_release_preflight.py")),)
+
+COMMANDS = (
+    CLI_QUALITY_COMMANDS
+    + SYSTEM_SPEC_COMMANDS
+    + DEPENDENCY_AUDIT_COMMANDS
+    + WEB_COMMANDS
+    + VSCODE_COMMANDS
+    + RELEASE_COMMANDS
+)
+
+DOCS_ONLY_PATH_PREFIXES = ("docs/",)
+DOCS_ONLY_ROOT_FILES = frozenset({"README.md", "ROADMAP.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"})
+
+
+def is_docs_only(changed_paths: Sequence[str]) -> bool:
+    """True when every changed path is documentation that no gate besides
+    the system-spec artifact checks depends on. An empty diff counts as
+    docs-only: there is nothing for the skippable groups to verify."""
+    for path in changed_paths:
+        normalized = path.replace("\\", "/")
+        if normalized.startswith(DOCS_ONLY_PATH_PREFIXES):
+            continue
+        if normalized in DOCS_ONLY_ROOT_FILES:
+            continue
+        return False
+    return True
+
+
+def changed_paths_since(repo_root: Path, base_ref: str) -> list[str]:
+    result = subprocess.run(
+        ["git", "diff", "--name-only", f"{base_ref}..HEAD"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return [line for line in result.stdout.splitlines() if line]
 
 
 def external_commands() -> tuple[tuple[str, tuple[str, ...], dict[str, str]], ...]:
@@ -210,6 +260,7 @@ def external_commands() -> tuple[tuple[str, tuple[str, ...], dict[str, str]], ..
         ),
     )
 
+
 CommandRunner = Callable[..., object]
 COMMAND_TIMEOUT_SECONDS = 20 * 60
 
@@ -231,9 +282,12 @@ def run_commands(
     skip_install: bool = False,
     include_external: bool = True,
     command_timeout_seconds: float = COMMAND_TIMEOUT_SECONDS,
+    changed_paths: Sequence[str] | None = None,
 ) -> None:
     npm = resolve_npm_executable() if npm_executable is None else npm_executable
-    for directory, command in COMMANDS:
+    docs_only = changed_paths is not None and is_docs_only(changed_paths)
+    commands = CLI_QUALITY_COMMANDS + SYSTEM_SPEC_COMMANDS if docs_only else COMMANDS
+    for directory, command in commands:
         if skip_install and command == ("npm", "ci"):
             continue
         argv = [npm if value == "npm" else value for value in command]
@@ -243,13 +297,13 @@ def run_commands(
             check=True,
             timeout=command_timeout_seconds,
         )
-    if include_external:
-        for directory, command, command_env in external_commands():
+    if include_external and not docs_only:
+        for ext_directory, ext_command, ext_command_env in external_commands():
             environment = os.environ.copy()
-            environment.update(command_env)
+            environment.update(ext_command_env)
             runner(
-                list(command),
-                cwd=repo_root / directory,
+                list(ext_command),
+                cwd=repo_root / ext_directory,
                 check=True,
                 timeout=command_timeout_seconds,
                 env=environment,
@@ -263,14 +317,25 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="skip npm ci when dependencies are already installed",
     )
+    parser.add_argument(
+        "--base-ref",
+        default=None,
+        help=(
+            "git ref to diff against HEAD; when every changed path is documentation, "
+            "skip the dependency audit, web, vscode, release-preflight and external groups"
+        ),
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(sys.argv[1:] if argv is None else argv)
+    repo_root = Path(__file__).resolve().parents[2]
+    changed_paths = changed_paths_since(repo_root, args.base_ref) if args.base_ref else None
     run_commands(
-        repo_root=Path(__file__).resolve().parents[2],
+        repo_root=repo_root,
         skip_install=args.skip_install,
+        changed_paths=changed_paths,
     )
     return 0
 
