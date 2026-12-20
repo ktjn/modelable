@@ -306,3 +306,93 @@ def test_external_commands_set_smoke_flags() -> None:
     assert commands[0][2] == {"MODELABLE_DATACONTRACT_CLI": "1"}
     assert commands[1][2] == {"MODELABLE_OPENMETADATA_TESTCONTAINERS": "1"}
     assert commands[2][2] == {"MODELABLE_OPENLINEAGE_TESTCONTAINERS": "1"}
+
+
+@pytest.mark.parametrize(
+    ("changed_paths", "expected"),
+    [
+        (["docs/superpowers/specs/modelable-3.0-design.md"], True),
+        (["docs/architecture.md", "README.md"], True),
+        (["ROADMAP.md", "CHANGELOG.md", "CONTRIBUTING.md"], True),
+        ([], True),
+        (["docs/architecture.md", "cli/src/modelable/cli.py"], False),
+        (["web/src/App.tsx"], False),
+        (["vscode/package.json"], False),
+        (["docs\\architecture.md"], True),
+    ],
+)
+def test_is_docs_only(changed_paths: list[str], expected: bool) -> None:
+    module = _load_runner()
+
+    assert module.is_docs_only(changed_paths) is expected
+
+
+def test_docs_only_changed_paths_skip_slow_groups() -> None:
+    module = _load_runner()
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(command: Sequence[str], *, cwd: Path, check: bool, timeout: float, **_: object) -> None:
+        calls.append(tuple(command))
+
+    module.run_commands(
+        repo_root=SCRIPT.parents[2],
+        runner=fake_run,
+        npm_executable="npm.cmd",
+        changed_paths=["docs/architecture.md"],
+    )
+
+    expected = [command for _, command in module.CLI_QUALITY_COMMANDS + module.SYSTEM_SPEC_COMMANDS]
+    assert calls == expected
+    skipped_commands = [command for _, command in module.WEB_COMMANDS + module.VSCODE_COMMANDS]
+    assert not any(call in skipped_commands for call in calls)
+    assert ("npm.cmd", "ci") not in calls
+    assert ("uv", "run", "python", "../.github/scripts/run_release_preflight.py") not in calls
+
+
+def test_non_docs_changed_paths_run_everything() -> None:
+    module = _load_runner()
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(command: Sequence[str], *, cwd: Path, check: bool, timeout: float, **_: object) -> None:
+        calls.append(tuple(command))
+
+    module.run_commands(
+        repo_root=SCRIPT.parents[2],
+        runner=fake_run,
+        npm_executable="npm.cmd",
+        include_external=False,
+        changed_paths=["cli/src/modelable/cli.py", "docs/architecture.md"],
+    )
+
+    expected = [command for _, command in EXPECTED_NPM_CMD_CALLS]
+    assert calls == expected
+
+
+def test_changed_paths_since_runs_git_diff(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _load_runner()
+    captured: dict[str, object] = {}
+
+    def fake_run(command: Sequence[str], *, cwd: Path, check: bool, capture_output: bool, text: bool) -> object:
+        captured["command"] = tuple(command)
+        captured["cwd"] = cwd
+
+        class _Result:
+            stdout = "docs/architecture.md\ncli/src/modelable/cli.py\n"
+
+        return _Result()
+
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+
+    result = module.changed_paths_since(SCRIPT.parents[2], "origin/main")
+
+    assert captured["command"] == ("git", "diff", "--name-only", "origin/main..HEAD")
+    assert captured["cwd"] == SCRIPT.parents[2]
+    assert result == ["docs/architecture.md", "cli/src/modelable/cli.py"]
+
+
+def test_base_ref_argument_is_parsed() -> None:
+    module = _load_runner()
+
+    args = module._parse_args(["--base-ref", "origin/main"])
+
+    assert args.base_ref == "origin/main"

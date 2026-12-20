@@ -12,16 +12,23 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
   exit 1
 fi
 
+zero_sha="0000000000000000000000000000000000000000"
 head_sha=$(git rev-parse HEAD)
-while read -r local_ref local_sha _remote_ref _remote_sha; do
+base_sha=""
+while read -r local_ref local_sha _remote_ref remote_sha; do
   case "$local_ref" in
     refs/heads/*)
       if [ "$local_sha" != "$head_sha" ]; then
         echo "pre-push: local gate must run from the commit being pushed" >&2
         exit 1
       fi
+      base_sha="$remote_sha"
       ;;
   esac
 done
+
+if [ -n "$base_sha" ] && [ "$base_sha" != "$zero_sha" ] && git cat-file -e "$base_sha" 2>/dev/null; then
+  exec uv run --project "$repo_root/cli" python "$repo_root/.github/scripts/run_browser_playground.py" --base-ref "$base_sha"
+fi
 
 exec uv run --project "$repo_root/cli" python "$repo_root/.github/scripts/run_browser_playground.py"
