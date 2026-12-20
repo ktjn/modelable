@@ -51,6 +51,8 @@ Use [inventory](../specs/system-spec/inventory.yaml) component IDs. `semantic-to
 
 ## 4. Deliver in dependency order
 
+Before the full horizontal rollout below, land one vertical slice end to end — a chained projection through a named JSON mapping, JSON Schema and Rust emitters, independent semantic and representation fingerprints, and a 2.3→3.0 migration of that one case — to validate the cross-component contract (C03–C07, one target pair from T01–T27, M01–M02, M05–M06) before extending to every target.
+
 | Track | Entry and handoff |
 |---|---|
 | [Compiler C01–C15, including C01a and C03a](modelable-3.0-compiler.md) | After G0, stage 2.3.0 diagnostics and baseline preparation. Pass the approved 3.0 resolved contract, allocation fixtures and compatibility cases to T01. |
@@ -71,7 +73,7 @@ For every PR use [onboarding](../specs/system-spec/README.md) context, impact, p
 
 ### Consumer checks
 
-1. Confirm the inventory of known consumers and their workspaces. Record each workspace revision, 2.3.0 manifest in `.modelable/migration/`, local candidate revision and verification commands. Inventory and results are pending.
+1. The known-consumer inventory is Scalable and Observable. Record each workspace revision, 2.3.0 manifest in `.modelable/migration/`, local candidate revision and verification commands for both plus every captured workspace. Results are pending.
 2. Preview against the matching manifest. Missing, stale or incomplete evidence requires fresh preparation on 2.3.0. Record each intentional difference, reviewer and decision against the exact comparison. No blanket bypass. Block writes on unresolved differences or failed checks.
 3. Apply the migration, run the consumer's build and tests, and record Q01 recovery and Q02 compatibility results. Require a verified result for every entry before M07. Reopen affected entries on input or candidate changes.
 
