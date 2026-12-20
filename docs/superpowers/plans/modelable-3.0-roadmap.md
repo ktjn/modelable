@@ -1,0 +1,112 @@
+# Modelable 3.0 delivery roadmap
+
+Revision `3.0-draft.2` against 2.2.0 (`c5839beb`). The requester agreed to
+D1–D9. G0 approval of the complete implementation baseline remains pending.
+Keep 2.x releasable with its existing syntax, defaults and fixtures.
+Preserve [product priorities and engineering gates](../../../ROADMAP.md).
+
+## 1. Audit the language
+
+- Map every grammar construct to its current behavior, affected consumers and proposed disposition in the [language audit](../specs/modelable-3.0-language-audit.md).
+- Trace deferred syntax, external overlays, identity inputs and generated artifacts. Record uncertainties and migration risks.
+- **Exit** — Check coverage against the grammar. Obtain requester decisions for each additional breaking change. Keep unresolved items visible.
+
+## 2. Specify the language
+
+- Extend the [design](../specs/modelable-3.0-design.md) with grammar, name resolution, precedence, failure diagnostics and migration rules for every affected construct.
+- Walk through a minimal model, chained projections, multiple representations, file splits and a conflicting declaration. Compare boilerplate and behavior with 2.x.
+- **Exit** — Requester reviews the language specification. Every audited construct has a destination or explicit rejection and migration guidance.
+
+## 3. Specify compiler contracts and verification
+
+- Follow [onboarding](../specs/system-spec/README.md) and the [feature workflow](../../../tools/system-spec/FEATURE.md). Allocate requirements to components, identify affected logical domains and follow [domain coordination](../../../tools/system-spec/DOMAIN-AGENTS.md) for multi-domain scope.
+- Define semantic and mapping resolution, independent fingerprints, compatibility, persisted registry state, package and plan contracts. Specify version transitions for affected public protocols.
+- Trace each requirement to positive, negative, boundary and integration cases with inputs, expected outcomes and verification methods. Review gaps, especially silent loss, conflicting rules, stale state and failed migration.
+- **Exit** — Record requester approval of the complete versioned baseline, including architecture, requirements, verification cases, assumptions and scope. Resolve blockers before implementation. Reopen approval for material changes.
+
+### G0 — Specification approval pending
+
+- Resolve [remaining contract details](../specs/modelable-3.0-design.md#details-for-g0-review). Bind requirement IDs, contracts and verification cases to a reviewed revision. Update the applicable system specification and architecture under the existing brownfield gates. Keep the unaccepted compilation proposal separate.
+- Specify the C01a manifest contract for `modelable migrate --prepare` in 2.3.0. Bind semantic results, generated names and artifact hashes, Protobuf numbers and registry identities to the exact compiler revision, sources, configuration, overlays, target selections, dependencies and locks. Never derive the reference from the new emitters.
+- Record requester, revision, approved scope, cases and outstanding assumptions. No implementation until approval of the complete applicable baseline. A separately scoped change such as C01 needs its own complete approval to proceed early. Agreement on projection syntax alone does not clear G0.
+- Assign an accountable agent per affected logical domain for multi-domain work. Record shared contract ownership, provider and consumer revisions, allowed paths, integration checks and unmet obligations. Accept the provider return before dependent changes. Reopen affected approvals if requirements or contracts change.
+
+### Decision and verification index
+
+Use the [design cases](../specs/modelable-3.0-design.md#proposed-verification-cases) for cross-track checks. Row-specific regressions extend these cases.
+
+| Decision | Provider and consumer slices | Evidence required |
+|---|---|---|
+| D1 · MDL mappings, `as` names, `using` representations, idiomatic defaults | C03–C07, T01–T02, T06–T25, M02 | V1–V2 · file independence, precedence, naming, conflicts |
+| D2 · Convert and remove TOML overlays | C08, T04, T13–T14, M02, M07 | V2 · equivalent representation and legacy input rejection |
+| D3 · `document`, semantic uniqueness, lossless conversions | C03, C05, C09, T02, T04, M02, M04 | V3 · boundary failures and semantic identity |
+| D4 · Inline projection sources, presets, `@generated`, typed facets, retired forms | C02, C03a, C05, T03–T05, M01, M03, M07 | V4 · lineage, exclusions and no silent loss |
+| D5 · Separate identities and compatibility dimensions, historical links, durable field numbers | C10–C15, T21–T24, M04, Q02 | V5 · offline history, allocation and independent break reports |
+| D6 · Prepare, preview, review differences, apply, optional split and recovery | C01a, C02, C09, M01–M07, Q01 | V6 · independent per-workspace evidence and rollback |
+| D7 · Ownership, access, storage, APIs and TOML generation | C03a, C04, T03–T05, T23, M03–M04 | V7 · versioned policies, physical indexes, delivery and build settings |
+| D8 · Selection, inspection, plans, incremental builds and package reuse | C07, C14–C15, T01, T26–T27, M08–M11 including M08a and M08b, Q02 | V8 · host parity, provenance, invalidation and locked replay |
+| D9 · Warnings, freeze, transition and release | C01, C01a, M07, M12, Q01–Q03 | V9 · verified migration of every known consumer and stable release qualification |
+
+Use [inventory](../specs/system-spec/inventory.yaml) component IDs. `semantic-toolchain` owns C, T and conversion logic. `native-cli` and `browser-facade` consume the shared contracts for selection, inspection and host diagnostics. `desktop-language-server` owns language services. `browser-playground` and `vscode-extension` consume the respective host services. Recheck these draft allocations against changed paths at G0. Q01–Q03 integrate the returns across components.
+
+## 4. Deliver in dependency order
+
+Before the full horizontal rollout below, land one vertical slice end to end — a chained projection through a named JSON mapping, JSON Schema and Rust emitters, independent semantic and representation fingerprints, and a 2.3→3.0 migration of that one case — to validate the cross-component contract (C03–C07, one target pair from T01–T27, M01–M02, M05–M06) before extending to every target.
+
+| Track | Entry and handoff |
+|---|---|
+| [Compiler C01–C15, including C01a and C03a](modelable-3.0-compiler.md) | After G0, stage 2.3.0 diagnostics and baseline preparation. Pass the approved 3.0 resolved contract, allocation fixtures and compatibility cases to T01. |
+| [Targets T01–T27](modelable-3.0-targets.md) | Follow row dependencies. T27 consolidates direct and plan output comparisons, policy checks and unsupported cases for M01. |
+| [Migration and authoring M01–M12, including M08a and M08b](modelable-3.0-migration.md) | Run M01–M06 then M08–M12. Align CLI, browser, LSP and VS Code. Hand off original and migrated fixtures, commands and host evidence to Q01. Hold M07 for consumer verification. |
+| Qualification Q01–Q03 | Run Q01 and Q02 against all consumers. After their verified return, complete M07, then Q03 with final regression checks. |
+
+For every PR use [onboarding](../specs/system-spec/README.md) context, impact, plan, scope and return checks with applicable shared-path allowances. Confirm the expected test failure first, implement and rerun. Record the revision, commands, results, skips and remaining obligations against requirements. Obtain independent review and recheck fixes. Update `CHANGELOG.md` under Unreleased for user-facing changes.
+
+### Release sequence
+
+| Milestone | Required evidence |
+|---|---|
+| 2.2.x | Maintenance on protected `main`. Capture representative inputs, names, generated bytes, registry records and allocation evidence. |
+| 2.3.0 | Ship C01 and C01a through reviewed PRs to `main`. Record warning coverage and unchanged 2.2 outputs. Freeze new 2.x language features. Run `modelable migrate --prepare` for every existing workspace before upgrading. |
+| Local 3.0 builds | Small reviewed PRs target `next`. Migrate all controlled consumers using pinned builds. Complete the [consumer checks](#consumer-checks) before M07 under [architecture §14.5](../../architecture.md#145-wire-migration). No public prereleases, parallel playground or legacy compiler fallback. |
+| 3.0.0 | Verify Q03 and requester acceptance. Merge `next` through a reviewed release PR to protected `main` after local and required Build checks. Recheck release artifacts and use the existing stable pipeline. Retire 2.x after verified migration without an extended support period. |
+
+### Consumer checks
+
+1. The known-consumer inventory is Scalable and Observable. Record each workspace revision, 2.3.0 manifest in `.modelable/migration/`, local candidate revision and verification commands for both plus every captured workspace. Results are pending.
+2. Preview against the matching manifest. Missing, stale or incomplete evidence requires fresh preparation on 2.3.0. Record each intentional difference, reviewer and decision against the exact comparison. No blanket bypass. Block writes on unresolved differences or failed checks.
+3. Apply the migration, run the consumer's build and tests, and record Q01 recovery and Q02 compatibility results. Require a verified result for every entry before M07. Reopen affected entries on input or candidate changes.
+
+On failed qualification stop promotion, preserve the failed revision and evidence, and keep the last stable artifacts available. Rehearse restoring isolated 2.x source, configuration and lock copies without rewriting published registry history. Return failures to the owning slice and reopen G0 for changed contracts.
+
+## 5. Qualify and accept
+
+| PR | Failing case and focused command from `cli/` | Work and exit |
+|---|---|---|
+| Q01 · Migration rehearsal | Inject an interrupted multi-file conversion and a stale source. `uv run pytest --tb=short tests/test_extract_enum.py tests/test_compilation_cleanup_outcome.py tests/test_compilation_service.py` | Extend M06 coverage using isolated source, overlay and lock copies. Verify original bytes and unrelated edits survive recovery, or surface explicit recovery failure. Reopen the preserved workspace under 2.x. Repeat a successful migration twice with no second diff. |
+| Q02 · Cross-host contracts | Exercise an unrelated mapping edit, a breaking target edit and a semantic change. `uv run pytest --tb=short tests/test_browser_conformance.py tests/test_golden_artifacts.py tests/test_wire_golden.py tests/test_target_compatibility.py` | Compare native and browser results on shared cases with fixed allocations and offline inputs. Require equivalent split and combined outputs, distinct compatibility outcomes, no unexplained golden changes and M09–M11 editor evidence. |
+| Q03 · Release artifacts | Add a regression for inconsistent package versions or missing release content. `uv run pytest --tb=short tests/test_release_metadata.py tests/test_release_preflight.py tests/test_release_workflow.py` | After M07 repeat consumer checks and Q01–Q02 on the final candidate. Verify all targets, migrated samples, migration guidance and editor evidence. Run `uv run python ../.github/scripts/run_release_preflight.py`. Verify wheel, sdist, VSIX, manifest, checksums, consistent versions and all gates below before release acceptance. |
+
+### Repository gates
+
+Before each commit from `cli/`, follow [AGENTS.md](../../../AGENTS.md). Review automatic formatting and investigate baseline shifts. Regenerate golden artifacts only for approved differences with `uv run python scripts/write_golden_artifacts.py --output tests/golden/artifacts` and review the diff before repeating checks.
+
+```powershell
+uv run ruff format .
+uv run ruff check .
+uv run python ../.github/scripts/check_mypy_baseline.py --baseline mypy-baseline.txt -- uv run mypy src/modelable --no-error-summary --show-error-codes
+uv run pytest --tb=short
+```
+
+From the repository root before each commit, verify system-spec 0.17.5 and all three existing gates. Investigate stale source or evidence pins before proceeding.
+
+```powershell
+system-spec --version
+system-spec docs/superpowers/specs/system-spec/inventory.yaml --stage inventory --check-artifacts --root .
+system-spec docs/superpowers/specs/system-spec/compilation.yaml --stage verification --check-artifacts --root .
+system-spec docs/superpowers/specs/system-spec/compilation-contract-proposal.yaml --stage architecture --check-artifacts --root .
+```
+
+Before an authorized push, configure `git config core.hooksPath .githooks` at the root and let the clean-tree hook run `uv run --project cli python .github/scripts/run_browser_playground.py`. Stop on any failed or incomplete local gate. Record the PR's required GitHub Build separately. Keep main protected and PR-only.
+
+**Exit** — Resolve unexplained differences and unmet requirements. Record final requester acceptance against the approved revision. Archive completed plans and specs after merge to main.

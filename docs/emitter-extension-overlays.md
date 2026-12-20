@@ -249,14 +249,12 @@ This keeps representation compatibility out of generic semantic diff code.
 
 `@wire` is existing stable syntax and does not change meaning during stabilization.
 
-Migration policy:
-
-1. implement equivalent overlay capabilities first;
-2. new target-specific features prefer overlays;
-3. tooling may generate overlay entries from existing `@wire` where deterministic;
-4. add deprecation diagnostics only after migration tooling exists;
-5. keep at least one full stable release cycle before removal can even be proposed;
-6. removal requires a major language-version decision and explicit migration support.
+The [2.x to 3.0 transition policy](architecture.md#145-wire-migration)
+applies to inline hints and TOML overlays. The planned 2.3.0 release pairs
+deprecation diagnostics with `modelable migrate --prepare`. Prepare each
+workspace before upgrading. The 3.0 migration tool will convert representation
+settings to MDL mappings and compare results with that workspace's baseline.
+Retirement requires verified migration of every known consumer and workspace.
 
 The compiler must never reinterpret an old `@wire` declaration to mean something new.
 
