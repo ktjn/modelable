@@ -47,7 +47,7 @@ jobs:
         run: uv run --project cli python .github/scripts/assemble_pages.py --site site --web-dist web/dist
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site/
 
