@@ -69,6 +69,8 @@ def apply_case_style(value: str, case: str) -> str:
         return words_list[0].lower() + "".join(w.capitalize() for w in words_list[1:])
     if case == "PascalCase":
         return "".join(w.capitalize() for w in words_list)
+    if case == "kebab-case":
+        return "-".join(w.lower() for w in words_list)
     return value
 
 

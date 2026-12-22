@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=./schema.json
+# Sixth implementable slice of the Modelable 3.0 roadmap (C06). Bound to the
+# requester-approved D1 direction in ../modelable-3.0-design.md. Resolves a
+# mapping's effective per-field name/using through the scope chain that exists
+# today (field/declaration -> domain -> built-in); semantic-type and workspace
+# scope have no grammar yet (D1 lists them but C03 never added `for <semantic
+# type>` or a top-level, non-domain mapping declaration) and are explicitly
+# deferred. Extracts the overlay specificity/merge algorithm into a reusable
+# function ahead of D2's overlay retirement.
+system: {id: modelable-3.0-c06-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-option-scope-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping field's effective name/using resolves through an explicit
+      scope chain: built-in (the field's own name) is overridden by a
+      domain-level unnamed mapping's naming convention, which is overridden
+      by a declaration-scoped named mapping's explicit as/using. Two mappings
+      at the same scope disagreeing on one option are rejected naming both;
+      identical duplicates are accepted. using is validated against a closed,
+      per-value-family vocabulary.
+    preconditions: [validate_mapping_references has already confirmed every target and field path exists]
+    postconditions:
+      - Removing the most specific override in turn (field, then domain) falls back exactly one scope at a time, ending at the field's own source name.
+      - Two domain-level mappings disagreeing on the same target's naming convention are rejected in either declaration order, naming both mappings; identical duplicate conventions are accepted.
+      - A using value outside its field's value-family vocabulary is a located MAP-002 error naming the field and the unsupported value.
+    invariants:
+      - Explicit as always wins over a computed naming convention, regardless of declaration order.
+      - Disjoint options (e.g. one mapping sets naming, another sets nothing) merge without conflict.
+    failure_modes: [MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: mapping-option-scope-resolution-unit
+    version: "0.1"
+    status: specified
+    description: C06 mapping option scope-chain resolution slice ahead of 3.0 G0 implementation.
+    provides: [mapping-option-scope-resolution]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/overlays.py
+      - cli/src/modelable/emitters/naming.py
+      - cli/src/modelable/compiler/workspace.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_overlays.py
+      - cli/tests/test_workspace.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory scope merging and vocabulary validation; no concurrency or persisted state."
+requirements:
+  - id: MOD-30-C06-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-option-scope-resolution
+    category: functional
+    criteria:
+      - "With both a field-scoped as override and a domain-level naming convention present, the field override wins; removing it falls back to the convention; removing that too falls back to the field's own source name."
+      - The overlay specificity/merge algorithm is extracted into a standalone, reusable function and reused (not duplicated) by the mapping scope resolver.
+  - id: MOD-30-C06-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-option-scope-resolution
+    category: semantic
+    criteria:
+      - Two domain-level mappings disagreeing on the same target's naming convention are rejected naming both mapping identities, regardless of declaration order; identical duplicate conventions across mappings are accepted.
+      - A using value unsupported for the resolved field's value family produces a located MAP-002 error; a supported value for that family is accepted.
+  - id: MOD-30-C06-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c06-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, resilience, security and observability verification categories apply to pure in-memory scope merging; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: semantic-type-scope and workspace-scope mapping options are not representable in the grammar yet (no `for <semantic type>` target, no top-level non-domain mapping declaration), so only the field/declaration -> domain -> built-in chain is resolved; conflict diagnostics name mapping identities, not source line/column, since MappingDecl carries no position."
+risks:
+  - id: c06-verification-category-gap
+    target: modelable-3.0-c06-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C06-03]
+    waives: verification-category
+    expires: verification
+evidence: []

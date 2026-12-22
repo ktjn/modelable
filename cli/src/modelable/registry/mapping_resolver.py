@@ -8,13 +8,24 @@ mapping's options at the correct scope is C06's job.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from modelable.diagnostics.model import Diagnostic
+from modelable.emitters.naming import apply_case_style
+from modelable.overlays import merge_scope_layers
 from modelable.parser.ir import (
+    DomainDef,
+    EnumRefType,
+    EnumType,
     FieldDef,
+    FieldType,
+    FixedBinaryType,
     MappingDecl,
     MdlFile,
     ModelVersion,
     ObjectType,
+    PrimitiveType,
     ProjectionField,
     ProjectionVersion,
     VersionExact,
@@ -23,7 +34,20 @@ from modelable.parser.ir import (
     VersionRange,
     VersionSpec,
 )
-from modelable.registry.resolver import _format_version_spec, _iter_candidates_for_name, _matches_declaration
+from modelable.registry.resolver import (
+    _DeclarationCandidate,
+    _format_version_spec,
+    _iter_candidates_for_name,
+    _matches_declaration,
+)
+
+
+class MappingOptionConflictError(ValueError):
+    """Two mappings at the same scope disagree on an option for the same field."""
+
+
+class MappingRepresentationError(ValueError):
+    """A mapping requests a `using` representation unsupported for the field's value family."""
 
 
 def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
@@ -94,6 +118,181 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
 
     diagnostics.extend(_reject_conflicting_overlaps(by_target, path))
     return diagnostics
+
+
+_WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
+_TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
+_USING_VOCABULARY: dict[str, frozenset[str]] = {
+    "wide_integer": frozenset({"string", "number"}),
+    "temporal": frozenset({"iso8601", "epochMillis", "epochMicros", "epochSeconds"}),
+    "enum": frozenset({"string", "int"}),
+    "uuid": frozenset({"string", "binary"}),
+    "binary": frozenset({"base64", "hex"}),
+}
+
+
+def _value_family(field_type: FieldType) -> str | None:
+    if isinstance(field_type, PrimitiveType):
+        if field_type.kind in _WIDE_INTEGER_KINDS:
+            return "wide_integer"
+        if field_type.kind in _TEMPORAL_KINDS:
+            return "temporal"
+        if field_type.kind == "uuid":
+            return "uuid"
+        if field_type.kind == "binary":
+            return "binary"
+        return None
+    if isinstance(field_type, FixedBinaryType):
+        return "binary"
+    if isinstance(field_type, (EnumType, EnumRefType)):
+        return "enum"
+    return None
+
+
+def resolve_field_representation(
+    mdl: MdlFile,
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+    field_path: str,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Resolve one field's effective name/using for one target (C06, D1).
+
+    Scope order, broadest to narrowest: built-in default name, then a
+    domain-level unnamed mapping's naming convention, then a declaration-scoped
+    named mapping's explicit per-field ``as``/``using``. Semantic-type and
+    workspace scope have no grammar yet, so only the scopes that exist today
+    are resolved. Raises :class:`MappingOptionConflictError` when two mappings
+    at the same scope disagree, and :class:`MappingRepresentationError` when
+    the resolved ``using`` is unsupported for the field's value family.
+    """
+    fields = _declaration_fields(candidate.declaration)
+    source_name = field_path.rsplit(".", 1)[-1]
+    built_in_layer: list[tuple[Mapping[str, Any], str]] = [({"name": source_name}, "built-in")]
+
+    domain_layer: list[tuple[Mapping[str, Any], str]] = [
+        ({"name": apply_case_style(source_name, target_block.naming)}, mapping.name)
+        for mapping in domain.mappings
+        if mapping.for_declaration is None
+        for target_block in mapping.targets
+        if target_block.target == target and target_block.naming is not None
+    ]
+
+    field_layer: list[tuple[Mapping[str, Any], str]] = []
+    for mapping in domain.mappings:
+        if mapping.for_declaration is None or mapping.for_version is None:
+            continue
+        target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+        if target_domain != candidate.domain_name or target_name != candidate.name:
+            continue
+        if not _matches_declaration(candidate, mapping.for_version, target_domain, target_name):
+            continue
+        for target_block in mapping.targets:
+            if target_block.target != target:
+                continue
+            for field_option in target_block.fields:
+                if field_option.field_path != field_path:
+                    continue
+                values: dict[str, Any] = {}
+                if field_option.as_name is not None:
+                    values["name"] = field_option.as_name
+                if field_option.using is not None:
+                    values["using"] = field_option.using
+                if values:
+                    field_layer.append((values, mapping.name))
+
+    values, provenance = merge_scope_layers(
+        {},
+        [built_in_layer, domain_layer, field_layer],
+        conflict_error=MappingOptionConflictError,
+        label="mapping",
+    )
+
+    if "using" in values:
+        field_type = _field_type_at_path(fields, field_path.split("."))
+        family = _value_family(field_type) if field_type is not None else None
+        vocabulary = _USING_VOCABULARY.get(family) if family is not None else None
+        if vocabulary is None or values["using"] not in vocabulary:
+            raise MappingRepresentationError(
+                f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
+                f"target {target!r} requests unsupported representation {values['using']!r}"
+            )
+
+    return values, provenance
+
+
+def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
+    """Resolve every mapping field's effective name/using, reporting conflicts and
+    unsupported representations (C06, D1). Runs after :func:`validate_mapping_references`
+    has already confirmed every target and field path exists.
+    """
+    diagnostics: list[Diagnostic] = []
+    for domain in mdl.domains:
+        diagnostics.extend(_validate_domain_naming_conflicts(domain, path))
+        for mapping in domain.mappings:
+            if mapping.for_declaration is None or mapping.for_version is None:
+                continue
+            target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+            candidates = [
+                candidate
+                for candidate in _iter_candidates_for_name(
+                    mdl, target_domain, target_name, allowed_kinds=frozenset({"model", "projection"})
+                )
+                if _matches_declaration(candidate, mapping.for_version, target_domain, target_name)
+            ]
+            for candidate in candidates:
+                for target_block in mapping.targets:
+                    for field_option in target_block.fields:
+                        try:
+                            resolve_field_representation(
+                                mdl, domain, candidate, target_block.target, field_option.field_path
+                            )
+                        except (MappingOptionConflictError, MappingRepresentationError) as error:
+                            diagnostics.append(
+                                Diagnostic(code="MAP-002", message=str(error), severity="error", path=path)
+                            )
+    return diagnostics
+
+
+def _validate_domain_naming_conflicts(domain: DomainDef, path: str) -> list[Diagnostic]:
+    """Two domain-level unnamed mappings disagreeing on one target's naming convention
+    conflict even before any field is resolved through them (equal scope, no override)."""
+    diagnostics: list[Diagnostic] = []
+    by_target: dict[str, list[tuple[str, str]]] = {}
+    for mapping in domain.mappings:
+        if mapping.for_declaration is not None:
+            continue
+        for target_block in mapping.targets:
+            if target_block.naming is not None:
+                by_target.setdefault(target_block.target, []).append((mapping.name, target_block.naming))
+    for target, entries in by_target.items():
+        conventions = {naming for _, naming in entries}
+        if len(conventions) > 1:
+            names = ", ".join(f"{mapping_name!r} ({naming!r})" for mapping_name, naming in entries)
+            diagnostics.append(
+                Diagnostic(
+                    code="MAP-002",
+                    message=f"domain {domain.name!r} target {target!r} has conflicting naming conventions: {names}",
+                    severity="error",
+                    path=path,
+                )
+            )
+    return diagnostics
+
+
+def _field_type_at_path(fields: list[FieldDef] | list[ProjectionField], segments: list[str]) -> FieldType | None:
+    current: list[FieldDef] | list[ProjectionField] = fields
+    for index, segment in enumerate(segments):
+        field = next((item for item in current if item.name == segment), None)
+        if field is None:
+            return None
+        field_type = getattr(field, "type", None)
+        if index == len(segments) - 1:
+            return field_type
+        if not isinstance(field_type, ObjectType):
+            return None
+        current = field_type.fields
+    return None
 
 
 def _qualify(domain_name: str, declaration_ref: str) -> tuple[str, str]:

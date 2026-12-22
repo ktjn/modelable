@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from modelable.overlays import OverlayConflictError, OverlayError, load_overlay, parse_overlay
+from modelable.overlays import OverlayConflictError, OverlayError, load_overlay, merge_scope_layers, parse_overlay
 
 
 def test_overlay_resolution_uses_documented_precedence_and_provenance() -> None:
@@ -130,4 +130,39 @@ def test_overlay_rejects_noncanonical_or_reversed_ranges() -> None:
                     "version": 1,
                     "models": {selector: {"table": "customers"}},
                 }
+            )
+
+
+def test_merge_scope_layers_extracted_for_reuse_outside_overlays() -> None:
+    """C06: the mapping-scope resolver reuses this core algorithm, not just overlays."""
+    values, provenance = merge_scope_layers(
+        {"name": "built-in"},
+        [
+            [({"name": "broad"}, "domain-mapping")],
+            [({"name": "narrow", "using": "epochMicros"}, "field-mapping")],
+        ],
+    )
+    assert values == {"name": "narrow", "using": "epochMicros"}
+    assert provenance == {"name": "field-mapping", "using": "field-mapping"}
+
+
+def test_merge_scope_layers_accepts_identical_duplicates_in_one_layer() -> None:
+    values, _ = merge_scope_layers(
+        {},
+        [[({"naming": "snake_case"}, "a"), ({"naming": "snake_case"}, "b")]],
+    )
+    assert values == {"naming": "snake_case"}
+
+
+def test_merge_scope_layers_rejects_conflicting_peers_in_either_order() -> None:
+    for first, second in (("a", "b"), ("b", "a")):
+        with pytest.raises(OverlayConflictError):
+            merge_scope_layers(
+                {},
+                [
+                    [
+                        ({"naming": "snake_case"}, first),
+                        ({"naming": "camelCase"}, second),
+                    ]
+                ],
             )

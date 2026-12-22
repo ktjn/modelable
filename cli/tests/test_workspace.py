@@ -600,12 +600,13 @@ def test_mapping_unqualified_and_qualified_local_reference_both_resolve():
       owner: "test-team"
       entity Customer @ 1 (additive) {
         @key id: uuid
+        legalName: string
       }
       mapping Unqualified for Customer @ 1 {
         json { id as "customer_id" }
       }
       mapping Qualified for customer.Customer @ 1 {
-        json { id as "cust_id" }
+        json { legalName as "legal_name" }
       }
     }
     """
@@ -787,3 +788,121 @@ binding cart-row {
     postcard_warnings = [w for w in workspace.warnings if w.code == "POSTCARD"]
     assert len(postcard_warnings) == 1
     assert "orders.Wishlist" in postcard_warnings[0].message
+
+
+def _scope_source(text: str) -> WorkspaceDocumentSource:
+    return WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+
+
+_SCOPE_FIXTURE = """
+domain customer {{
+  owner: "test-team"
+  entity Customer @ 1 (additive) {{
+    @key id: uuid
+    legalName: string
+  }}
+{mappings}
+}}
+"""
+
+
+def test_field_override_wins_over_domain_naming_convention_which_wins_over_builtin():
+    """Remove each winning override successively; only that option falls back (C06, D1)."""
+    with_both = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping defaults {
+    json { naming snake_case }
+  }
+  mapping Legacy for Customer @ 1 {
+    json { legalName as "legal_name_override" }
+  }
+"""
+    )
+    with_domain_only = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping defaults {
+    json { naming snake_case }
+  }
+"""
+    )
+    with_neither = _SCOPE_FIXTURE.format(mappings="")
+
+    from modelable.registry.mapping_resolver import resolve_field_representation
+    from modelable.registry.resolver import _iter_candidates_for_name
+
+    def resolved_name(text: str) -> str:
+        workspace = load_workspace_from_sources([_scope_source(text)])
+        assert workspace.errors == []
+        domain = workspace.mdl.domains[0]
+        candidate = next(
+            c for c in _iter_candidates_for_name(workspace.mdl, "customer", "Customer") if c.version_number == 1
+        )
+        values, _ = resolve_field_representation(workspace.mdl, domain, candidate, "json", "legalName")
+        return values["name"]
+
+    assert resolved_name(with_both) == "legal_name_override"
+    assert resolved_name(with_domain_only) == "legal_name"
+    assert resolved_name(with_neither) == "legalName"
+
+
+def test_conflicting_domain_naming_conventions_are_rejected_in_either_order():
+    first = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping A { json { naming snake_case } }
+  mapping B { json { naming camelCase } }
+"""
+    )
+    second = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping B { json { naming camelCase } }
+  mapping A { json { naming snake_case } }
+"""
+    )
+    for text in (first, second):
+        workspace = load_workspace_from_sources([_scope_source(text)])
+        map_errors = [e for e in workspace.errors if e.code == "MAP-002"]
+        assert len(map_errors) == 1, workspace.errors
+        assert "'A'" in map_errors[0].message
+        assert "'B'" in map_errors[0].message
+
+
+def test_identical_domain_naming_conventions_are_accepted():
+    text = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping A { json { naming snake_case } }
+  mapping B { json { naming snake_case } }
+"""
+    )
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_unsupported_using_representation_is_rejected():
+    text = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping Legacy for Customer @ 1 {
+    json { legalName using epochMicros }
+  }
+"""
+    )
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-002"]
+    assert len(map_errors) == 1
+    assert "epochMicros" in map_errors[0].message
+
+
+def test_supported_using_representation_for_value_family_is_accepted():
+    text = """
+domain customer {
+  owner: "test-team"
+  entity Customer @ 1 (additive) {
+    @key id: uuid
+    createdAt: timestamp
+  }
+  mapping Legacy for Customer @ 1 {
+    json { createdAt using epochMicros }
+  }
+}
+"""
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
