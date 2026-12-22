@@ -47,6 +47,7 @@ from modelable.parser.ir import (
 )
 from modelable.parser.parse import parse_text_to_ir_with_tree
 from modelable.planner.planner import expand_auto_projections, expand_projection_selections
+from modelable.registry.mapping_resolver import validate_mapping_references
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
@@ -247,6 +248,8 @@ def load_workspace_from_sources(
         # in each consumer.
         for versions in domain.models.values():
             versions.sort(key=lambda version: version.version)
+
+    errors.extend(validate_mapping_references(merged))
 
     errors.extend(_apply_semantic_json_wire(merged))
 

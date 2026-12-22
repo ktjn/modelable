@@ -562,6 +562,196 @@ def test_mapping_round_trips_through_render_and_reparse():
     assert rendered == render_mdl(second)
 
 
+def _mapping_sources(mapping_first: bool) -> list[WorkspaceDocumentSource]:
+    entity_text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+    }
+    """
+    mapping_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          id as "customer_id"
+        }
+      }
+    }
+    """
+    entity_source = WorkspaceDocumentSource(path=Path("entity.mdl"), uri="file:///entity.mdl", text=entity_text)
+    mapping_source = WorkspaceDocumentSource(path=Path("mapping.mdl"), uri="file:///mapping.mdl", text=mapping_text)
+    return [mapping_source, entity_source] if mapping_first else [entity_source, mapping_source]
+
+
+def test_mapping_resolves_across_files_regardless_of_order():
+    for sources in (_mapping_sources(mapping_first=True), _mapping_sources(mapping_first=False)):
+        workspace = load_workspace_from_sources(sources)
+        map_errors = [e for e in workspace.errors if e.code.startswith("MAP-")]
+        assert map_errors == [], map_errors
+
+
+def test_mapping_unqualified_and_qualified_local_reference_both_resolve():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Unqualified for Customer @ 1 {
+        json { id as "customer_id" }
+      }
+      mapping Qualified for customer.Customer @ 1 {
+        json { id as "cust_id" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_mapping_cross_domain_qualified_reference_resolves():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+    }
+    domain billing {
+      owner: "test-team"
+      mapping External for customer.Customer @ 1 {
+        json { id as "cust_id" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("workspace.mdl"), uri="file:///workspace.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_mapping_unknown_declaration_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Ghost for Missing @ 1 {
+        json { id as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-001"]
+    assert len(map_errors) == 1
+    assert "customer.Missing" in map_errors[0].message
+
+
+def test_mapping_unknown_field_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Legacy for Customer @ 1 {
+        json { nope as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-001"]
+    assert len(map_errors) == 1
+    assert "nope" in map_errors[0].message
+
+
+def test_mapping_unmatched_version_selector_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Legacy for Customer @ 2 {
+        json { id as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-005"]
+    assert len(map_errors) == 1
+
+
+def _overlapping_range_sources(reversed_order: bool) -> list[WorkspaceDocumentSource]:
+    entity_text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 2 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 3 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 4 (additive) {
+        @key id: uuid
+      }
+    }
+    """
+    first_range_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Early for Customer @ >=1<5 {
+        json { id as "a" }
+      }
+    }
+    """
+    second_range_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Late for Customer @ >=3<7 {
+        json { id as "b" }
+      }
+    }
+    """
+    entity_source = WorkspaceDocumentSource(path=Path("entity.mdl"), uri="file:///entity.mdl", text=entity_text)
+    first_source = WorkspaceDocumentSource(path=Path("early.mdl"), uri="file:///early.mdl", text=first_range_text)
+    second_source = WorkspaceDocumentSource(path=Path("late.mdl"), uri="file:///late.mdl", text=second_range_text)
+    return (
+        [entity_source, second_source, first_source] if reversed_order else [entity_source, first_source, second_source]
+    )
+
+
+def test_mapping_overlapping_noncontaining_ranges_are_rejected_in_either_file_order():
+    for sources in (_overlapping_range_sources(False), _overlapping_range_sources(True)):
+        workspace = load_workspace_from_sources(sources)
+        map_errors = [e for e in workspace.errors if e.code == "MAP-003"]
+        assert len(map_errors) == 1, workspace.errors
+        assert "Early" in map_errors[0].message
+        assert "Late" in map_errors[0].message
+
+
+def test_removed_mapping_file_leaves_no_stale_rule():
+    sources = _mapping_sources(mapping_first=False)
+    first = load_workspace_from_sources(sources)
+    assert [e for e in first.errors if e.code.startswith("MAP-")] == []
+
+    cached_sources = {source.uri: ws_source for source, ws_source in zip(sources, first.sources, strict=True)}
+    remaining = [sources[0]]  # drop the mapping-only file
+    second = load_workspace_from_sources(remaining, cached_sources=cached_sources)
+    assert second.mdl.domains[0].mappings == []
+
+
 def test_load_workspace_postcard_warning_resolves_indirect_connector_binding(tmp_path):
     """The postcard warning must resolve two-level bindings the same way the
     Rust emitter does (a model binding referencing a connector binding's

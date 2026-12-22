@@ -96,6 +96,7 @@ INCLUDE_FILES = (
     "config.py",
     "registry/__init__.py",
     "registry/enum_numbers.py",
+    "registry/mapping_resolver.py",
     "registry/resolver.py",
     "registry/signature.py",
     "registry/usage_protocol.py",
