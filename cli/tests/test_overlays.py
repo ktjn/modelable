@@ -247,3 +247,144 @@ def test_versioned_mapping_name_requires_explicit_version_when_ambiguous() -> No
     )["legalName"]
     assert values_v3["name"] == "v3_name"
     assert values_v5["name"] == "v5_name"
+
+
+def _single_entity_mdl(domain: str = "customer", entity: str = "Customer"):
+    from modelable.parser.parse import parse_text_to_ir
+
+    return parse_text_to_ir(
+        f"""
+domain {domain} {{
+  owner: "test-team"
+  entity {entity} @ 1 (additive) {{
+    @key customerId: uuid
+    legalName: string
+  }}
+}}
+"""
+    )
+
+
+def test_overlay_conversion_translates_table_and_column_to_mapping_as() -> None:
+    """D2: table/column (the only overlay keys any shipped emitter reads) convert to `as`."""
+    from modelable.overlay_conversion import convert_overlay_to_mapping
+
+    mdl = _single_entity_mdl()
+    document = parse_overlay(
+        {
+            "target": "sql-postgres",
+            "version": 1,
+            "models": {"customer.Customer@1": {"table": "customers"}},
+            "fields": {"customer.Customer@1#legalName": {"column": "legal_name"}},
+        }
+    )
+
+    result = convert_overlay_to_mapping(document, mdl, mapping_name="FromOverlay")
+
+    assert result.complete
+    assert len(result.mappings) == 1
+    mapping = result.mappings[0]
+    assert mapping.for_declaration == "customer.Customer"
+    assert mapping.for_version.version == 1
+    target = mapping.targets[0]
+    assert target.target == "sql-postgres"
+    assert target.as_name == "customers"
+    assert [f.field_path for f in target.fields] == ["legalName"]
+    assert target.fields[0].as_name == "legal_name"
+
+
+def test_overlay_conversion_reports_untranslatable_keys_without_dropping_them() -> None:
+    from modelable.overlay_conversion import convert_overlay_to_mapping
+
+    mdl = _single_entity_mdl()
+    document = parse_overlay(
+        {
+            "target": "sql-postgres",
+            "version": 1,
+            "models": {"customer.Customer@1": {"nullable": True}},
+        }
+    )
+
+    result = convert_overlay_to_mapping(document, mdl, mapping_name="FromOverlay")
+
+    assert not result.complete
+    assert any(item.key == "nullable" and item.value is True for item in result.untranslated)
+
+
+def test_overlay_conversion_handles_wildcard_range_and_exact_selectors() -> None:
+    """Convert wildcard, range and exact selectors (C08): each resolves to the
+    concrete declared versions it actually covers, matching resolve_overlay."""
+    from modelable.overlay_conversion import convert_overlay_to_mapping
+    from modelable.parser.parse import parse_text_to_ir
+
+    mdl = parse_text_to_ir(
+        """
+domain customer {
+  owner: "test-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+  }
+  entity Customer @ 2 (additive) {
+    @key customerId: uuid
+  }
+  entity Customer @ 3 (additive) {
+    @key customerId: uuid
+  }
+}
+"""
+    )
+    document = parse_overlay(
+        {
+            "target": "sql-postgres",
+            "version": 1,
+            "models": {
+                "customer.Customer@*": {"table": "customers"},
+                "customer.Customer@>=2,<4": {"table": "customers_v2"},
+            },
+        }
+    )
+
+    result = convert_overlay_to_mapping(document, mdl, mapping_name="FromOverlay")
+
+    assert result.complete
+    by_version = {m.for_version.version: m.targets[0].as_name for m in result.mappings}
+    assert by_version == {1: "customers", 2: "customers_v2", 3: "customers_v2"}
+    # Compare effective MDL settings with 2.x: resolve_overlay must agree for every version.
+    for version, table_name in by_version.items():
+        assert document.resolve(f"customer.Customer@{version}").values["table"] == table_name
+
+
+def test_overlay_conversion_propagates_equal_specificity_conflicts() -> None:
+    """Equal-rank conflicts never pass silently: the converter does not swallow them."""
+    from modelable.overlay_conversion import convert_overlay_to_mapping
+    from modelable.parser.parse import parse_text_to_ir
+
+    mdl = parse_text_to_ir(
+        """
+domain customer {
+  owner: "test-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+  }
+  entity Customer @ 2 (additive) {
+    @key customerId: uuid
+  }
+  entity Customer @ 3 (additive) {
+    @key customerId: uuid
+  }
+}
+"""
+    )
+    # Equal-width overlapping ranges (both width 2) conflict at version 2, where both match.
+    conflicting = parse_overlay(
+        {
+            "target": "sql-postgres",
+            "version": 1,
+            "models": {
+                "customer.Customer@>=1,<3": {"table": "a"},
+                "customer.Customer@>=2,<4": {"table": "b"},
+            },
+        }
+    )
+    with pytest.raises(OverlayConflictError):
+        convert_overlay_to_mapping(conflicting, mdl, mapping_name="FromOverlay")

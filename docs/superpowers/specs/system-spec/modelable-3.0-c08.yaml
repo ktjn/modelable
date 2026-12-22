@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./schema.json
+# Eighth implementable slice of the Modelable 3.0 roadmap (C08). Bound to the
+# requester-approved D1/D2 direction in ../modelable-3.0-design.md. Converts a
+# 2.x TOML target overlay into an equivalent 3.0 `mapping`, reporting any
+# option with no current mapping equivalent rather than dropping or
+# misapplying it. Does not remove or alter overlays.py/config.py/operations/
+# compilation.py's live overlay loading -- that retires only after every
+# caller has migrated (M07); overlays stay fully functional for 2.x
+# compilation. No CLI command wires the converter yet.
+system: {id: modelable-3.0-c08-slice, version: "0.1", status: draft}
+capabilities:
+  - id: overlay-to-mapping-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      Convert one 2.x TOML target overlay into one `mapping` declaration per
+      concrete declared version it affects, matching the overlay's own
+      resolve_overlay outcome for that version exactly. Wildcard, range and
+      exact selectors all resolve correctly, including when narrower and
+      broader ranges overlap. table/column (the only overlay keys any
+      shipped emitter reads) translate to a declaration-level/field-level
+      as; every other key is reported as untranslated. An equal-specificity
+      overlay conflict still raises rather than resolving to one value
+      silently.
+    preconditions: [a parsed OverlayDocument and the MdlFile it targets]
+    postconditions:
+      - For every concrete declared version the overlay covers, the converted mapping's declaration-level/field-level as values match resolve_overlay's table/column outcome for that exact version.
+      - A wildcard, a range and an exact selector all convert correctly, and a narrower range overlapping a broader one resolves to the narrower value per version, matching resolve_overlay.
+      - Every overlay option key with no 3.0 mapping equivalent appears in the result's untranslated list naming the declaration, field path (if any), key and value; none are silently dropped.
+      - An equal-specificity overlay conflict raises OverlayConflictError through the converter unchanged, not swallowed or resolved to an arbitrary value.
+    invariants:
+      - Conversion preserves effective outcomes per concrete version, not the overlay's original wildcard/range authored shape.
+      - Overlay loading and resolution in overlays.py, config.py and operations/compilation.py are unchanged; this is purely additive.
+    failure_modes: [OverlayConflictError, OverlayError]
+components:
+  - id: overlay-to-mapping-conversion-unit
+    version: "0.1"
+    status: specified
+    description: C08 overlay-to-mapping conversion slice ahead of 3.0 G0 implementation.
+    provides: [overlay-to-mapping-conversion]
+    source_paths:
+      - cli/src/modelable/overlay_conversion.py
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - docs/grammar.md
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_overlays.py
+      - cli/tests/test_artifact_manifest.py
+      - cli/tests/test_config.py
+      - cli/tests/test_grammar_doc_sync.py
+      - cli/tests/test_editor_grammar_sync.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory conversion over an already-parsed overlay and workspace; no concurrency or persisted state."
+requirements:
+  - id: MOD-30-C08-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: overlay-to-mapping-conversion
+    category: functional
+    criteria:
+      - "table and column overlay keys convert to a declaration-level as and a field-level as respectively, for every concrete declared version the overlay's selector covers."
+      - A wildcard selector, an exact-version selector, and a range selector (including two overlapping ranges of different width, where the narrower wins) all convert to the same effective values resolve_overlay would produce for each concrete version.
+  - id: MOD-30-C08-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: overlay-to-mapping-conversion
+    category: semantic
+    criteria:
+      - Every overlay key with no 3.0 mapping equivalent is reported in the untranslated list with its declaration, field path (if any), key and value; the result's `complete` is false whenever any are present.
+      - An equal-specificity conflict between two overlay entries propagates as OverlayConflictError rather than being resolved to an arbitrary value or silently ignored.
+  - id: MOD-30-C08-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c08-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, resilience, security and observability verification categories apply to a pure in-memory conversion; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: no CLI command wires the converter yet, and overlays.py/config.py/operations/compilation.py's live overlay loading is unchanged -- removal is explicitly gated on every caller migrating first (M07), not this slice; the grammar's new mapping_decl_as_item (whole-declaration as) was added here because C08's primary real-world case (table rename) had no prior MDL equivalent, not planned in C03."
+risks:
+  - id: c08-verification-category-gap
+    target: modelable-3.0-c08-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C08-03]
+    waives: verification-category
+    expires: verification
+evidence: []

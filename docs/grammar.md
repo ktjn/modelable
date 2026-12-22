@@ -367,8 +367,9 @@ mapping_decl: "mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_t
 mapping_version: "@" INT
 mapping_for_clause: "for" dotted_ref "@" version_spec
 mapping_target_block: IDENT "{" mapping_item* "}"
-mapping_item: mapping_naming_item | mapping_field_item
+mapping_item: mapping_naming_item | mapping_decl_as_item | mapping_field_item
 mapping_naming_item: "naming" IDENT
+mapping_decl_as_item: "as" ESCAPED_STRING
 mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
 mapping_as_clause: "as" ESCAPED_STRING
 mapping_using_clause: "using" IDENT
@@ -495,9 +496,10 @@ Alphabetical listing of every named rule and its production.
 | `map_type` | `"map" "<" type_expr "," type_expr ">"` |
 | `mapping_as_clause` | `"as" ESCAPED_STRING` |
 | `mapping_decl` | `"mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"` |
+| `mapping_decl_as_item` | `"as" ESCAPED_STRING` |
 | `mapping_field_item` | `dotted_ref mapping_as_clause? mapping_using_clause?` |
 | `mapping_for_clause` | `"for" dotted_ref "@" version_spec` |
-| `mapping_item` | `mapping_naming_item \| mapping_field_item` |
+| `mapping_item` | `mapping_naming_item \| mapping_decl_as_item \| mapping_field_item` |
 | `mapping_naming_item` | `"naming" IDENT` |
 | `mapping_target_block` | `IDENT "{" mapping_item* "}"` |
 | `mapping_using_clause` | `"using" IDENT` |

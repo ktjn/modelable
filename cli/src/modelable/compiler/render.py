@@ -467,6 +467,8 @@ def _render_mapping(declaration: MappingDecl) -> list[str]:
         lines.append(f"  {target.target} {{")
         if target.naming is not None:
             lines.append(f"    naming {target.naming}")
+        if target.as_name is not None:
+            lines.append(f'    as "{target.as_name}"')
         for field in target.fields:
             suffix = field.field_path
             if field.as_name is not None:

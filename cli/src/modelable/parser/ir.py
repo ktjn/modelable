@@ -738,6 +738,9 @@ class MappingTargetBlock(BaseModel):
 
     target: str
     naming: str | None = None
+    # Whole-declaration rename for this target (e.g. a SQL table name), distinct
+    # from a per-field rename in `fields`.
+    as_name: str | None = None
     fields: list[MappingFieldOption] = Field(default_factory=list)
 
 
