@@ -138,6 +138,7 @@ class CompilationRequest:
     package: str | None = None
     overlay_path: Path | None = None
     usage_manifest: bool = False
+    mapping_selection: str | None = None
 
 
 @dataclass(frozen=True)

@@ -166,3 +166,84 @@ def test_merge_scope_layers_rejects_conflicting_peers_in_either_order() -> None:
                     ]
                 ],
             )
+
+
+def test_named_mapping_selection_switches_and_restores_the_original_result() -> None:
+    """Select default/Legacy/a second named representation; switching back restores
+    the original result; unknown selections fail without substituting a mapping (C07, D1/D8)."""
+    from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
+    from modelable.registry.mapping_resolver import MappingSelectionError, explain_target_mapping
+
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+      mapping Legacy @ 3 for Customer @ 1 {
+        json { legalName as "legal_name_legacy" }
+      }
+      mapping Modern @ 1 for Customer @ 1 {
+        json { legalName as "legal_name_modern" }
+      }
+    }
+    """
+    workspace = load_workspace_from_sources(
+        [WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)]
+    )
+    assert workspace.errors == []
+
+    def resolved_name(selection: str | None) -> str:
+        values, _ = explain_target_mapping(
+            workspace.mdl, "customer", "Customer", 1, "json", mapping_selection=selection
+        )["legalName"]
+        return values["name"]
+
+    with pytest.raises(MappingSelectionError, match="selection required"):
+        resolved_name(None)
+
+    first = resolved_name("Legacy")
+    assert first == "legal_name_legacy"
+    assert resolved_name("Modern") == "legal_name_modern"
+    assert resolved_name("Legacy") == first
+
+    with pytest.raises(MappingSelectionError, match="unknown mapping selection"):
+        resolved_name("Ghost")
+
+
+def test_versioned_mapping_name_requires_explicit_version_when_ambiguous() -> None:
+    from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
+    from modelable.registry.mapping_resolver import MappingSelectionError, explain_target_mapping
+
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+      mapping Legacy @ 3 for Customer @ 1 {
+        json { legalName as "v3_name" }
+      }
+      mapping Legacy @ 5 for Customer @ 1 {
+        json { legalName as "v5_name" }
+      }
+    }
+    """
+    workspace = load_workspace_from_sources(
+        [WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)]
+    )
+    assert workspace.errors == []
+
+    with pytest.raises(MappingSelectionError, match="ambiguous"):
+        explain_target_mapping(workspace.mdl, "customer", "Customer", 1, "json", mapping_selection="Legacy")
+
+    values_v3, _ = explain_target_mapping(
+        workspace.mdl, "customer", "Customer", 1, "json", mapping_selection="Legacy@3"
+    )["legalName"]
+    values_v5, _ = explain_target_mapping(
+        workspace.mdl, "customer", "Customer", 1, "json", mapping_selection="Legacy@5"
+    )["legalName"]
+    assert values_v3["name"] == "v3_name"
+    assert values_v5["name"] == "v5_name"

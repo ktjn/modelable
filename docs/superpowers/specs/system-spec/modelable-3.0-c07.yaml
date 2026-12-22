@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./schema.json
+# Seventh implementable slice of the Modelable 3.0 roadmap (C07). Bound to the
+# requester-approved D1/D8 direction in ../modelable-3.0-design.md. Selects one
+# named mapping among several alternatives targeting the same declaration and
+# target, and carries that selection through CompilationRequest to C06's
+# resolver. No CLI --mapping flag yet and no `modelable explain` command yet --
+# nothing in compile.py consumes a selection during emission (T01+), so a flag
+# with no observable effect would violate "no construct without implemented
+# behavior"; explain_target_mapping is the reusable query those will call.
+system: {id: modelable-3.0-c07-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-selection
+    version: "0.1"
+    status: specified
+    description: >-
+      Among several named mappings targeting the same declaration and target
+      (e.g. a default plus Legacy, or two versions sharing one name), select
+      exactly one by Name or Name@version. A single unambiguous candidate
+      auto-selects without an explicit selection. Switching the selection and
+      switching back reproduces the original resolved result. An unknown name,
+      unknown version, or ambiguous bare name fails without substituting a
+      different mapping. CompilationRequest carries the selection through to
+      C06's resolve_field_representation.
+    preconditions: [validate_mapping_references and validate_mapping_options have already run]
+    postconditions:
+      - A target with exactly one named mapping candidate resolves without any selection.
+      - A target with multiple candidates requires an explicit selection; selecting A, then B, then A again reproduces A's original resolved values.
+      - An unknown mapping name, an unknown version, or an ambiguous bare name shared by multiple versions fails (MappingSelectionError) without resolving to any mapping.
+      - CompilationRequest.mapping_selection defaults to None and survives dataclasses.replace staging unchanged.
+    invariants:
+      - Selection is pure; the same inputs always resolve to the same values and provenance.
+      - Workspace load/validate time tolerates an unresolved ambiguous selection (it is valid for alternatives to coexist); only an explicit resolution request raises on ambiguity.
+    failure_modes: [MappingSelectionError]
+components:
+  - id: mapping-selection-unit
+    version: "0.1"
+    status: specified
+    description: C07 named-mapping selection slice ahead of 3.0 G0 implementation.
+    provides: [mapping-selection]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/operations/compilation.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_compilation_service.py
+      - cli/tests/test_overlays.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory selection and resolution; CompilationRequest field addition has no concurrency or persisted state implications."
+requirements:
+  - id: MOD-30-C07-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-selection
+    category: functional
+    criteria:
+      - Selecting a named mapping by exact name resolves its field options; selecting a different named mapping and then the first one again reproduces the first selection's exact result.
+      - A target with exactly one named mapping candidate resolves correctly with no selection argument.
+  - id: MOD-30-C07-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-selection
+    category: semantic
+    criteria:
+      - Two mappings sharing one name at different versions require an explicit Name@version selection; a bare name is rejected as ambiguous.
+      - An unknown mapping name or an unknown version for an existing name fails without resolving to any other mapping.
+  - id: MOD-30-C07-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-selection
+    category: contract
+    criteria:
+      - CompilationRequest.mapping_selection defaults to None and is preserved unchanged through dataclasses.replace staging inside CompilationService.execute_direct.
+  - id: MOD-30-C07-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c07-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the serialization, concurrency, performance, resilience, security and observability verification categories apply to pure in-memory selection; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: no CLI --mapping flag and no modelable explain command exist yet, since nothing in compile.py consumes a selection during emission (T01+); explain_target_mapping only enumerates top-level field paths, not nested object paths, though resolve_field_representation resolves nested paths correctly when given one directly."
+risks:
+  - id: c07-verification-category-gap
+    target: modelable-3.0-c07-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C07-04]
+    waives: verification-category
+    expires: verification
+evidence: []

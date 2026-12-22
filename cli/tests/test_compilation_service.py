@@ -133,6 +133,22 @@ domain platform {
     assert not request.out_dir.exists()
 
 
+def test_compilation_request_carries_an_optional_mapping_selection(tmp_path: Path) -> None:
+    """CompilationRequest.mapping_selection (C07, D8) defaults to None and is additive."""
+    source = write_workspace(tmp_path)
+    plain = request_for(tmp_path, source, "json-schema")
+    assert plain.mapping_selection is None
+
+    selected = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy@3")
+    assert selected.mapping_selection == "Legacy@3"
+
+    staged = dataclasses.replace(selected, out_dir=tmp_path / "staged")
+    assert staged.mapping_selection == "Legacy@3"
+
+    result = CompilationService().execute_direct(selected)
+    assert result.written_paths
+
+
 def test_compile_applies_workspace_relative_sql_overlay(tmp_path: Path) -> None:
     source = write_workspace(tmp_path)
     overlay = tmp_path / "postgres.toml"

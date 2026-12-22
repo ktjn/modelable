@@ -50,6 +50,10 @@ class MappingRepresentationError(ValueError):
     """A mapping requests a `using` representation unsupported for the field's value family."""
 
 
+class MappingSelectionError(ValueError):
+    """An explicit mapping selection is unknown or ambiguous, or one is required but missing (C07, D8)."""
+
+
 def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
     diagnostics: list[Diagnostic] = []
     by_target: dict[tuple[str, str], list[tuple[str, MappingDecl]]] = {}
@@ -149,22 +153,96 @@ def _value_family(field_type: FieldType) -> str | None:
     return None
 
 
+def _named_mapping_candidates(
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+) -> list[MappingDecl]:
+    """Named (declaration-scoped) mappings whose `for` resolves to `candidate` and
+    which carry a block for `target`."""
+    candidates: list[MappingDecl] = []
+    for mapping in domain.mappings:
+        if mapping.for_declaration is None or mapping.for_version is None:
+            continue
+        target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+        if target_domain != candidate.domain_name or target_name != candidate.name:
+            continue
+        if not _matches_declaration(candidate, mapping.for_version, target_domain, target_name):
+            continue
+        if any(block.target == target for block in mapping.targets):
+            candidates.append(mapping)
+    return candidates
+
+
+def _parse_mapping_selector(value: str) -> tuple[str, int | None]:
+    name, separator, version_text = value.partition("@")
+    if not separator:
+        return value, None
+    if not version_text.isdigit():
+        raise MappingSelectionError(f"invalid mapping selector: {value!r}")
+    return name, int(version_text)
+
+
+def select_named_mapping(
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+    *,
+    requested: str | None = None,
+) -> MappingDecl | None:
+    """Select the one named mapping to apply for one target (C07, D1/D8).
+
+    `None` means no named mapping applies (built-in/domain defaults only).
+    With `requested` given (CLI/config selection), only an exact name, or
+    name@version when more than one version of that name targets `candidate`,
+    matches; an unknown name, unknown version or ambiguous bare name fails
+    without substituting a different mapping. With no `requested`, a single
+    candidate auto-selects; two or more require an explicit selection.
+    """
+    candidates = _named_mapping_candidates(domain, candidate, target)
+    subject = f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} target {target!r}"
+    if requested is not None:
+        name, version = _parse_mapping_selector(requested)
+        matches = [
+            mapping
+            for mapping in candidates
+            if mapping.name == name and (version is None or mapping.version == version)
+        ]
+        if not matches:
+            raise MappingSelectionError(f"unknown mapping selection {requested!r} for {subject}")
+        if len(matches) > 1:
+            raise MappingSelectionError(
+                f"mapping selection {requested!r} is ambiguous for {subject}; specify an exact version"
+            )
+        return matches[0]
+    if not candidates:
+        return None
+    if len(candidates) == 1:
+        return candidates[0]
+    names = sorted({mapping.name for mapping in candidates})
+    raise MappingSelectionError(f"multiple named mappings ({', '.join(names)}) target {subject}; selection required")
+
+
 def resolve_field_representation(
     mdl: MdlFile,
     domain: DomainDef,
     candidate: _DeclarationCandidate,
     target: str,
     field_path: str,
+    *,
+    mapping_selection: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, str]]:
-    """Resolve one field's effective name/using for one target (C06, D1).
+    """Resolve one field's effective name/using for one target (C06/C07, D1/D8).
 
     Scope order, broadest to narrowest: built-in default name, then a
-    domain-level unnamed mapping's naming convention, then a declaration-scoped
-    named mapping's explicit per-field ``as``/``using``. Semantic-type and
-    workspace scope have no grammar yet, so only the scopes that exist today
-    are resolved. Raises :class:`MappingOptionConflictError` when two mappings
-    at the same scope disagree, and :class:`MappingRepresentationError` when
-    the resolved ``using`` is unsupported for the field's value family.
+    domain-level unnamed mapping's naming convention, then the selected
+    declaration-scoped named mapping's explicit per-field ``as``/``using``.
+    Semantic-type and workspace scope have no grammar yet, so only the scopes
+    that exist today are resolved. Raises :class:`MappingOptionConflictError`
+    when two mappings at the same scope disagree, :class:`MappingSelectionError`
+    when ``mapping_selection`` is unknown or required but missing/ambiguous,
+    and :class:`MappingRepresentationError` when the resolved ``using`` is
+    unsupported for the field's value family.
     """
     fields = _declaration_fields(candidate.declaration)
     source_name = field_path.rsplit(".", 1)[-1]
@@ -179,15 +257,9 @@ def resolve_field_representation(
     ]
 
     field_layer: list[tuple[Mapping[str, Any], str]] = []
-    for mapping in domain.mappings:
-        if mapping.for_declaration is None or mapping.for_version is None:
-            continue
-        target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
-        if target_domain != candidate.domain_name or target_name != candidate.name:
-            continue
-        if not _matches_declaration(candidate, mapping.for_version, target_domain, target_name):
-            continue
-        for target_block in mapping.targets:
+    selected = select_named_mapping(domain, candidate, target, requested=mapping_selection)
+    if selected is not None:
+        for target_block in selected.targets:
             if target_block.target != target:
                 continue
             for field_option in target_block.fields:
@@ -199,7 +271,7 @@ def resolve_field_representation(
                 if field_option.using is not None:
                     values["using"] = field_option.using
                 if values:
-                    field_layer.append((values, mapping.name))
+                    field_layer.append((values, selected.name))
 
     values, provenance = merge_scope_layers(
         {},
@@ -219,6 +291,45 @@ def resolve_field_representation(
             )
 
     return values, provenance
+
+
+def explain_target_mapping(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, tuple[dict[str, Any], dict[str, str]]]:
+    """Return every top-level field's effective name/using and origin for one target (C07, D8).
+
+    The underlying query for `modelable explain` and the browser (not yet
+    built as a command); resolves exactly as compilation would with the same
+    `mapping_selection`. Only top-level field paths are enumerated; nested
+    object paths resolve correctly through :func:`resolve_field_representation`
+    but are not auto-discovered here.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        raise LookupError(f"unknown domain {domain_name!r}")
+    candidates = [
+        candidate
+        for candidate in _iter_candidates_for_name(
+            mdl, domain_name, decl_name, allowed_kinds=frozenset({"model", "projection"})
+        )
+        if candidate.version_number == version
+    ]
+    if not candidates:
+        raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
+    candidate = candidates[0]
+    fields = _declaration_fields(candidate.declaration)
+    return {
+        field.name: resolve_field_representation(
+            mdl, domain, candidate, target, field.name, mapping_selection=mapping_selection
+        )
+        for field in fields
+    }
 
 
 def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
@@ -247,6 +358,11 @@ def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list
                             resolve_field_representation(
                                 mdl, domain, candidate, target_block.target, field_option.field_path
                             )
+                        except MappingSelectionError:
+                            # Multiple named mappings legitimately coexist as alternatives;
+                            # an explicit selection is only required when actually compiling
+                            # or explaining a specific target (C07), not at load/validate time.
+                            continue
                         except (MappingOptionConflictError, MappingRepresentationError) as error:
                             diagnostics.append(
                                 Diagnostic(code="MAP-002", message=str(error), severity="error", path=path)
