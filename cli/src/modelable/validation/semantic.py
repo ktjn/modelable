@@ -36,6 +36,7 @@ from modelable.parser.ir import (
     SemanticTypeDecl,
     SourceRef,
     UnionType,
+    ValueConstraint,
     WireTargetHint,
 )
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration, resolve_ref_type
@@ -1272,6 +1273,72 @@ def _validate_json_wire_hint(
         )
 
 
+# Modelable's unsized `int` has no declared bit width; every existing emitter
+# (including the default, unhinted Rust mapping) treats it as a signed 64-bit
+# value, so that is the source value domain a `rust.type` override narrows from.
+_UNSIZED_INT_DEFAULT_BOUNDS = _INTEGER_BOUNDS["i64"]
+
+
+def _constrained_value_domain_bounds(
+    default_bounds: tuple[int, int], constraints: list[ValueConstraint]
+) -> tuple[int, int]:
+    """Narrow a default [min, max] value domain by explicit `constraint { min, max }` (D3)."""
+    low, high = default_bounds
+    for constraint in constraints:
+        if (
+            constraint.kind == "min"
+            and isinstance(constraint.value, (int, float))
+            and not isinstance(constraint.value, bool)
+        ):
+            low = max(low, int(constraint.value))
+        elif (
+            constraint.kind == "max"
+            and isinstance(constraint.value, (int, float))
+            and not isinstance(constraint.value, bool)
+        ):
+            high = min(high, int(constraint.value))
+    return low, high
+
+
+def _validate_rust_integer_representation_losslessness(
+    fqn: str,
+    field: FieldDef | ProjectionField,
+    hint: WireTargetHint,
+    path: str | Path | None,
+    *,
+    label: str,
+    field_type: FieldType | None = None,
+) -> list[Diagnostic]:
+    """Reject a `rust.type` override that cannot losslessly hold the field's declared
+    value domain (C09, D3). Never infers a narrower domain from the target: only an
+    explicit `constraint { min, max }` on the field can justify a narrowing override.
+    Scoped to the field's own unsized `int` type, the only kind this hint accepts.
+    """
+    if hint.type not in _INTEGER_BOUNDS:
+        return []
+    if not (isinstance(field, FieldDef) and isinstance(field_type, PrimitiveType) and field_type.kind == "int"):
+        # A projection's direct-mapped field does not carry the source model
+        # field's constraints (no inheritance step exists yet); scoping to
+        # model fields avoids a false "lossy" report where the real
+        # constraint is simply invisible here, at the cost of not yet
+        # catching the same mismatch on a projection's own wire override.
+        return []
+    target_low, target_high = _INTEGER_BOUNDS[hint.type]
+    source_low, source_high = _constrained_value_domain_bounds(_UNSIZED_INT_DEFAULT_BOUNDS, field.constraints)
+    if source_low < target_low or source_high > target_high:
+        return [
+            _diag(
+                "SEM",
+                f"{fqn}: field '{label}' maps to Rust {hint.type}, which cannot represent every value in the "
+                f"declared domain [{source_low}, {source_high}] without loss; add a constraint narrowing the "
+                f"field to fit inside {hint.type}'s range [{target_low}, {target_high}], or choose a wider or "
+                "differently-signed rust.type",
+                path,
+            )
+        ]
+    return []
+
+
 def _validate_rust_wire_hint(
     fqn: str,
     field: FieldDef | ProjectionField,
@@ -1317,6 +1384,9 @@ def _validate_rust_wire_hint(
                 path,
             )
         )
+    diagnostics.extend(
+        _validate_rust_integer_representation_losslessness(fqn, field, hint, path, label=label, field_type=field_type)
+    )
     if hint.case is not None and hint.case not in _VALID_RUST_CASE_VALUES:
         diagnostics.append(
             _diag(

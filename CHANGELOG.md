@@ -22,6 +22,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- A field's `@wire(rust.type: ...)` override to an unsigned or narrower Rust integer type (e.g. `int` → `u64`) is now rejected unless an explicit `constraint { min, max }` proves the field's declared domain actually fits inside the target type's range; evidence is required, never inferred from the target. Previously a signed field could be silently mapped to an unsigned Rust type, losing negative values at the Rust boundary with no diagnostic. The `samples/mvp/customer.mdl` `loyaltyPoints` field, which exhibited exactly this mismatch, no longer overrides the Rust type.
+
 - A projection combining the legacy block source form (`{ from ... }`) with a second inline `from ...` silently kept only the first source and discarded the second. Both now fail to parse with a located `SEM` error naming the conflict, instead of compiling with a silently wrong source (#C02).
 - `CompilationService.preview()` rejected the default `.modelable/enum-numbers.lock` destination as "must not use internal .modelable paths", even though the equivalent `registry-ids.lock` default was explicitly allowed; the two are now treated symmetrically.
 

@@ -87,7 +87,7 @@ Convert TOML representation overlays into MDL mappings. Preserve effective selec
 
 ## D3 — Value domains
 
-Replace `json` with `document` for structured data. Keep logical and fixed-width numeric types. Support `@unique` and composite semantic uniqueness independently of physical indexes. Keep string format constraints semantic. Fail compilation unless target representations preserve the declared value domain. Never infer constraints from a target. The [customer sample](../../../samples/mvp/customer.mdl) maps signed `loyaltyPoints` to Rust `u64`, losing negative values.
+Replace `json` with `document` for structured data. Keep logical and fixed-width numeric types. Support `@unique` and composite semantic uniqueness independently of physical indexes. Keep string format constraints semantic. Fail compilation unless target representations preserve the declared value domain. Never infer constraints from a target. C09 implemented this: `modelable validate` now rejects a model field's `@wire(rust.type: ...)` override to an unsigned or narrower Rust integer type unless an explicit `constraint { min, max }` proves the field's declared domain fits inside the target type's range — evidence must be present, never inferred. The [customer sample](../../../samples/mvp/customer.mdl) used to map signed `loyaltyPoints` to Rust `u64` with no constraint, silently losing negative values; it no longer overrides the Rust type (kept at the default signed `i64`, matching its declared domain) rather than adding a constraint that a different target (markdown, which has no `constraints` capability) could not also honor.
 
 ## D4 — Projection presets and annotations
 
