@@ -29,6 +29,7 @@ domain_item: owner_attr
            | generate_block
            | semantic_decl
            | index_decl
+           | mapping_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -343,6 +344,17 @@ unique_item: "unique" ":" bool_literal
 sort_field: IDENT sort_dir?
 sort_dir: "asc"  -> sd_asc
         | "desc" -> sd_desc
+
+// -- Mappings (3.0 D1: representation separate from semantics) --------------
+mapping_decl: "mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"
+mapping_version: "@" INT
+mapping_for_clause: "for" dotted_ref "@" version_spec
+mapping_target_block: IDENT "{" mapping_item* "}"
+mapping_item: mapping_naming_item | mapping_field_item
+mapping_naming_item: "naming" IDENT
+mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
+mapping_as_clause: "as" ESCAPED_STRING
+mapping_using_clause: "using" IDENT
 
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db

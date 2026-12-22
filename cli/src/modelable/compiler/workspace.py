@@ -52,7 +52,7 @@ from modelable.registry.resolver import (
     resolve_named_declaration,
     validate_references,
 )
-from modelable.validation.deferred_syntax import find_deferred_syntax_diagnostics
+from modelable.validation.deferred_syntax import find_deferred_syntax_diagnostics, find_migration_diagnostics
 from modelable.validation.semantic import (
     _VALID_IDENTIFIER_RE,
     _validate_index_decls_against_evolved_versions,
@@ -155,6 +155,7 @@ def _clone_domain_containers(domain: DomainDef) -> DomainDef:
             "enum_projections": list(domain.enum_projections),
             "index_decls": list(domain.index_decls),
             "model_evolutions": list(domain.model_evolutions),
+            "mappings": list(domain.mappings),
         }
     )
 
@@ -196,8 +197,10 @@ def load_workspace_from_sources(
                 raw_mdl, path=source_location, check_compatibility=True, defer_cross_scope_compat=True
             )
             syntax_diags = find_deferred_syntax_diagnostics(tree, path=source_location)
+            migration_diags = find_migration_diagnostics(tree, path=source_location)
             source_errors.extend(d for d in syntax_diags if d.severity == "error")
             source_warnings = [d for d in syntax_diags if d.severity != "error"]
+            source_warnings.extend(migration_diags)
             cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
             mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
             ws_source = WorkspaceSource(

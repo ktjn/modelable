@@ -725,6 +725,37 @@ class BindingDef(BaseModel):
     field_mappings: list[FieldMapping] = Field(default_factory=list)
 
 
+class MappingFieldOption(BaseModel):
+    """One `as`/`using` override for a dotted field path inside a mapping target block (D1)."""
+
+    field_path: str
+    as_name: str | None = None
+    using: str | None = None
+
+
+class MappingTargetBlock(BaseModel):
+    """One target's options (e.g. `json { ... }`) inside a `mapping` declaration (D1)."""
+
+    target: str
+    naming: str | None = None
+    fields: list[MappingFieldOption] = Field(default_factory=list)
+
+
+class MappingDecl(BaseModel):
+    """A named or unnamed 3.0 mapping declaration, independent of its target's semantics (D1).
+
+    An unnamed mapping (``for_declaration`` is ``None``) carries workspace/domain-wide
+    defaults. A named mapping without ``version`` has no independent version; D5 only
+    requires selecting a version when one was declared.
+    """
+
+    name: str
+    version: int | None = None
+    for_declaration: str | None = None
+    for_version: VersionSpec | None = None
+    targets: list[MappingTargetBlock] = Field(default_factory=list)
+
+
 class DomainDef(BaseModel):
     name: str
     owner: str | None = None
@@ -739,6 +770,7 @@ class DomainDef(BaseModel):
     enum_projections: list[EnumProjectionDecl] = Field(default_factory=list)
     index_decls: list[IndexDecl] = Field(default_factory=list)
     model_evolutions: list[ModelEvolutionDecl] = Field(default_factory=list)
+    mappings: list[MappingDecl] = Field(default_factory=list)
 
 
 class PackageConfig(BaseModel):

@@ -8,9 +8,16 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `modelable validate`/`compile` now warn (`MIGRATE`, non-blocking) with a source location on inline `@wire(...)`, `@custom(...)`, an inline `generate {}` block, or a `reserved protobuf {}` block — each is removed in Modelable 3.0 (see [the 3.0 design](docs/superpowers/specs/modelable-3.0-design.md)). Ordinary models with none of these constructs get no new warning, and generated output and 2.x identities are unchanged.
+- `modelable migrate --prepare --target <target>...` captures a `modelable.migration-manifest/v1` document under `.modelable/migration/manifest.json` ahead of a 3.0 upgrade: compiler revision, source/config/overlay fingerprints, target selections, dependency lock hashes, resolved semantic signatures, representation names, artifact fingerprints, Protobuf assignments and registry identities. Read-only: it previews each target (no destination or registry writes) and writes the manifest atomically. `--preview`/`--apply` are not implemented yet.
+- New (parse-only) `mapping` declaration inside `domain {}`: a named, optionally versioned mapping bound to a target declaration (`mapping Legacy @ 3 for customer.Customer @ 1 { json { id as "customer_id" } }`), or an unnamed default (`mapping defaults { json { naming snake_case } }`). Supports `naming`, `as` (rename) and `using` (representation) per field, including combined overrides. Round-trips through `render_mdl`. Not yet resolved against its target or consumed by any emitter — that lands with C04 onward.
+
 ### Changed
 
 ### Fixed
+
+- A projection combining the legacy block source form (`{ from ... }`) with a second inline `from ...` silently kept only the first source and discarded the second. Both now fail to parse with a located `SEM` error naming the conflict, instead of compiling with a silently wrong source (#C02).
+- `CompilationService.preview()` rejected the default `.modelable/enum-numbers.lock` destination as "must not use internal .modelable paths", even though the equivalent `registry-ids.lock` default was explicitly allowed; the two are now treated symmetrically.
 
 ## [2.2.0] - 2026-12-16
 

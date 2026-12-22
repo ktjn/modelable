@@ -43,6 +43,9 @@ from modelable.parser.ir import (
     GenerateTarget,
     IndexDecl,
     JoinRef,
+    MappingDecl,
+    MappingFieldOption,
+    MappingTargetBlock,
     MapType,
     MdlFile,
     ModelEvolutionDecl,
@@ -189,6 +192,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         enum_projections: list[EnumProjectionDecl] = []
         index_decls: list[IndexDecl] = []
         model_evolutions: list[ModelEvolutionDecl] = []
+        mappings: list[MappingDecl] = []
 
         for tag, value in [item for item in items[1:] if isinstance(item, tuple)]:
             if tag == "owner":
@@ -217,6 +221,8 @@ class MdlTransformer(Transformer[list[object], Any]):
                 index_decls.append(value)
             elif tag == "model_evolution":
                 model_evolutions.append(value)
+            elif tag == "mapping":
+                mappings.append(value)
 
         return DomainDef(
             name=name,
@@ -232,6 +238,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             enum_projections=enum_projections,
             index_decls=index_decls,
             model_evolutions=model_evolutions,
+            mappings=mappings,
         )
 
     def domain_name(self, items: list[object]) -> str:
@@ -485,6 +492,70 @@ class MdlTransformer(Transformer[list[object], Any]):
             "index",
             IndexDecl(model=model, version=version, primary=primary, secondary=secondary),
         )
+
+    def mapping_decl(self, items: list[object]) -> tuple[str, MappingDecl]:
+        name = str(items[0])
+        version: int | None = None
+        for_declaration: str | None = None
+        for_version: object | None = None
+        targets: list[MappingTargetBlock] = []
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "mapping_version":
+                version = cast(int, item[1])
+            elif isinstance(item, tuple) and item[0] == "mapping_for":
+                _, for_declaration, for_version = item
+            elif isinstance(item, MappingTargetBlock):
+                targets.append(item)
+        return (
+            "mapping",
+            MappingDecl(
+                name=name,
+                version=version,
+                for_declaration=for_declaration,
+                for_version=for_version,  # type: ignore[arg-type]
+                targets=targets,
+            ),
+        )
+
+    def mapping_version(self, items: list[object]) -> tuple[str, int]:
+        return ("mapping_version", int(cast(int | str, items[0])))
+
+    def mapping_for_clause(self, items: list[object]) -> tuple[str, str, object]:
+        return ("mapping_for", str(items[0]), items[1])
+
+    def mapping_target_block(self, items: list[object]) -> MappingTargetBlock:
+        target = str(items[0])
+        naming: str | None = None
+        fields: list[MappingFieldOption] = []
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "naming":
+                naming = cast(str, item[1])
+            elif isinstance(item, MappingFieldOption):
+                fields.append(item)
+        return MappingTargetBlock(target=target, naming=naming, fields=fields)
+
+    def mapping_item(self, items: list[object]) -> object:
+        return items[0]
+
+    def mapping_naming_item(self, items: list[object]) -> tuple[str, str]:
+        return ("naming", str(items[0]))
+
+    def mapping_field_item(self, items: list[object]) -> MappingFieldOption:
+        field_path = str(items[0])
+        as_name: str | None = None
+        using: str | None = None
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "mapping_as":
+                as_name = cast(str, item[1])
+            elif isinstance(item, tuple) and item[0] == "mapping_using":
+                using = cast(str, item[1])
+        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using)
+
+    def mapping_as_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_as", _str(items[0]))
+
+    def mapping_using_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_using", str(items[0]))
 
     def fi_ident(self, items: list[object]) -> Token:
         return items[0]  # type: ignore[return-value]

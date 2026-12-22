@@ -132,6 +132,8 @@ uv run --project cli python tools/system-spec/reference-implementation/metamodel
 
 ### Feature handoffs and scope
 
+[modelable-3.0-c01.yaml](modelable-3.0-c01.yaml) binds the first implementable Modelable 3.0 slice (C01 migration diagnostics, C01a prepare-manifest) to requirement IDs `MOD-30-C01-*`/`MOD-30-C01A-*`, per the [3.0 design](../modelable-3.0-design.md#g0-review-resolutions-approved-2026-12-22) and [roadmap G0 section](../../plans/modelable-3.0-roadmap.md#g0--specification-approval-pending). Validated at `inventory`, `architecture` and `verification` stages. Remaining 3.0 PRs still need the same binding before their implementation starts.
+
 Follow [FEATURE.md](../../../../tools/system-spec/FEATURE.md) for changes to the existing specification. Run stage/artifact validation separately from diagnostic commands. The current compilation unit remains one consistency boundary, with assembly tests declared as `test_scope: integration`; unmodeled transitive providers remain discovery work.
 
 ```powershell

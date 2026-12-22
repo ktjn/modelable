@@ -46,6 +46,7 @@ domain_item: owner_attr
            | generate_block
            | semantic_decl
            | index_decl
+           | mapping_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -361,6 +362,17 @@ sort_field: IDENT sort_dir?
 sort_dir: "asc"  -> sd_asc
         | "desc" -> sd_desc
 
+// -- Mappings (3.0 D1: representation separate from semantics) --------------
+mapping_decl: "mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"
+mapping_version: "@" INT
+mapping_for_clause: "for" dotted_ref "@" version_spec
+mapping_target_block: IDENT "{" mapping_item* "}"
+mapping_item: mapping_naming_item | mapping_field_item
+mapping_naming_item: "naming" IDENT
+mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
+mapping_as_clause: "as" ESCAPED_STRING
+mapping_using_clause: "using" IDENT
+
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db
                     | "request" -> apk_request
@@ -452,7 +464,7 @@ Alphabetical listing of every named rule and its production.
 | `decimal_type` | `"decimal" "(" INT "," INT ")"` |
 | `desc_attr` | `"description" ":" ESCAPED_STRING` |
 | `domain_decl` | `"domain" domain_name "{" domain_item* "}"` |
-| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| api_decl \| generate_block \| semantic_decl \| index_decl` |
+| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl` |
 | `domain_name` | `IDENT \| ESCAPED_STRING` |
 | `dotted_ref` | `IDENT ("." IDENT)*` |
 | `entity_grant` | `"entity" principal permission_list` |
@@ -481,6 +493,15 @@ Alphabetical listing of every named rule and its production.
 | `join_prefix` | `"join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION \| join_modifier "join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION` |
 | `key_item` | `"key" ":" "[" IDENT ("," IDENT)* "]"` |
 | `map_type` | `"map" "<" type_expr "," type_expr ">"` |
+| `mapping_as_clause` | `"as" ESCAPED_STRING` |
+| `mapping_decl` | `"mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"` |
+| `mapping_field_item` | `dotted_ref mapping_as_clause? mapping_using_clause?` |
+| `mapping_for_clause` | `"for" dotted_ref "@" version_spec` |
+| `mapping_item` | `mapping_naming_item \| mapping_field_item` |
+| `mapping_naming_item` | `"naming" IDENT` |
+| `mapping_target_block` | `IDENT "{" mapping_item* "}"` |
+| `mapping_using_clause` | `"using" IDENT` |
+| `mapping_version` | `"@" INT` |
 | `materialisation_block` | `"materialisation" "{" materialisation_item* "}"` |
 | `materialisation_item` | `IDENT ":" EXPRESSION` |
 | `method_clause` | `"method" ":" http_method` |

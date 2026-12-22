@@ -854,6 +854,7 @@ def _build_file_previews(
             and not (
                 destination == layout.registry
                 or destination == layout.registry_ids
+                or destination == layout.enum_numbers
                 or relative.parts[:2] == (".modelable", "plans")
             ),
         )

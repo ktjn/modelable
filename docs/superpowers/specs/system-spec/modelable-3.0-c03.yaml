@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=./schema.json
+# Third implementable slice of the Modelable 3.0 roadmap (C03, grammar/IR/render only).
+# Bound to the requester-approved D1 direction in ../modelable-3.0-design.md. Scope is
+# deliberately narrow: parse, collect and round-trip a named/versioned/unnamed `mapping`
+# declaration with `as`/`using`/`naming` options. No resolution against its target (C04),
+# no conflict checking (C06), no emitter consumption (T01+), no `document` type or
+# composite uniqueness (left for a dedicated follow-up slice; see roadmap notes).
+system: {id: modelable-3.0-c03-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-declaration-parsing
+    version: "0.1"
+    status: specified
+    description: >-
+      A named, optionally versioned `mapping` declaration bound to a target
+      declaration via `for <dotted-ref> @ <version>`, or an unnamed mapping with
+      no `for` clause, parses inside `domain {}`. Each target block (e.g. `json
+      { ... }`) carries an optional `naming` convention and per-field `as`
+      (rename) / `using` (representation) options, including combined overrides.
+    preconditions: [workspace or standalone text parsed via parse_text_to_ir]
+    postconditions:
+      - A named/versioned mapping with a `for` target and combined `as`/`using` field overrides parses into a MappingDecl with matching name, version, for_declaration, for_version and per-target fields.
+      - An unnamed mapping with no `for` clause and only a `naming` convention parses with for_declaration/for_version None.
+      - render_mdl(parse_text_to_ir(text)) reparses to an identical MappingDecl, and rendering the reparsed tree again yields byte-identical text.
+    invariants:
+      - Existing keyword-like field/annotation parsing elsewhere in the grammar is unaffected (regression via the full suite).
+      - No entity, projection or semantic declaration changes meaning; mapping is additive grammar only.
+    failure_modes: [ParseError]
+components:
+  - id: mapping-declaration-unit
+    version: "0.1"
+    status: specified
+    description: C03 mapping-declaration grammar/IR/transformer/render slice ahead of 3.0 G0 implementation.
+    provides: [mapping-declaration-parsing]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/scripts/render_language_grammar.py
+      - cli/scripts/render_editor_grammars.py
+      - docs/grammar.md
+      - vscode/syntaxes/modelable.tmLanguage.json
+      - web/src/language/monaco-providers.ts
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_workspace.py
+      - cli/tests/test_diagnostics.py
+      - cli/tests/test_grammar_doc_sync.py
+      - cli/tests/test_editor_grammar_sync.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure grammar/IR/transform/render additions with no concurrency, persisted state or protocol surface."
+requirements:
+  - id: MOD-30-C03-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-declaration-parsing
+    category: functional
+    criteria:
+      - A named, versioned mapping with a `for <target> @ <version>` clause and a target block combining `naming`, `as` and `using` per field parses into the expected MappingDecl/MappingTargetBlock/MappingFieldOption structure.
+      - An unnamed mapping with no `for` clause parses with for_declaration and for_version both None.
+  - id: MOD-30-C03-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-declaration-parsing
+    category: semantic
+    criteria:
+      - Rendering a parsed mapping and reparsing it yields an identical MappingDecl, and rendering that reparsed result again yields byte-identical text (parse-render-parse stability).
+      - The full `cli/` test suite passes unchanged, confirming existing keyword-like identifiers and declarations are unaffected.
+  - id: MOD-30-C03-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c03-slice
+    category: functional
+    criteria:
+      - Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a pure grammar/IR/render addition with no resolution or emission; add requirements and evidence for any that do.
+      - "Record as an explicit follow-up: document value type, single/composite @unique, resolution of for_declaration against workspace declarations (C04), conflict checking (C06) and emitter consumption (T01+) are not yet implemented."
+risks:
+  - id: c03-verification-category-gap
+    target: modelable-3.0-c03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C03-03]
+    waives: verification-category
+    expires: verification
+evidence: []

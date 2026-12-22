@@ -38,6 +38,7 @@ from modelable.parser.ir import (
     FixedBinaryType,
     GenerateTarget,
     IndexDecl,
+    MappingDecl,
     MapType,
     MdlFile,
     ModelEvolutionDecl,
@@ -243,6 +244,12 @@ def _render_domain(domain: DomainDef) -> list[str]:
         if has_body:
             lines.append("")
         lines.extend(_indent(_render_generate_block(domain.generate_targets), 2))
+        has_body = True
+    if domain.mappings:
+        if has_body:
+            lines.append("")
+        for mapping in domain.mappings:
+            lines.extend(_indent(_render_mapping(mapping), 2))
     lines.append("}")
     return lines
 
@@ -447,6 +454,29 @@ def _render_enum_projection(declaration: EnumProjectionDecl) -> list[str]:
     )
     members = ", ".join(declaration.selected)
     return [f"{header} {declaration.selection_kind}({members})"]
+
+
+def _render_mapping(declaration: MappingDecl) -> list[str]:
+    header = f"mapping {declaration.name}"
+    if declaration.version is not None:
+        header += f" @ {declaration.version}"
+    if declaration.for_declaration is not None and declaration.for_version is not None:
+        header += f" for {declaration.for_declaration} @ {_render_version_spec(declaration.for_version)}"
+    lines = [f"{header} {{"]
+    for target in declaration.targets:
+        lines.append(f"  {target.target} {{")
+        if target.naming is not None:
+            lines.append(f"    naming {target.naming}")
+        for field in target.fields:
+            suffix = field.field_path
+            if field.as_name is not None:
+                suffix += f' as "{field.as_name}"'
+            if field.using is not None:
+                suffix += f" using {field.using}"
+            lines.append(f"    {suffix}")
+        lines.append("  }")
+    lines.append("}")
+    return lines
 
 
 def _render_index(declaration: IndexDecl) -> list[str]:

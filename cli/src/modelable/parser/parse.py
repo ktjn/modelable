@@ -16,6 +16,7 @@ def _parser() -> Lark:
     return Lark(
         grammar_path.read_text(encoding="utf-8"),
         parser="lalr",
+        propagate_positions=True,
     )
 
 
@@ -76,7 +77,19 @@ def parse_text_to_ir_with_tree(text: str, path: str | Path | None = None) -> tup
     contracts come only from
     :func:`modelable.compiler.workspace.load_workspace_from_sources`.
     """
+    from modelable.validation.deferred_syntax import find_duplicate_projection_source_diagnostics
+
     tree = parse_text(text)
+    duplicate_source_diags = find_duplicate_projection_source_diagnostics(tree, path=str(path) if path else "<text>")
+    if duplicate_source_diags:
+        first = duplicate_source_diags[0]
+        raise ParseError(
+            first.message,
+            line=first.line,
+            column=first.column,
+            end_line=first.end_line,
+            end_column=first.end_column,
+        )
     try:
         return MdlTransformer().transform(tree), tree
     except ValueError as exc:

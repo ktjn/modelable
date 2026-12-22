@@ -48,6 +48,92 @@ _TOP_LEVEL_PROJECTION_MESSAGE = (
 )
 
 
+_DUPLICATE_PROJECTION_SOURCE_MESSAGE = (
+    "a projection combining the block source form (`{ from ... }`) with an inline `from ...` "
+    "has two sources; only the first was silently kept. Use exactly one source form."
+)
+
+
+_MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
+    "ann_wire": (
+        "inline `@wire(...)` is removed in Modelable 3.0; representation options move to an "
+        "independent MDL `mapping` declaration (`as`/`using`). Preserved by `modelable migrate` "
+        "as an explicit override where the 3.0 default would differ."
+    ),
+    "ann_custom": (
+        "`@custom(...)` is removed in Modelable 3.0; convert the payload to a typed facet "
+        "(see `modelable.facets/v1`) or it is rejected with its source location."
+    ),
+    "generate_block": (
+        "an inline `generate {}` block is removed in Modelable 3.0; target selection and output "
+        "paths move entirely to `[generate]` in `modelable.toml`."
+    ),
+    "reservation_block": (
+        "`reserved protobuf {}` is removed in Modelable 3.0; reservations move to a "
+        "version-controlled Protobuf field-number lockfile, allocated per mapping."
+    ),
+}
+
+
+def _migration_location(node: Tree[Any]) -> tuple[int | None, int | None, int | None, int | None]:
+    meta = node.meta
+    if meta.empty:
+        return None, None, None, None
+    return meta.line, meta.column, meta.end_line, meta.end_column
+
+
+def find_migration_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
+    """Diagnose 2.x constructs that Modelable 3.0 removes or replaces (D1-D9).
+
+    Distinct from :func:`find_deferred_syntax_diagnostics`: these constructs are
+    fully implemented in 2.x today and only retire at the 3.0 language boundary.
+    """
+    diagnostics: list[Diagnostic] = []
+    for rule_name, message in _MIGRATION_RETIRED_MESSAGES.items():
+        for node in tree.find_data(rule_name):
+            line, column, end_line, end_column = _migration_location(node)
+            diagnostics.append(
+                Diagnostic(
+                    code="MIGRATE",
+                    message=message,
+                    severity="warning",
+                    path=path,
+                    line=line,
+                    column=column,
+                    end_line=end_line,
+                    end_column=end_column,
+                )
+            )
+    return diagnostics
+
+
+def find_duplicate_projection_source_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
+    """Reject a projection declaring both a block source and an inline ``from`` (C02).
+
+    Must run on the raw syntax tree, before ``MdlTransformer.projection_decl``
+    picks the first matching source and silently discards the second.
+    """
+    diagnostics: list[Diagnostic] = []
+    for node in tree.find_data("projection_decl"):
+        has_block = any(isinstance(child, Tree) and child.data == "projection_source_block" for child in node.children)
+        has_inline = any(isinstance(child, Tree) and child.data == "source_clause" for child in node.children)
+        if has_block and has_inline:
+            line, column, end_line, end_column = _migration_location(node)
+            diagnostics.append(
+                Diagnostic(
+                    code="SEM",
+                    message=_DUPLICATE_PROJECTION_SOURCE_MESSAGE,
+                    severity="error",
+                    path=path,
+                    line=line,
+                    column=column,
+                    end_line=end_line,
+                    end_column=end_column,
+                )
+            )
+    return diagnostics
+
+
 def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
     """Diagnose grammar constructs that parse successfully but are discarded before IR."""
     diagnostics = [

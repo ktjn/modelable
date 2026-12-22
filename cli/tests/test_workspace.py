@@ -3,12 +3,14 @@ from pathlib import Path
 
 import pytest
 
+from modelable.compiler.render import render_mdl
 from modelable.compiler.workspace import (
     WorkspaceDocumentSource,
     discover_mdl_files,
     load_workspace,
     load_workspace_from_sources,
 )
+from modelable.parser.parse import parse_text_to_ir
 
 
 def _write_model(path: Path, domain: str, model: str) -> None:
@@ -472,6 +474,92 @@ binding cart-codec {
     workspace = load_workspace(tmp_path)
 
     assert not [w for w in workspace.warnings if w.code == "POSTCARD"]
+
+
+def test_named_versioned_mapping_with_as_and_using_parses():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          id as "customer_id"
+          createdAt as "joined_at" using epochMicros
+        }
+      }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    domain = mdl.domains[0]
+    assert len(domain.mappings) == 1
+    mapping = domain.mappings[0]
+    assert mapping.name == "Legacy"
+    assert mapping.version == 3
+    assert mapping.for_declaration == "customer.Customer"
+    assert mapping.for_version.kind == "exact"
+    assert mapping.for_version.version == 1
+    assert len(mapping.targets) == 1
+    target = mapping.targets[0]
+    assert target.target == "json"
+    assert target.naming is None
+    assert [f.field_path for f in target.fields] == ["id", "createdAt"]
+    assert target.fields[0].as_name == "customer_id"
+    assert target.fields[0].using is None
+    assert target.fields[1].as_name == "joined_at"
+    assert target.fields[1].using == "epochMicros"
+
+
+def test_unnamed_default_mapping_with_naming_parses():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping defaults {
+        json {
+          naming snake_case
+        }
+      }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    mapping = mdl.domains[0].mappings[0]
+    assert mapping.name == "defaults"
+    assert mapping.version is None
+    assert mapping.for_declaration is None
+    assert mapping.for_version is None
+    assert mapping.targets[0].naming == "snake_case"
+    assert mapping.targets[0].fields == []
+
+
+def test_mapping_round_trips_through_render_and_reparse():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          naming snake_case
+          id as "customer_id"
+          createdAt as "joined_at" using epochMicros
+        }
+      }
+    }
+    """
+    first = parse_text_to_ir(text)
+    rendered = render_mdl(first)
+    second = parse_text_to_ir(rendered)
+
+    assert first.domains[0].mappings == second.domains[0].mappings
+    # Reproducible: rendering the reparsed tree again yields the same text.
+    assert rendered == render_mdl(second)
 
 
 def test_load_workspace_postcard_warning_resolves_indirect_connector_binding(tmp_path):

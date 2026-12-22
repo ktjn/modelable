@@ -50,3 +50,146 @@ def test_no_deferred_syntax_produces_no_workspace_warnings():
 
     assert workspace.warnings == []
     assert workspace.sources[0].warnings == []
+
+
+def test_inline_wire_annotation_produces_migration_warning_with_location():
+    source = WorkspaceDocumentSource(
+        path=Path("orders.mdl"),
+        uri="file:///orders.mdl",
+        text="""
+        domain orders {
+          owner: "test-team"
+          @wire(json.fieldCase: "snake_case")
+          entity Order @ 1 (additive) {
+            @key orderId: uuid
+            status: string
+          }
+        }
+        """,
+    )
+
+    workspace = load_workspace_from_sources([source])
+
+    assert workspace.errors == []
+    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
+    assert len(migrate_warnings) == 1
+    assert migrate_warnings[0].severity == "warning"
+    assert "@wire" in migrate_warnings[0].message
+    assert "3.0" in migrate_warnings[0].message
+    assert migrate_warnings[0].line is not None
+
+
+def test_generate_block_produces_migration_warning():
+    source = WorkspaceDocumentSource(
+        path=Path("orders.mdl"),
+        uri="file:///orders.mdl",
+        text="""
+        domain orders {
+          owner: "test-team"
+          generate {
+            typescript
+          }
+          entity Order @ 1 (additive) {
+            @key orderId: uuid
+          }
+        }
+        """,
+    )
+
+    workspace = load_workspace_from_sources([source])
+
+    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
+    assert len(migrate_warnings) == 1
+    assert "generate" in migrate_warnings[0].message
+    assert "[generate]" in migrate_warnings[0].message
+
+
+def test_custom_annotation_produces_migration_warning():
+    source = WorkspaceDocumentSource(
+        path=Path("orders.mdl"),
+        uri="file:///orders.mdl",
+        text="""
+        domain orders {
+          owner: "test-team"
+          entity Order @ 1 (additive) {
+            @key orderId: uuid
+            @custom("legacy")
+            note: string
+          }
+        }
+        """,
+    )
+
+    workspace = load_workspace_from_sources([source])
+
+    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
+    assert len(migrate_warnings) == 1
+    assert "@custom" in migrate_warnings[0].message
+    assert "facet" in migrate_warnings[0].message
+
+
+def test_reservation_block_produces_migration_warning():
+    source = WorkspaceDocumentSource(
+        path=Path("orders.mdl"),
+        uri="file:///orders.mdl",
+        text="""
+        domain orders {
+          owner: "test-team"
+          entity Order @ 1 (additive) {
+            @key orderId: uuid
+            reserved protobuf {
+              numbers: [1, 2]
+            }
+          }
+        }
+        """,
+    )
+
+    workspace = load_workspace_from_sources([source])
+
+    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
+    assert len(migrate_warnings) == 1
+    assert "reserved protobuf" in migrate_warnings[0].message
+
+
+def test_ordinary_model_produces_no_migration_warnings():
+    source = WorkspaceDocumentSource(
+        path=Path("orders.mdl"),
+        uri="file:///orders.mdl",
+        text="""
+        domain orders {
+          owner: "test-team"
+          entity Order @ 1 (additive) {
+            @key orderId: uuid
+          }
+        }
+        """,
+    )
+
+    workspace = load_workspace_from_sources([source])
+
+    assert [w for w in workspace.warnings if w.code == "MIGRATE"] == []
+
+
+def test_migration_warning_survives_cached_source_reload():
+    text = """
+    domain orders {
+      owner: "test-team"
+      @wire(json.fieldCase: "snake_case")
+      entity Order @ 1 (additive) {
+        @key orderId: uuid
+        status: string
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("orders.mdl"), uri="file:///orders.mdl", text=text)
+
+    cold = load_workspace_from_sources([source])
+    cold_migrate = [w for w in cold.warnings if w.code == "MIGRATE"]
+    assert len(cold_migrate) == 1
+
+    cached_sources = {cold.sources[0].uri: cold.sources[0]}
+    warm = load_workspace_from_sources([source], cached_sources=cached_sources)
+    warm_migrate = [w for w in warm.warnings if w.code == "MIGRATE"]
+
+    assert warm_migrate == cold_migrate
