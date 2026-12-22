@@ -1261,3 +1261,24 @@ domain orders {
     v1_index = rendered.index("Order @ 1")
     v2_index = rendered.index("Order @ 2")
     assert v1_index < v2_index
+
+
+def test_semantic_mdl_reflects_model_evolution_expansion():
+    """semantic_mdl is a snapshot taken after _expand_model_evolutions (C05)."""
+    source = """
+domain orders {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+  }
+  entity Order @ 2 (additive) evolves @ 1 {
+    add note?: string
+  }
+}
+""".strip()
+    workspace = load_workspace_from_sources(
+        [WorkspaceDocumentSource(path=None, uri="inmemory:///orders.mdl", text=source)]
+    )
+    assert workspace.errors == []
+    evolved = next(v for v in workspace.semantic_mdl.domains[0].models["Order"] if v.version == 2)
+    assert {f.name for f in evolved.fields} == {"orderId", "note"}

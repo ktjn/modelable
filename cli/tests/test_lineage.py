@@ -89,6 +89,30 @@ def test_computed_mapping_stores_expression():
     assert "c.status" in by_name["isActive"].expression
 
 
+def test_lineage_is_unaffected_by_an_unrelated_mapping_declaration() -> None:
+    """A 3.0 `mapping` is a sibling declaration; it must not change semantic lineage (C05, D1)."""
+    with_mapping = _MDL.replace(
+        "  }\n}\ndomain billing {",
+        '  }\n  mapping Legacy for Customer @ 1 {\n    json { legalName as "legal_name" }\n  }\n}\ndomain billing {',
+    )
+    assert with_mapping != _MDL
+
+    without_ws = _load_ws(_MDL)
+    with_ws = _load_ws(with_mapping)
+    assert without_ws.errors == []
+    assert with_ws.errors == []
+
+    without_pv = without_ws.mdl.domains[1].projections["BillingCustomer"][0]
+    with_pv = with_ws.mdl.domains[1].projections["BillingCustomer"][0]
+    without_lineage = build_projection_lineage("billing", "BillingCustomer", without_pv, without_ws.mdl)
+    with_lineage = build_projection_lineage("billing", "BillingCustomer", with_pv, with_ws.mdl)
+    assert without_lineage == with_lineage
+
+    without_fields = without_ws.mdl.domains[0].models["Customer"][0].fields
+    with_fields = with_ws.mdl.domains[0].models["Customer"][0].fields
+    assert without_fields == with_fields
+
+
 def test_projection_lineage_resolves_through_projection_sources() -> None:
     fixture = Path(__file__).parent / "fixtures" / "materialized_projection_chain.mdl"
     mdl = parse_text_to_ir(fixture.read_text(encoding="utf-8"))

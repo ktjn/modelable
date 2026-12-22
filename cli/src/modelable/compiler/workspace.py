@@ -84,6 +84,11 @@ class Workspace:
     warnings: list[Diagnostic] = field(default_factory=list)
     facets: tuple[Facet, ...] = ()
     facet_registry: FacetRegistry | None = None
+    # Model-evolution-expanded domains captured before _apply_semantic_json_wire
+    # mutates mdl (C05, D5): 2.x wire lowering never reaches this view. Taken
+    # before auto-projection/enum-projection/pick-omit expansion, so projection
+    # field lists here reflect only what was authored, not expanded selections.
+    semantic_mdl: MdlFile = field(default_factory=MdlFile)
 
 
 @dataclass(frozen=True)
@@ -251,6 +256,20 @@ def load_workspace_from_sources(
 
     errors.extend(validate_mapping_references(merged))
 
+    # _apply_semantic_json_wire only ever mutates a model's fields when the
+    # workspace declares a semantic type carrying @wire(json: "number") (or an
+    # alias chain reaching one); skip the protective clone entirely when none
+    # exist, which is the common case and matters at 10k+ declarations.
+    if _workspace_may_need_semantic_json_wire_lowering(merged):
+        # Shallow-clone the containers _apply_semantic_json_wire replaces by
+        # reassignment, so semantic_mdl keeps pointing at the pre-mutation
+        # objects without deep-copying the whole tree on every load.
+        semantic_mdl = merged.model_copy(
+            update={"domains": [_clone_domain_containers(domain) for domain in merged.domains]}
+        )
+    else:
+        semantic_mdl = merged
+
     errors.extend(_apply_semantic_json_wire(merged))
 
     if config is not None:
@@ -300,11 +319,26 @@ def load_workspace_from_sources(
             warnings=warnings,
             facets=facets,
             facet_registry=facet_registry,
+            semantic_mdl=semantic_mdl,
         )
     )
 
 
 _SEMANTIC_JSON_NUMBER_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
+
+
+def _workspace_may_need_semantic_json_wire_lowering(merged: MdlFile) -> bool:
+    """Cheap upper-bound check: could any field end up with a lowered @wire(json) hint?
+
+    Scans only semantic type declarations (typically far fewer than model/field
+    counts), not every field, so the common zero-semantic-type workspace pays
+    nothing before ``_apply_semantic_json_wire`` proves it unconditionally.
+    """
+    return any(
+        declaration.wire_targets().get("json") is not None or isinstance(declaration.underlying, NamedType)
+        for domain in merged.domains
+        for declaration in domain.semantic_types
+    )
 
 
 def _semantic_json_number(merged: MdlFile, domain_name: str, name: str) -> bool:

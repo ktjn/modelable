@@ -86,3 +86,37 @@ def test_versioned_enum_additions_are_accepted(tmp_path: Path) -> None:
     )
     workspace = load_workspace(source)
     assert not workspace.errors
+
+
+def test_constraints_unaffected_by_a_mapping_targeting_the_same_model(tmp_path: Path) -> None:
+    """A 3.0 mapping carries only representation options; it must not change constraint semantics (C05, D3)."""
+    without_source = tmp_path / "without" / "customer.mdl"
+    without_source.parent.mkdir()
+    without_text = """domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key
+    customerId: uuid
+    age: int constraint { min: 0, max: 150 }
+  }
+}"""
+    without_source.write_text(without_text, encoding="utf-8")
+
+    with_source = tmp_path / "with" / "customer.mdl"
+    with_source.parent.mkdir()
+    with_source.write_text(
+        without_text.replace(
+            "  }\n}",
+            '  }\n  mapping Legacy for Customer @ 1 {\n    json { age as "customer_age" }\n  }\n}',
+        ),
+        encoding="utf-8",
+    )
+
+    without_ws = load_workspace(without_source)
+    with_ws = load_workspace(with_source)
+    assert without_ws.errors == []
+    assert with_ws.errors == []
+    without_fields = without_ws.mdl.domains[0].models["Customer"][0].fields
+    with_fields = with_ws.mdl.domains[0].models["Customer"][0].fields
+    assert without_fields == with_fields
+    assert without_ws.semantic_mdl.domains[0].models["Customer"][0].fields == with_fields
