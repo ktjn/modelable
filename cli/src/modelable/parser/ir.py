@@ -609,6 +609,19 @@ class AutoProjectionDecl(BaseModel):
     targets: list[AutoProjectionTarget]
 
 
+class ProjectionPresetDecl(BaseModel):
+    """`projections for Model @ N { request ... reply ... event ... }`
+    (Modelable 3.0, D4): the request/reply/event presets, independent of the
+    retired `db` preset (moved to storage mappings) and the retired `auto
+    projections` spelling. Reuses AutoProjectionTarget's shape -- only
+    request/reply/event are reachable through this grammar entry point;
+    `db` is a parse error here, not merely a convention."""
+
+    model: str
+    version: int
+    targets: list[AutoProjectionTarget]
+
+
 class ApiResponse(BaseModel):
     status_code: int
     projection: str
@@ -767,6 +780,7 @@ class DomainDef(BaseModel):
     models: dict[str, list[ModelVersion]] = Field(default_factory=dict)
     projections: dict[str, list[ProjectionVersion]] = Field(default_factory=dict)
     auto_projections: list[AutoProjectionDecl] = Field(default_factory=list)
+    projection_presets: list[ProjectionPresetDecl] = Field(default_factory=list)
     apis: list[ApiDecl] = Field(default_factory=list)
     generate_targets: list[GenerateTarget] = Field(default_factory=list)
     semantic_types: list[SemanticTypeDecl] = Field(default_factory=list)

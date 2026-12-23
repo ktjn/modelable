@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=./schema.json
+# C03a of the Modelable 3.0 roadmap, bound after C15 (skipped in original
+# slice order). Bound to the requester-approved D4/D7 direction in
+# ../modelable-3.0-design.md. A narrow first cut, mirroring C03's own
+# "narrow first cut" scoping: adds only the new `projections for` preset
+# grammar/IR/expansion/render path. ownership/access as independent
+# declaration-scoped blocks, storage mappings with indexes/db settings,
+# `@generated` replacing `@server`, typed facets replacing `@custom`, and
+# explicit rejection of subscriptions/materialisation/consumers/registry/
+# peers/unsupported binding properties are all still deferred.
+system: {id: modelable-3.0-c03a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: projections-for-preset-parsing
+    version: "0.1"
+    status: specified
+    description: >-
+      `projections for Model @ N { request reply event }` parses into a new
+      ProjectionPresetDecl IR node, independent of the retired `auto
+      projections` spelling and its retired `db` preset -- `db` inside this
+      block is a parse error, not merely an unsupported construct accepted
+      and ignored. ProjectionPresetDecl reuses AutoProjectionTarget's shape
+      and is expanded into generated projection versions through the same
+      planner.planner.expand_auto_projections pipeline as `auto
+      projections` (duck-typed union, zero duplicated expansion logic), and
+      is recognized by emitters/openapi.py's generated-projection-kind
+      lookup for request/reply/event emission gating. Round-trips through
+      compiler/render.py's render_mdl.
+    preconditions: [a domain body containing a `projections for` block]
+    postconditions:
+      - A `projections for Model @ N { request reply event }` block expands into ModelRequest/ModelReply/ModelEvent generated projection versions identically to the equivalent `auto projections` content (minus db).
+      - A `db` preset keyword inside a `projections for` block is a parse error.
+      - "A generated projection produced from a `projections for` preset is correctly classified by emitters/openapi.py's kind lookup (request/reply/event emitted, consistent with the existing auto-projection gating)."
+      - Parsing a `projections for` block, rendering it, and reparsing the rendered text yields an identical ProjectionPresetDecl.
+    invariants:
+      - ProjectionPresetDecl never carries a "db" target; the grammar structurally prevents it rather than relying on later validation.
+      - The existing `auto_projections_decl`/AutoProjectionDecl form and its generated output are completely unchanged by this addition.
+    failure_modes: [ParseError]
+components:
+  - id: projections-for-preset-unit
+    version: "0.1"
+    status: specified
+    description: C03a narrow-cut projections-for preset slice ahead of 3.0 G0 implementation.
+    provides: [projections-for-preset-parsing]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/parser/__init__.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/planner/planner.py
+      - cli/src/modelable/emitters/openapi.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_auto_projection.py
+      - cli/tests/test_deferred_syntax.py
+      - cli/tests/test_workspace.py
+      - cli/tests/test_facets.py
+    formal_assessment:
+      applies: false
+      rationale: "Additive grammar/IR/expansion addition reusing an already-reviewed expansion pipeline (planner.planner.expand_auto_projections) and render path; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-C03A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projections-for-preset-parsing
+    category: functional
+    criteria:
+      - A `projections for Model @ N { request reply event }` block expands into the same generated ModelRequest/ModelReply/ModelEvent projection fields (annotation/field exclusions, event operations) as the equivalent `auto projections` content without `db`.
+      - A `db` preset keyword inside `projections for` fails to parse.
+  - id: MOD-30-C03A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projections-for-preset-parsing
+    category: functional
+    criteria:
+      - Parsing, rendering, and reparsing a `projections for` block yields an identical ProjectionPresetDecl (parse-render-parse round trip).
+      - A generated projection produced from a `projections for` preset is classified and gated identically to one from `auto projections` by emitters/openapi.py.
+  - id: MOD-30-C03A-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c03a-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to an additive grammar/IR addition reusing existing expansion logic; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up, not implemented in this slice: ownership/access as independent declaration-scoped blocks (vs. today's inline owner/contact attributes and inline access blocks), storage mappings carrying table/column/index/database settings, @generated replacing @server with preserved request exclusions, typed facets (facets.py) replacing unrestricted @custom, and explicit rejection (not silent parse-and-ignore) of subscriptions, materialisation, consumers, deferred registry/peer syntax, and unsupported binding properties."
+risks:
+  - id: c03a-verification-category-gap
+    target: modelable-3.0-c03a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C03A-03]
+    waives: verification-category
+    expires: verification
+evidence: []

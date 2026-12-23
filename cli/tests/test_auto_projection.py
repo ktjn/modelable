@@ -1,5 +1,7 @@
 """Additional auto-projection expansion tests (annotation exclusions, event ops)."""
 
+import pytest
+
 from modelable.parser.parse import parse_text_to_ir
 from modelable.planner.planner import expand_auto_projections
 
@@ -156,3 +158,75 @@ def test_auto_projection_normalization_keeps_projection_versions_sorted():
 
     assert expand_auto_projections(mdl) == []
     assert [version.version for version in mdl.domains[0].projections["ProductDb"]] == [1, 2]
+
+
+def test_projections_for_preset_expands_request_reply_event():
+    """3.0 `projections for` (D4) replaces `auto projections`, minus the retired `db` preset."""
+    mdl = parse_text_to_ir("""
+    domain catalog {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key customerId: uuid
+        @pii email: string
+        name: string
+      }
+
+      projections for Customer @ 1 {
+        reply
+          exclude [@pii]
+        request
+        event
+      }
+    }
+    """)
+    errors = expand_auto_projections(mdl)
+    assert errors == []
+    reply_fields = {f.name for f in mdl.domains[0].projections["CustomerReply"][0].fields}
+    assert reply_fields == {"customerId", "name"}
+    assert "CustomerRequest" in mdl.domains[0].projections
+    assert "CustomerEvent" in mdl.domains[0].projections
+
+
+def test_projections_for_rejects_the_retired_db_preset():
+    from modelable.parser.ir import ParseError
+
+    with pytest.raises(ParseError):
+        parse_text_to_ir("""
+        domain catalog {
+          owner: "test-team"
+          entity Customer @ 1 (additive) {
+            @key customerId: uuid
+          }
+
+          projections for Customer @ 1 {
+            db
+          }
+        }
+        """)
+
+
+def test_projections_for_round_trips_through_render():
+    from modelable.compiler.render import render_mdl
+
+    mdl = parse_text_to_ir("""
+    domain catalog {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key customerId: uuid
+        name: string
+      }
+
+      projections for Customer @ 1 {
+        request
+        reply
+          exclude [name]
+        event
+          on [created, updated]
+      }
+    }
+    """)
+
+    rendered = render_mdl(mdl)
+    reparsed = parse_text_to_ir(rendered)
+
+    assert reparsed.domains[0].projection_presets == mdl.domains[0].projection_presets

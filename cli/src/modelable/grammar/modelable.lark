@@ -25,6 +25,7 @@ domain_item: owner_attr
            | projection_decl
            | enum_projection_decl
            | auto_projections_decl
+           | projection_preset_decl
            | api_decl
            | generate_block
            | semantic_decl
@@ -316,6 +317,16 @@ import_source: "from" "registry" ESCAPED_STRING
 pinned_import: "at" dotted_ref "@" INT "#" IDENT
 consumer_decl: "consumer" IDENT? "{" ignored_block_item* "}"
 auto_projections_decl: "auto" "projections" IDENT "@" INT "{" auto_projection_item* "}"
+
+// `projections for Model @ N { request ... reply ... event ... }` (3.0 D4):
+// the independent request/reply/event presets, replacing `auto projections`.
+// `db` moved to storage mappings and is not a valid preset_kind here, so
+// `db` inside this block is a parse error, not merely unsupported.
+projection_preset_decl: "projections" "for" IDENT "@" INT "{" projection_preset_item* "}"
+projection_preset_item: projection_preset_kind auto_projection_option*
+projection_preset_kind: "request" -> apk_request
+                       | "reply"   -> apk_reply
+                       | "event"   -> apk_event
 
 semantic_decl: wire_annotation* "semantic" IDENT semantic_header? ":" type_expr semantic_body?
 semantic_header: "@" INT semantic_change?

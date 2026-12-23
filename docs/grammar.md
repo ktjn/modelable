@@ -42,6 +42,7 @@ domain_item: owner_attr
            | projection_decl
            | enum_projection_decl
            | auto_projections_decl
+           | projection_preset_decl
            | api_decl
            | generate_block
            | semantic_decl
@@ -334,6 +335,16 @@ pinned_import: "at" dotted_ref "@" INT "#" IDENT
 consumer_decl: "consumer" IDENT? "{" ignored_block_item* "}"
 auto_projections_decl: "auto" "projections" IDENT "@" INT "{" auto_projection_item* "}"
 
+// `projections for Model @ N { request ... reply ... event ... }` (3.0 D4):
+// the independent request/reply/event presets, replacing `auto projections`.
+// `db` moved to storage mappings and is not a valid preset_kind here, so
+// `db` inside this block is a parse error, not merely unsupported.
+projection_preset_decl: "projections" "for" IDENT "@" INT "{" projection_preset_item* "}"
+projection_preset_item: projection_preset_kind auto_projection_option*
+projection_preset_kind: "request" -> apk_request
+                       | "reply"   -> apk_reply
+                       | "event"   -> apk_event
+
 semantic_decl: wire_annotation* "semantic" IDENT semantic_header? ":" type_expr semantic_body?
 semantic_header: "@" INT semantic_change?
 
@@ -465,7 +476,7 @@ Alphabetical listing of every named rule and its production.
 | `decimal_type` | `"decimal" "(" INT "," INT ")"` |
 | `desc_attr` | `"description" ":" ESCAPED_STRING` |
 | `domain_decl` | `"domain" domain_name "{" domain_item* "}"` |
-| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl` |
+| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| projection_preset_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl` |
 | `domain_name` | `IDENT \| ESCAPED_STRING` |
 | `dotted_ref` | `IDENT ("." IDENT)*` |
 | `entity_grant` | `"entity" principal permission_list` |
@@ -536,6 +547,9 @@ Alphabetical listing of every named rule and its production.
 | `proj_field` | `annotation* field_ident "<-" qualified_field -> direct_field \| annotation* field_ident "=" FIELD_EXPRESSION  -> computed_field` |
 | `projection_body_item` | `proj_field \| access_block \| subscription_block \| generate_block \| materialisation_block \| reservation_block` |
 | `projection_decl` | `wire_annotation* "projection" IDENT "@" INT projection_source_block? source_clause? selection_clause? "{" projection_body_item* "}"` |
+| `projection_preset_decl` | `"projections" "for" IDENT "@" INT "{" projection_preset_item* "}"` |
+| `projection_preset_item` | `projection_preset_kind auto_projection_option*` |
+| `projection_preset_kind` | `"request" -> apk_request \| "reply"   -> apk_reply \| "event"   -> apk_event` |
 | `projection_source_block` | `"{" source_clause "}"` |
 | `property_grant` | `"property" IDENT principal permission_list` |
 | `qualified_field` | `IDENT "." field_ident` |

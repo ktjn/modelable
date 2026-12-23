@@ -155,6 +155,7 @@ def _clone_domain_containers(domain: DomainDef) -> DomainDef:
                 for k, v in domain.projections.items()
             },
             "auto_projections": list(domain.auto_projections),
+            "projection_presets": list(domain.projection_presets),
             "apis": list(domain.apis),
             "generate_targets": list(domain.generate_targets),
             "semantic_types": list(domain.semantic_types),

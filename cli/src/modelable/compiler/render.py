@@ -47,6 +47,7 @@ from modelable.parser.ir import (
     ObjectType,
     PrimitiveType,
     ProjectionField,
+    ProjectionPresetDecl,
     ProjectionVersion,
     ProtobufReservations,
     RefType,
@@ -234,6 +235,12 @@ def _render_domain(domain: DomainDef) -> list[str]:
         for decl in domain.auto_projections:
             lines.extend(_indent(_render_auto_projection(decl), 2))
         has_body = True
+    if domain.projection_presets:
+        if has_body:
+            lines.append("")
+        for preset in domain.projection_presets:
+            lines.extend(_indent(_render_projection_preset(preset), 2))
+        has_body = True
     if domain.apis:
         if has_body:
             lines.append("")
@@ -411,6 +418,14 @@ def _render_projection_field(field: ProjectionField, indent: int = 0) -> str:
 
 def _render_auto_projection(decl: AutoProjectionDecl) -> list[str]:
     lines = [f"auto projections {decl.model} @ {decl.version} {{"]
+    for target in decl.targets:
+        lines.append(_render_auto_target(target, 2))
+    lines.append("}")
+    return lines
+
+
+def _render_projection_preset(decl: ProjectionPresetDecl) -> list[str]:
+    lines = [f"projections for {decl.model} @ {decl.version} {{"]
     for target in decl.targets:
         lines.append(_render_auto_target(target, 2))
     lines.append("}")

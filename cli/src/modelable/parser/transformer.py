@@ -56,6 +56,7 @@ from modelable.parser.ir import (
     PackageConfig,
     PrimitiveType,
     ProjectionField,
+    ProjectionPresetDecl,
     ProjectionVersion,
     ProtobufReservations,
     RefType,
@@ -117,6 +118,31 @@ def _build_selection_clause(mode: Literal["pick", "omit"], items: list[object]) 
         field_names=field_names,
         qualified_fields=qualified_fields,
         annotations=annotations,
+    )
+
+
+def _auto_projection_target_from_items(items: list[Any]) -> AutoProjectionTarget:
+    kind = items[0]
+    excluded_fields = []
+    excluded_annotations = []
+    operations = []
+    for option in items[1:]:
+        if option is None:
+            continue
+        opt_kind, opt_values = option
+        if opt_kind == "exclude":
+            for val in opt_values:
+                if isinstance(val, str):
+                    excluded_fields.append(val)
+                else:
+                    excluded_annotations.append(val)
+        elif opt_kind == "on":
+            operations.extend(opt_values)
+    return AutoProjectionTarget(
+        kind=kind,
+        excluded_fields=excluded_fields,
+        excluded_annotations=excluded_annotations,
+        operations=operations,
     )
 
 
@@ -186,6 +212,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         models: dict[str, list[ModelVersion]] = {}
         projections: dict[str, list[ProjectionVersion]] = {}
         auto_projections: list[AutoProjectionDecl] = []
+        projection_presets: list[ProjectionPresetDecl] = []
         apis: list[ApiDecl] = []
         generate_targets: list[GenerateTarget] = []
         semantic_types: list[SemanticTypeDecl] = []
@@ -209,6 +236,8 @@ class MdlTransformer(Transformer[list[object], Any]):
                 projections.setdefault(projection_name, []).append(projection_version)
             elif tag == "auto_projection":
                 auto_projections.append(value)
+            elif tag == "projection_preset":
+                projection_presets.append(value)
             elif tag == "api":
                 apis.append(value)
             elif tag == "generate":
@@ -232,6 +261,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             models=models,
             projections=projections,
             auto_projections=auto_projections,
+            projection_presets=projection_presets,
             apis=apis,
             generate_targets=generate_targets,
             semantic_types=semantic_types,
@@ -1177,6 +1207,16 @@ class MdlTransformer(Transformer[list[object], Any]):
             ),
         )
 
+    def projection_preset_decl(self, items: list[Any]) -> tuple[str, ProjectionPresetDecl]:
+        return (
+            "projection_preset",
+            ProjectionPresetDecl(
+                model=str(items[0]),
+                version=int(items[1]),
+                targets=[item for item in items[2:] if isinstance(item, AutoProjectionTarget)],
+            ),
+        )
+
     def access_block(self, items: list[Any]) -> AccessBlock:
         entity = []
         properties: dict[str, list[AccessGrant]] = {}
@@ -1237,28 +1277,10 @@ class MdlTransformer(Transformer[list[object], Any]):
         return "redact"
 
     def auto_projection_item(self, items: list[Any]) -> AutoProjectionTarget:
-        kind = items[0]
-        excluded_fields = []
-        excluded_annotations = []
-        operations = []
-        for option in items[1:]:
-            if option is None:
-                continue
-            opt_kind, opt_values = option
-            if opt_kind == "exclude":
-                for val in opt_values:
-                    if isinstance(val, str):
-                        excluded_fields.append(val)
-                    else:
-                        excluded_annotations.append(val)
-            elif opt_kind == "on":
-                operations.extend(opt_values)
-        return AutoProjectionTarget(
-            kind=kind,
-            excluded_fields=excluded_fields,
-            excluded_annotations=excluded_annotations,
-            operations=operations,
-        )
+        return _auto_projection_target_from_items(items)
+
+    def projection_preset_item(self, items: list[Any]) -> AutoProjectionTarget:
+        return _auto_projection_target_from_items(items)
 
     def auto_projection_kind(self, items: list[Any]) -> Any:
         return items[0]
