@@ -23,6 +23,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import explain_target_mapping
 
 
 def emit_json_schema(workspace: Workspace, out_dir: PurePath) -> list[EmittedArtifact]:
@@ -86,16 +87,28 @@ def _emit_model_version(
     warnings: list[str] = []
     defs: dict[str, dict[str, Any]] = {}
 
+    # A mapping's effective name (C06/C07, T01+) determines the emitted
+    # property key, so a renamed field's property and its entry in
+    # `required` always agree -- never the field's own source name once a
+    # mapping overrides it.
+    effective_names = {
+        field_name: options.get("name", field_name)
+        for field_name, (options, _origin) in explain_target_mapping(
+            mdl, domain.name, model_name, version.version, "json"
+        ).items()
+    }
+
     for field in version.fields:
-        prop = _field_to_json_schema(field, field.type, defs=defs, path=[field.name], mdl=mdl)
+        effective_name = effective_names.get(field.name, field.name)
+        prop = _field_to_json_schema(field, field.type, defs=defs, path=[effective_name], mdl=mdl)
         default_value = _field_default(field)
         if default_value is not None:
             prop["default"] = default_value
         if isinstance(field.type, NamedType):
             warnings.append(type_loss(field.type.name))
-        properties[field.name] = prop
+        properties[effective_name] = prop
         if not field.optional:
-            required.append(field.name)
+            required.append(effective_name)
 
     schema["properties"] = properties
     if required:

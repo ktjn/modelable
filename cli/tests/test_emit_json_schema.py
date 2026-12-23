@@ -746,3 +746,56 @@ domain orders {
             "type": "string",
             "enum": ["active", "blocked"],
         }
+
+
+def test_a_mapping_renamed_optional_nullable_field_keeps_format_and_required_set(tmp_path):
+    """A mapping's effective name drives the emitted property key and its entry in
+    `required`, together -- never the field's own source name once overridden (T06)."""
+    (tmp_path / "workspace.mdl").write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+    nickname?: string
+  }
+  mapping Legacy for Customer @ 1 {
+    json { nickname as "preferredName" }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    assert workspace.errors == []
+
+    artifacts = emit_json_schema(workspace, PurePosixPath())
+    customer = next(artifact for artifact in artifacts if artifact.ref == "customer.Customer@1")
+
+    assert "preferredName" in customer.content["properties"]
+    assert "nickname" not in customer.content["properties"]
+    assert "preferredName" not in customer.content.get("required", [])
+    assert "customerId" in customer.content["required"]
+
+
+def test_without_a_mapping_property_names_are_unaffected(tmp_path):
+    (tmp_path / "workspace.mdl").write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+    nickname?: string
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    assert workspace.errors == []
+
+    artifacts = emit_json_schema(workspace, PurePosixPath())
+    customer = next(artifact for artifact in artifacts if artifact.ref == "customer.Customer@1")
+
+    assert set(customer.content["properties"]) == {"customerId", "nickname"}
+    assert customer.content["required"] == ["customerId"]

@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=./schema.json
+# First "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T06), bound after T01-T05. Bound to the requester-approved D1/D7
+# direction in ../modelable-3.0-design.md. Resolves the model-emission
+# path of the json-schema target to read a field's effective property
+# name through the mapping system rather than always using its source
+# name. The plan-based projection path is an honest, unresolved gap --
+# see risk t06-plan-path-gap.
+system: {id: modelable-3.0-t06-slice, version: "0.1", status: draft}
+capabilities:
+  - id: json-schema-mapping-aware-property-names
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.json_schema._emit_model_version resolves each field's
+      effective property name through
+      registry.mapping_resolver.explain_target_mapping (target "json")
+      before building its JSON Schema property entry and its entry in
+      `required`, so a renamed field's property key and required-set
+      membership always agree. A workspace with no applicable mapping
+      resolves through the built-in default layer to the field's own
+      source name, unaffected. This closes the target-vocabulary gap T01
+      deferred, for this one target only: json-schema's codegen target
+      name corresponds to the mapping representation target "json".
+    preconditions: [a model version, optionally with a mapping overriding one or more field names for target json]
+    postconditions:
+      - A field renamed via a mapping's `as` for target json is emitted under its effective name in both `properties` and `required` (if not optional).
+      - A workspace with no applicable mapping emits every property under the field's own source name, exactly as before this slice.
+      - Format, nullability, and default-value handling are unaffected by the renamed key.
+    invariants:
+      - The plan-based projection path (json_schema_plan.py) is unmodified by this slice; a plan document's generic fields[].name is never mutated to carry a target-specific mapping override.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: json-schema-mapping-aware-property-names-unit
+    version: "0.1"
+    status: specified
+    description: T06 json-schema mapping-aware property naming slice ahead of 3.0 G0 implementation.
+    provides: [json-schema-mapping-aware-property-names]
+    source_paths:
+      - cli/src/modelable/emitters/json_schema.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_json_schema.py
+      - cli/tests/test_emit_json_schema_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field-name resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T06-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: json-schema-mapping-aware-property-names
+    category: functional
+    criteria:
+      - A field renamed via a mapping's `as` for target json emits under its effective name in `properties`, and the same effective name (not the source name) appears in `required` when the field is not optional.
+      - A workspace with no applicable mapping emits every property under the field's own source name.
+  - id: MOD-30-T06-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t06-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap, not implemented in this slice: the plan-based projection path (json_schema_plan.py) still reads a plan document's generic fields[].name directly, unaware of any target-specific mapping override. Wiring this requires C14's target_representations sidecar to actually be populated by build_plan_documents and read per-target by the plan emitter -- mutating the plan's own shared name field would corrupt it for every other target consuming the same plan."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t06-plan-path-gap
+    target: modelable-3.0-t06-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T06-02]
+    waives: verification-category
+    expires: verification
+evidence: []
