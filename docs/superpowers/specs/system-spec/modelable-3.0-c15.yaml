@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=./schema.json
+# Fifteenth implementable slice of the Modelable 3.0 roadmap (C15). Bound to
+# the requester-approved D2/D5/D8 direction in ../modelable-3.0-design.md.
+# Two of this row's four checklist items turned out to already be enforced
+# by existing, pre-3.0 code (operations/compilation.py's
+# _verify_freshness/StaleCompilationError; cross-domain qualified-reference
+# plan building from C04) -- regression tests added confirming both rather
+# than reimplementing them. The other two (package-sourced import semantics
+# overriding a publisher's own mapping defaults; comparing a packaged
+# artifact's representation identity against a local C14 contract) cannot
+# be honestly verified in this slice: compiler/workspace.py only collects
+# MdlFile.imports, it never resolves one against an installed/unpacked
+# package into the live merged workspace, and no package artifact carries
+# plan or mapping data at all (package_artifact.py packs registry objects
+# only). That is a real, reportable gap, not something this slice
+# implements or fakes a test for.
+system: {id: modelable-3.0-c15-slice, version: "0.1", status: draft}
+capabilities:
+  - id: compilation-freshness-covers-mapping-edits
+    version: "0.1"
+    status: specified
+    description: >-
+      operations/compilation.py's existing preview/apply staleness check
+      (PendingCompilation, _verify_freshness, StaleCompilationError) already
+      detects an edit to a `mapping` block between preview and apply, since
+      it hashes the full source file content -- not specific syntax
+      constructs -- before applying. Confirmed with a dedicated regression
+      test rather than reimplemented.
+    preconditions: [a previewed CompilationRequest pending an apply]
+    postconditions:
+      - Editing a mapping's `as`/`using` option after preview() causes apply() to raise StaleCompilationError naming the source, before any destination or lock file is touched.
+      - The staging directory and .modelable/locks are left exactly as they were before the rejected apply.
+    invariants:
+      - This capability adds no new code; it is an existing guarantee confirmed under a new scenario.
+    failure_modes: [StaleCompilationError]
+  - id: cross-domain-plan-equivalence
+    version: "0.1"
+    status: specified
+    description: >-
+      planner.plans.build_plan_documents resolves a projection's field type,
+      optionality and mapping-representation identically whether its source
+      model lives in the same domain or a separate domain referenced by a
+      qualified name (C04), since both paths resolve through the same
+      merged-workspace declaration lookup. A domain's own declarations
+      cannot be split across multiple source files (workspace.py rejects a
+      repeated domain name as a duplicate across sources), so "combined vs
+      split layout" is verified as combined-domain vs split-by-domain, not
+      split-by-file.
+    preconditions: [two workspaces, same field content, differing only in which domain the source model is declared in]
+    postconditions:
+      - A projection field's resolved type/optionality/nullable are identical whether its source model is local or qualified-external to the projection's domain.
+      - compat.mapping_diff.compute_target_representation_fingerprint for the same effective mapping is identical in both layouts.
+    invariants:
+      - This capability adds no new code; it is an existing guarantee (largely from C04) confirmed under the plan-building and C13/C14 representation path specifically.
+    failure_modes: [LookupError]
+components:
+  - id: compilation-freshness-mapping-regression
+    version: "0.1"
+    status: specified
+    description: C15 regression coverage for mapping-edit staleness detection.
+    provides: [compilation-freshness-covers-mapping-edits]
+    source_paths:
+      - cli/src/modelable/operations/compilation.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_compilation_service.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds test coverage for an existing, already-reviewed staleness mechanism."
+  - id: cross-domain-plan-equivalence-regression
+    version: "0.1"
+    status: specified
+    description: C15 regression coverage for combined-vs-split-domain plan equivalence.
+    provides: [cross-domain-plan-equivalence]
+    source_paths:
+      - cli/src/modelable/planner/plans.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_plans.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds test coverage for existing C04/C13/C14 resolution behavior under a new layout scenario."
+requirements:
+  - id: MOD-30-C15-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: compilation-freshness-covers-mapping-edits
+    category: functional
+    criteria:
+      - Editing a mapping's resolved representation option between preview and apply raises StaleCompilationError, with the staging directory and .modelable/locks untouched.
+  - id: MOD-30-C15-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: cross-domain-plan-equivalence
+    category: functional
+    criteria:
+      - The same field's resolved type, optionality, nullability, and representation fingerprint are identical whether its source model is declared in the same domain as its projection/mapping or in a separately referenced domain.
+  - id: MOD-30-C15-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c15-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap rather than a deferred nicety: compiler/workspace.py collects MdlFile.imports but never resolves one against an installed or unpacked package into the live merged workspace, and package_artifact.py's packed artifacts carry registry objects only, never plan or mapping data. 'Import semantics without publisher defaults', 'consumer-defined mappings vs. a separately selected, version-locked publisher mapping', and 'compare the packaged and local C14 contract' cannot be honestly verified until that live package-import resolution exists; no test or production code in this slice claims otherwise."
+  - id: MOD-30-C15-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c15-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply; this slice adds regression tests only, no new production code."
+risks:
+  - id: c15-package-import-semantics-gap
+    target: modelable-3.0-c15-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C15-03]
+    waives: verification-category
+    expires: verification
+evidence: []

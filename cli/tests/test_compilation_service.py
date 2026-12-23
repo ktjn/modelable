@@ -417,6 +417,43 @@ def test_apply_rejects_stale_source(tmp_path: Path) -> None:
     assert not (tmp_path / ".modelable" / "locks").exists()
 
 
+def test_apply_rejects_stale_source_after_editing_a_mapping(tmp_path: Path) -> None:
+    """Editing a `mapping` block between preview and apply must fail like any other source edit,
+    leaving the destination and locks untouched (C15, D2/D8)."""
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    customerName: string
+  }
+
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    service = CompilationService(temp_root=tmp_path.parent)
+    pending = service.preview(
+        CompilationRequest(source=source, target="rust"),
+        policy=CompilationPolicy.conversation(),
+    )
+    source.write_text(
+        source.read_text(encoding="utf-8").replace("customer_name", "customer_full_name"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(StaleCompilationError, match="source"):
+        service.apply(pending, confirmation=confirmation_for(pending))
+
+    assert not pending.staging_dir.exists()
+    assert not (tmp_path / ".modelable" / "locks").exists()
+
+
 def test_apply_rejects_stale_overlay(tmp_path: Path) -> None:
     source = write_workspace(tmp_path)
     overlay = tmp_path / "postgres.toml"
