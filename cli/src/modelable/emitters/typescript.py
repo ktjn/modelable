@@ -43,6 +43,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import (
     ResolvedDeclaration,
     latest_semantic_type_declarations,
@@ -319,6 +320,13 @@ def _emit_model(
             version.change_kind.value,
         )
     )
+    # A mapping's `using` option (C06/C07, T07) takes priority over the
+    # legacy `@wire(json: ...)` encoding hint and the global legacy-numeric
+    # flag for a wide integer or decimal field's string-vs-number choice.
+    effective_options = (
+        explain_target_mapping(mdl, domain.name, model_name, version.version, "json") if mdl is not None else {}
+    )
+
     body_lines: list[str] = []
     body_lines.append(f"export interface {interface_name} {{")
     warnings: list[str] = []
@@ -330,9 +338,11 @@ def _emit_model(
         ):
             warnings.append(missing_metadata(f"{domain.name}.{model_name}.{field.name}"))
         field_name = _apply_case(field.name, field_case) if field_case else field.name
+        using = effective_options.get(field.name, ({}, {}))[0].get("using")
         field_ts = _type_to_ts(
             field.type,
             wire_targets=field.wire_targets(),
+            using=using,
             resolved_refs=resolved_refs,
             named_imports=named_imports,
             named_types=named_types,
@@ -535,6 +545,7 @@ def _type_to_ts(
     field_type: FieldType,
     *,
     wire_targets: Mapping[str, Any] | None = None,
+    using: str | None = None,
     resolved_refs: dict[tuple[object, ...], str] | None = None,
     named_imports: dict[str, tuple[str, str]] | None = None,
     named_types: dict[str, FieldType] | None = None,
@@ -546,6 +557,8 @@ def _type_to_ts(
     json_encoding = getattr(json_wire, "encoding", None) if json_wire is not None else None
     legacy_numeric = _LEGACY_NUMERIC_JSON.get()
     if isinstance(field_type, PrimitiveType):
+        if using is not None and field_type.kind in {"u64", "u128", "i64", "i128"}:
+            return "number" if using == "number" else "string"
         if json_encoding == "string" and field_type.kind in {"int", "float"}:
             return "string"
         if field_type.kind in {"u64", "u128", "i64", "i128"}:

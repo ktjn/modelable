@@ -1007,3 +1007,59 @@ domain probe {
     projection = next(artifact for artifact in artifacts if artifact.ref == "probe.ThingDb@1")
     assert 'import type { Note } from "./probe.Note.v0";' in projection.content
     assert "thingId: string;" in projection.content
+
+
+def test_emit_typescript_mapping_using_selects_number_for_one_wide_integer_field(tmp_path):
+    """A mapping's `using` option (T07, D1) overrides a wide integer's string default
+    for just that field, leaving its sibling unaffected."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain types {
+  owner: "test-team"
+  entity Widths @ 1 (additive) {
+    @key id: uuid
+    d: u64
+    i: i64
+  }
+  mapping Legacy for Widths @ 1 {
+    json { d using number }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_typescript(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "types.Widths@1")
+
+    assert "d: number;" in art.content
+    assert "i: string;" in art.content
+
+
+def test_emit_typescript_mapping_using_selects_string_for_one_wide_integer_field(tmp_path):
+    """A mapping's `using` override applies to the selected field only, leaving a
+    sibling wide-integer field at its default string representation (T07, D1)."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a: u64
+    b: u64
+  }
+  mapping Legacy for Counters @ 1 {
+    json { a using string }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_typescript(workspace, tmp_path / "out", legacy_numeric_json=True)
+    art = next(a for a in artifacts if a.ref == "types.Counters@1")
+
+    assert "a: string;" in art.content
+    assert "b: number;" in art.content
