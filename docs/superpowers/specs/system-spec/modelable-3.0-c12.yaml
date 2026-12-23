@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=./schema.json
+# Twelfth implementable slice of the Modelable 3.0 roadmap (C12). Bound to
+# the requester-approved D5 direction in ../modelable-3.0-design.md. Adds a
+# deterministic, persisted Protobuf field-number allocator for model and
+# projection declarations, mirroring the existing enum-number allocator
+# (registry/enum_numbers.py). Both emitters/protobuf.py and
+# emitters/protobuf_plan.py currently assign field numbers positionally;
+# wiring this allocator into either emitter, CompilationRequest, or the CLI
+# is explicitly out of scope here and lands with the targets-track slice
+# responsible for consuming it (T21).
+system: {id: modelable-3.0-c12-slice, version: "0.1", status: draft}
+capabilities:
+  - id: protobuf-field-number-allocation
+    version: "0.1"
+    status: specified
+    description: >-
+      allocate_protobuf_field_numbers computes a deterministic, persisted
+      field-number allocation for every model and projection declaration in
+      an MdlFile, walking each declaration's full version history so a
+      field's number is fixed the first time it is ever seen rather than by
+      its position in the latest version. A field renamed via an `evolves`
+      `rename` operation carries its number forward instead of receiving a
+      fresh one. Numbers already present in the supplied ledger are
+      preserved exactly; a field removed from every currently-declared
+      version becomes a permanent reservation. Reintroducing a removed or
+      explicitly `reserved protobuf {}`-reserved field name under the same
+      name is rejected rather than silently reused. When no allocation has
+      ever been persisted for a declaration and a field disappears between
+      two versions with no `reserved protobuf {}` block recorded as
+      evidence on the later version, allocation fails rather than risking a
+      collision with a number the field held before any lock file or
+      reviewed historical output existed.
+    preconditions: [a merged MdlFile and the previously persisted allocation ledger, if any]
+    postconditions:
+      - Reordering a declaration's fields across versions never changes an existing field's allocated number.
+      - A field renamed via `rename old -> new` keeps its prior number under the new name; the old name is no longer live.
+      - A field removed from every currently-declared version is never assigned a number again; its number is reserved permanently.
+      - "Reintroducing a field name that was removed or explicitly reserved under the same name fails with ProtobufFieldNumberConflictError, naming the field."
+      - "A field that disappears between versions with no prior ledger entry and no `reserved protobuf {}` evidence on the later version fails with MissingFieldNumberEvidenceError, naming the field and the version pair, rather than silently allocating."
+      - An unrelated declaration's allocation is unaffected by another declaration's field changes.
+    invariants:
+      - Allocation is a pure function of the declared version history plus the supplied ledger; it never mutates its inputs.
+      - registry/enum_numbers.py's enum-member ledger and registry/ids.py's semantic-type ledger are untouched by this module and remain fully independent.
+    failure_modes: [ProtobufFieldNumberConflictError, MissingFieldNumberEvidenceError]
+components:
+  - id: protobuf-field-number-allocation-unit
+    version: "0.1"
+    status: specified
+    description: C12 Protobuf field-number allocator slice ahead of 3.0 G0 implementation.
+    provides: [protobuf-field-number-allocation]
+    source_paths:
+      - cli/src/modelable/registry/protobuf_numbers.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_registry_protobuf_numbers.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure function over in-memory data plus an atomic temp-file-then-rename lock-file read/write identical to the already-reviewed pattern in registry/enum_numbers.py and registry/ids.py; no new concurrency model introduced."
+requirements:
+  - id: MOD-30-C12-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: protobuf-field-number-allocation
+    category: functional
+    criteria:
+      - Appending a field, reordering existing fields, and bumping a model or projection's version all leave every previously allocated field number unchanged.
+      - A field carried through an `evolves` `rename` operation keeps its previously allocated number under the new name.
+  - id: MOD-30-C12-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: protobuf-field-number-allocation
+    category: semantic
+    criteria:
+      - A field removed from every currently-declared version becomes a permanent reservation and is never reallocated.
+      - "Reintroducing a field name that is reserved (removed, or named in a `reserved protobuf {}` block) under the same name is rejected with ProtobufFieldNumberConflictError naming the field, never silently reusing or colliding with its retired number."
+  - id: MOD-30-C12-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: protobuf-field-number-allocation
+    kind: non-functional
+    category: resilience
+    criteria:
+      - "A field that disappears between two versions with no persisted allocation ledger and no `reserved protobuf {}` evidence recorded on the later version fails allocation with MissingFieldNumberEvidenceError rather than silently assigning numbers only from currently-visible fields, since C01a's snapshot alone cannot prove every previously published assignment."
+  - id: MOD-30-C12-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c12-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory allocator plus an already-reviewed atomic lock-file pattern; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: this slice provides the allocator and lockfile format only. Wiring it into emitters/protobuf.py's and emitters/protobuf_plan.py's positional field numbering, CompilationRequest, and the CLI is deferred to T21 (targets track), which the roadmap's own dependency table assigns this responsibility to."
+risks:
+  - id: c12-verification-category-gap
+    target: modelable-3.0-c12-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C12-04]
+    waives: verification-category
+    expires: verification
+evidence: []
