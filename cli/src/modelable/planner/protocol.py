@@ -111,26 +111,26 @@ def _validate_plan_shape(document: dict[str, object], schema: str) -> PlanDocume
         _require_string(metadata, "migrated_from", expected=PLAN_SCHEMA)
         metadata_keys.add("migrated_from")
     _require_exact_keys(metadata, metadata_keys, "planner_metadata")
-    _require_exact_keys(
-        document,
-        {
-            "$schema",
-            "domain",
-            "projection",
-            "version",
-            "auto_generated",
-            "requires_revalidation",
-            "revalidation_reasons",
-            "governance_findings",
-            "source",
-            "joins",
-            "where",
-            "group_by",
-            "fields",
-            "planner_metadata",
-        },
-        "plan",
-    )
+    document_keys = {
+        "$schema",
+        "domain",
+        "projection",
+        "version",
+        "auto_generated",
+        "requires_revalidation",
+        "revalidation_reasons",
+        "governance_findings",
+        "source",
+        "joins",
+        "where",
+        "group_by",
+        "fields",
+        "planner_metadata",
+    }
+    if schema == PLAN_V1_SCHEMA and "target_representations" in document:
+        _validate_target_representations(document["target_representations"], "target_representations")
+        document_keys.add("target_representations")
+    _require_exact_keys(document, document_keys, "plan")
     findings = _require_list(document, "governance_findings")
     for index, finding in enumerate(findings):
         _validate_governance_finding(finding, f"governance_findings[{index}]")
@@ -495,6 +495,31 @@ def _validate_governance_finding(value: object, name: str) -> None:
     for key in ("code", "subject", "message"):
         _require_string(finding, key)
     _require_exact_keys(finding, {"code", "subject", "message"}, name)
+
+
+def _validate_target_representations(value: object, name: str) -> None:
+    """Validate the optional, additive `target_representations` list (C14,
+    D8): each configured target's resolved mapping selection (C07) and
+    representation fingerprint (C13), carried alongside the representation-
+    free plan rather than requiring a consumer to re-resolve the mapping
+    itself from raw MDL."""
+    if not isinstance(value, list):
+        raise PlanProtocolError(f"{name} must be a JSON array")
+    seen_targets: set[str] = set()
+    for index, raw_entry in enumerate(value):
+        entry_name = f"{name}[{index}]"
+        if not isinstance(raw_entry, dict):
+            raise PlanProtocolError(f"{entry_name} must be a JSON object")
+        entry = cast(dict[str, object], raw_entry)
+        target = _require_string(entry, "target")
+        if target in seen_targets:
+            raise PlanProtocolError(f"{name} contains duplicate target {target!r}")
+        seen_targets.add(target)
+        mapping_selection = entry.get("mapping_selection")
+        if mapping_selection is not None and (not isinstance(mapping_selection, str) or not mapping_selection):
+            raise PlanProtocolError(f"{entry_name}.mapping_selection must be a non-empty string or null")
+        _require_string(entry, "fingerprint")
+        _require_exact_keys(entry, {"target", "mapping_selection", "fingerprint"}, entry_name)
 
 
 def _validate_facets(value: object, name: str) -> None:

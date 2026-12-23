@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./schema.json
+# Fourteenth implementable slice of the Modelable 3.0 roadmap (C14). Bound to
+# the requester-approved D8 direction in ../modelable-3.0-design.md. Adds an
+# optional, additive `target_representations` entry to the plan v1 protocol
+# carrying each configured target's resolved mapping selection (C07) and
+# representation fingerprint (C13), so a future emitter can read effective
+# per-target identity from a plan document instead of re-resolving raw MDL.
+# Calling the new builders from build_plan/build_plan_documents for every
+# workspace target, and folding in C09's validated options and C12's
+# Protobuf allocations, is explicitly out of scope here.
+system: {id: modelable-3.0-c14-slice, version: "0.1", status: draft}
+capabilities:
+  - id: plan-target-representations
+    version: "0.1"
+    status: specified
+    description: >-
+      planner.plans.build_target_representation resolves one target's
+      effective mapping selection and representation fingerprint (C13) into
+      a `target_representations` entry; attach_target_representations adds
+      a list of such entries to a plan document, validated through the same
+      closed plan v1 schema as every other field. planner.protocol's exact-
+      key validation and the checked-in schemas/plan-v1.schema.json both
+      accept the new field additively (present or absent), following the
+      same per-field `facets` pattern already established for plan v1
+      extensions: a malformed or duplicate-target entry is rejected, a
+      present field round-trips through validate_plan/serialize_plan
+      without being dropped, and an existing v1 document without the field
+      keeps validating unchanged under the same schema version.
+    preconditions: [a plan v1 document, and a resolvable MdlFile for build_target_representation]
+    postconditions:
+      - A target_representations entry with a valid target/mapping_selection/fingerprint round-trips through validate_plan and serialize_plan unchanged.
+      - Two entries naming the same target are rejected.
+      - An entry missing a required key (e.g. fingerprint) is rejected.
+      - An existing v1 plan fixture with no target_representations field still validates against both validate_plan and the checked-in JSON Schema.
+      - A plan v0 document, and plan v1 documents produced before this slice, are unaffected since the field is optional and v1-only.
+    invariants:
+      - The new field never becomes part of the required top-level key set; adding it is never a breaking schema version bump.
+      - build_target_representation delegates entirely to compat.mapping_diff.compute_target_representation_fingerprint (C13); it computes no identity logic of its own.
+    failure_modes: [PlanProtocolError, LookupError, MappingSelectionError]
+components:
+  - id: plan-target-representations-unit
+    version: "0.1"
+    status: specified
+    description: C14 plan-protocol target-representation extension slice ahead of 3.0 G0 implementation.
+    provides: [plan-target-representations]
+    source_paths:
+      - cli/src/modelable/planner/plans.py
+      - cli/src/modelable/planner/protocol.py
+      - cli/src/modelable/schemas/plan-v1.schema.json
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_plans.py
+      - cli/tests/test_plan_protocol.py
+      - cli/tests/test_planner_protocol.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory JSON-shape validation and dict construction, following the same closed-schema additive-field pattern (`facets`) already reviewed in planner/protocol.py; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-C14-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-target-representations
+    category: functional
+    criteria:
+      - A plan document carrying a valid target_representations list round-trips through validate_plan and serialize_plan with the field preserved exactly, never silently dropped.
+      - build_target_representation's fingerprint for a given declaration/version/target/mapping_selection matches compat.mapping_diff.compute_target_representation_fingerprint computed directly.
+  - id: MOD-30-C14-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-target-representations
+    category: semantic
+    criteria:
+      - A target_representations entry missing a required key, or two entries naming the same target, is rejected with a located PlanProtocolError rather than silently accepted or deduplicated.
+      - An existing plan v1 fixture with no target_representations field continues to validate against both validate_plan and the checked-in schemas/plan-v1.schema.json, unchanged by this slice.
+  - id: MOD-30-C14-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c14-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory JSON-shape validation reusing an already-reviewed additive-field pattern; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: build_plan/build_plan_documents do not yet call attach_target_representations for any workspace target, and C09's validated representation options and C12's Protobuf field allocations are not yet folded into a target_representations entry -- that wiring is deferred to the targets-track consumer responsible for emitting from plan documents without raw MDL."
+risks:
+  - id: c14-verification-category-gap
+    target: modelable-3.0-c14-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C14-03]
+    waives: verification-category
+    expires: verification
+evidence: []

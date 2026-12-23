@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import cast
 
+from modelable.compat.mapping_diff import compute_target_representation_fingerprint
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
@@ -38,7 +39,14 @@ from modelable.parser.ir import (
     VersionSpec,
 )
 from modelable.planner.lineage import ProjectionLineage, build_projection_lineage
-from modelable.planner.protocol import PLAN_SCHEMA, PLAN_V1_SCHEMA, PlanDocument, facet_documents, serialize_plan
+from modelable.planner.protocol import (
+    PLAN_SCHEMA,
+    PLAN_V1_SCHEMA,
+    PlanDocument,
+    facet_documents,
+    serialize_plan,
+    validate_plan,
+)
 from modelable.registry.resolver import (
     ResolvedDeclaration,
     annotation_owner,
@@ -513,6 +521,38 @@ def _collect_revalidation_reasons(source_block: dict[str, object], joins_block: 
             reasons.append(f"{relation} {block['model']}@{block['resolved_version']} is marked breaking")
 
     return reasons
+
+
+def build_target_representation(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, object]:
+    """Resolve one target's effective mapping selection (C07) and
+    representation fingerprint (C13) into a `target_representations` entry
+    (C14, D8)."""
+    fingerprint = compute_target_representation_fingerprint(
+        mdl, domain_name, decl_name, version, target, mapping_selection=mapping_selection
+    )
+    return {"target": target, "mapping_selection": mapping_selection, "fingerprint": fingerprint}
+
+
+def attach_target_representations(
+    document: PlanDocument,
+    representations: Iterable[Mapping[str, object]],
+) -> PlanDocument:
+    """Return a copy of *document* carrying a `target_representations` entry,
+    one per configured target, validated through the same closed plan v1
+    schema as every other field (C14, D8) -- a malformed entry fails here
+    rather than silently serializing. Not yet called by `build_plan`/
+    `build_plan_documents`; supplying one entry per target a workspace
+    actually compiles to is deferred to the targets-track consumer."""
+    enriched = {**document, "target_representations": [dict(entry) for entry in representations]}
+    return validate_plan(enriched)
 
 
 def build_plan_documents(workspace: Workspace, *, schema: str = PLAN_V1_SCHEMA) -> list[PlanDocument]:
