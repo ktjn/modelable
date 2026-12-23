@@ -322,6 +322,44 @@ def resolve_field_representation(
     return values, provenance
 
 
+def resolve_target_declaration_name(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> str | None:
+    """Resolve a declaration-level rename (`as "name"`) for one target (T13,
+    D7) -- e.g. a storage mapping's SQL table name. Returns ``None`` when no
+    selected mapping's target block for ``target`` declares an `as`
+    override; the caller then falls back to its own default naming. An
+    unknown/ambiguous ``mapping_selection`` still raises
+    :class:`MappingSelectionError`, matching :func:`select_named_mapping`.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        raise LookupError(f"unknown domain {domain_name!r}")
+    candidates = [
+        candidate
+        for candidate in _iter_candidates_for_name(
+            mdl, domain_name, decl_name, allowed_kinds=frozenset({"model", "projection"})
+        )
+        if candidate.version_number == version
+    ]
+    if not candidates:
+        raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
+    candidate = candidates[0]
+    selected = select_named_mapping(domain, candidate, target, requested=mapping_selection)
+    if selected is None:
+        return None
+    for target_block in selected.targets:
+        if target_block.target == target:
+            return target_block.as_name
+    return None
+
+
 def explain_target_mapping(
     mdl: MdlFile,
     domain_name: str,

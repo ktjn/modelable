@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=./schema.json
+# Eighth "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T13), bound after T12. Bound to the requester-approved D7
+# direction in ../modelable-3.0-design.md. Resolves emitters/sql.py's
+# table/column/foreign-key naming through the mapping system's
+# declaration-level and field-level `as` overrides, consistently across
+# CREATE TABLE, indexes, key columns and foreign keys. Fixed the same
+# except-clause bug found in T11 in all five sql.py occurrences; a much
+# larger, project-wide instance of the same bug pattern was found and
+# explicitly deferred (see risk t13-systemic-except-clause-bug).
+system: {id: modelable-3.0-t13-slice, version: "0.1", status: draft}
+capabilities:
+  - id: sql-mapping-aware-storage-naming
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.sql's table/column/foreign-key naming resolves a storage
+      `mapping`'s declaration-level `as` (table rename) and field-level
+      `as` (column rename) for target `sql-postgres`/`sql-clickhouse`,
+      taking priority over the legacy overlay's `table`/`column` keys
+      over a matching binding's default. New
+      registry.mapping_resolver.resolve_target_declaration_name resolves
+      the declaration-level rename, reusing select_named_mapping's scope
+      rules. _resolve_column_name (base table columns),
+      _resolve_projection_column (now dialect-aware: secondary index/key
+      columns on both postgres and clickhouse, and a foreign key's own
+      column), and _resolve_ref_target (a foreign key's target table and
+      column) all resolve through the same mapping-first priority, so a
+      renamed column stays consistent everywhere it is referenced. An
+      ambiguous mapping selection fails with MappingSelectionError rather
+      than silently picking one.
+    preconditions: [a model or projection with a storage `mapping` overriding table/column names for target sql-postgres or sql-clickhouse]
+    postconditions:
+      - A mapping's declaration-level `as` renames CREATE TABLE's table name, taking priority over a matching binding's table and the legacy overlay's `table` key.
+      - A mapping's field-level `as` renames a column consistently in CREATE TABLE, secondary indexes (both dialects), primary/composite key columns, and foreign key columns -- never only some of them.
+      - A foreign key's target table and target column are also resolved through the referenced declaration's own mapping, not left at their binding/overlay/default values once a mapping applies.
+      - Two named mappings claiming the same declaration/target with no explicit selection raise MappingSelectionError rather than silently picking one.
+      - A workspace with no applicable mapping behaves exactly as before this slice (overlay, then binding, then default).
+    invariants:
+      - The legacy overlay mechanism and binding-based table resolution are unmodified and remain the fallback when no mapping applies.
+      - The plan-based projection path (sql_plan.py) is unmodified; same gap as T06-T08/T10/T12.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError, LookupError]
+components:
+  - id: sql-mapping-aware-storage-naming-unit
+    version: "0.1"
+    status: specified
+    description: T13 sql mapping-aware storage-naming slice ahead of 3.0 G0 implementation.
+    provides: [sql-mapping-aware-storage-naming]
+    source_paths:
+      - cli/src/modelable/emitters/sql.py
+      - cli/src/modelable/registry/mapping_resolver.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_sql.py
+      - cli/tests/test_workspace.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration-option resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T13-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: sql-mapping-aware-storage-naming
+    category: functional
+    criteria:
+      - A mapping's declaration-level `as` renames the table in CREATE TABLE, taking priority over a binding/overlay default.
+      - A mapping's field-level `as` renames a column consistently in CREATE TABLE, secondary indexes, key columns, and foreign key columns -- on both postgres and clickhouse dialects.
+      - A foreign key's target table/column resolve through the referenced declaration's own mapping, not just the referencing side's.
+  - id: MOD-30-T13-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: sql-mapping-aware-storage-naming
+    category: semantic
+    criteria:
+      - Two named mappings claiming the same declaration/target with no explicit selection fail with MappingSelectionError rather than silently picking one.
+  - id: MOD-30-T13-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t13-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: the plan-based projection path (sql_plan.py) is unaffected, same reason as T06-T08/T10/T12's gaps."
+      - "Record as an explicit, deferred systemic finding, not fixed in this slice: the same except-clause bug fixed here and in T11 (an unparenthesized `except X, Y:` that only catches X and silently rebinds the name Y) exists in roughly 15 further locations across extensions.py, compat/checker.py, emitters/_schema_mapping.py, emitters/avro.py, emitters/named_types.py, emitters/rust.py (several not yet touched), emitters/typescript.py, registry/ids.py, and validation/semantic.py. Fixing all of them is a genuinely separate, codebase-wide correctness pass, not a sql-postgres target change."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t13-systemic-except-clause-bug
+    target: modelable-3.0-t13-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T13-03]
+    waives: verification-category
+    expires: verification
+evidence: []

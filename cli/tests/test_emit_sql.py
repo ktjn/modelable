@@ -10,6 +10,7 @@ from modelable.emitters.sql_plan import emit_sql_projection_plan
 from modelable.overlays import OverlayError, parse_overlay
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import MappingSelectionError
 
 
 def test_sql_emitter_requests_v1_plan_documents(monkeypatch, tmp_path):
@@ -1043,3 +1044,137 @@ domain billing {
 
     with pytest.raises(ValueError, match="unsupported SQL dialect: 'mysql'"):
         emit_sql(workspace, tmp_path / "dist", "mysql")
+
+
+def test_postgres_mapping_names_flow_through_keys_indexes_and_foreign_keys(tmp_path):
+    """A storage `mapping`'s table/column `as` overrides (T13, D7) stay consistent
+    across CREATE TABLE, primary key, secondary index and foreign key clauses --
+    the same guarantee already proven for the legacy overlay above."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain billing {
+  owner: "billing-team"
+  entity Invoice @ 1 (additive) {
+    @key invoiceId: uuid
+    customerId: ref<customers.Customer @ 1>
+  }
+  index Invoice @ 1 {
+    primary invoiceId
+    secondary byCustomer { key: [customerId] }
+  }
+  auto projections Invoice @ 1 { db }
+  mapping StorageNames for Invoice @ 1 {
+    sql-postgres {
+      as "invoices"
+      invoiceId as "id"
+      customerId as "customerId"
+    }
+  }
+}
+
+domain customers {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+  }
+  auto projections Customer @ 1 { db }
+  mapping StorageNames for Customer @ 1 {
+    sql-postgres {
+      as "customer_records"
+      customerId as "id"
+    }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+
+    artifacts = emit_sql(workspace, tmp_path / "out", "postgres")
+    invoice = next(a for a in artifacts if a.ref == "billing.InvoiceDb@1")
+
+    assert "CREATE TABLE IF NOT EXISTS invoices" in invoice.content
+    assert "id UUID NOT NULL PRIMARY KEY" in invoice.content
+    assert "CREATE INDEX IF NOT EXISTS invoices_by_customer ON invoices (customerId);" in invoice.content
+    assert "FOREIGN KEY (customerId) REFERENCES customer_records (id)" in invoice.content
+
+
+def test_postgres_mapping_table_name_overrides_binding(tmp_path):
+    """A mapping's declaration-level `as` (T13, D7) takes priority over a binding's
+    `table` for the same model."""
+    (tmp_path / "all.mdl").write_text(
+        """
+domain orders {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    total: int
+  }
+
+  projection OrderRow @ 1
+    from orders.Order @ 1 as o
+  {
+    orderId <- o.orderId
+    total <- o.total
+  }
+
+  mapping StorageNames for Order @ 1 {
+    sql-postgres {
+      as "orders_v2"
+    }
+  }
+}
+
+binding pg-conn {
+  adapter: postgres
+}
+
+binding order-binding {
+  model: orders.Order @ 1
+  adapter: pg-conn
+  table: "orders"
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    assert workspace.errors == []
+
+    artifacts = emit_sql(workspace, tmp_path / "out", "postgres")
+    art = next(a for a in artifacts if a.ref == "orders.OrderRow@1")
+
+    assert "CREATE TABLE IF NOT EXISTS orders_v2" in art.content
+
+
+def test_postgres_ambiguous_table_name_mapping_selection_fails(tmp_path):
+    """Two named mappings both claiming a model's storage name for the same
+    target must fail without an explicit selection, never silently picking
+    one (T13, D1/D7)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain orders {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+  }
+  projection OrderRow @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+  }
+  mapping Legacy for Order @ 1 {
+    sql-postgres {
+      as "orders_legacy"
+    }
+  }
+  mapping Current for Order @ 1 {
+    sql-postgres {
+      as "orders_current"
+    }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+
+    with pytest.raises(MappingSelectionError):
+        emit_sql(workspace, tmp_path / "out", "postgres")
