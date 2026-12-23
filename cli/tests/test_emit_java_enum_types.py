@@ -154,3 +154,21 @@ def test_java_enum_member_identifier_collisions_fail_for_all_artifact_paths(tmp_
     ):
         with pytest.raises(ValueError, match=r"foo-bar.*foo_bar.*FOO_BAR"):
             emit()
+
+
+def test_digit_leading_enum_member_keeps_its_original_wire_text(tmp_path):
+    """Java identifier normalization must never change the preserved wire value (T09)."""
+    workspace = _workspace(
+        """
+domain orders {
+  owner: "orders-team"
+  semantic Size @ 1 (additive): enum(_3xl, regular)
+  entity Order @ 1 (additive) { @key orderId: uuid size: Size @ 1 }
+}
+"""
+    )
+    artifacts = emit_java(workspace, tmp_path / "out")
+
+    enum_artifact = next(a for a in artifacts if a.ref == "orders.Size")
+    assert '_3XL("_3xl"),' in enum_artifact.content
+    assert 'REGULAR("regular");' in enum_artifact.content

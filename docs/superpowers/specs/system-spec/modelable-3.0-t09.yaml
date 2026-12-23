@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=./schema.json
+# Fourth "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T09), bound after T08. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Investigation found the row's
+# failing case -- a digit-leading enum member keeping its original wire
+# text after Java identifier normalization -- already holds under
+# existing code; confirmed with a regression test rather than
+# reimplemented. No mapping-consumption gap was found for java.py's enum
+# emission, since no per-member wire-value override mechanism exists in
+# the IR at all (unlike field-level naming/using).
+system: {id: modelable-3.0-t09-slice, version: "0.1", status: draft}
+capabilities:
+  - id: java-enum-wire-value-preservation
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.java._enum_member_name derives a safe Java constant
+      identifier from an enum member's source text (camelCase-boundary
+      splitting, non-alphanumeric collapsing, upper-casing, and a leading
+      underscore if the result would start with a digit), but the
+      original source text is always carried through unchanged as the
+      constructor argument and returned by toWireValue()/matched by
+      fromWireValue(). IDENT's grammar allows a leading underscore (e.g.
+      `_3xl`), so a member whose normalized text would start with a digit
+      is reachable from real MDL source, confirmed with a dedicated test.
+    preconditions: [an enum-backed semantic declaration with a member whose identifier-safe form would start with a digit]
+    postconditions:
+      - A digit-leading-after-normalization enum member's Java constant identifier is prefixed with an underscore, while its wire value (constructor argument, toWireValue() return, fromWireValue() match) is the original source text, unchanged.
+      - Type naming for enum-backed semantic declarations and projections is unaffected by this slice (no code changed).
+    invariants:
+      - No per-member wire-value override mechanism exists in the IR (EnumType.values is a plain list[str]); the "wire value" is always the member's own declared literal text.
+    failure_modes: [ValueError]
+components:
+  - id: java-enum-wire-value-preservation-unit
+    version: "0.1"
+    status: specified
+    description: T09 java enum wire-value preservation regression slice ahead of 3.0 G0 implementation.
+    provides: [java-enum-wire-value-preservation]
+    source_paths:
+      - cli/src/modelable/emitters/java.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_java_enum_types.py
+      - cli/tests/test_emit_java.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds regression test coverage for an existing, already-correct behavior."
+requirements:
+  - id: MOD-30-T09-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: java-enum-wire-value-preservation
+    category: functional
+    criteria:
+      - "A digit-leading-after-normalization enum member (reachable via a leading underscore, e.g. `_3xl`) gets a safe, underscore-prefixed Java constant identifier while its wire value remains the original source text."
+  - id: MOD-30-T09-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t09-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a regression-test-only slice with no production code change; add requirements and evidence for any that do."
+risks:
+  - id: t09-verification-category-gap
+    target: modelable-3.0-t09-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T09-02]
+    waives: verification-category
+    expires: verification
+evidence: []
