@@ -24,6 +24,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import latest_semantic_type_declarations
 
 
@@ -97,6 +98,10 @@ def _emit_model(
 
     declaration_json_wire = version.wire_targets().get("json")
     field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
+    # A mapping's `using` option (C06/C07, T08) takes priority over the
+    # legacy `@wire(json: ...)` encoding hint for a wide integer field's
+    # JSON attribute choice.
+    effective_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
     params: list[str] = []
     for field in version.fields:
         shape = TypeShape.from_field_type(
@@ -119,7 +124,10 @@ def _emit_model(
         params.append(f'    [JsonPropertyName("{json_name}")]')
         if shape.optional and not shape.nullable:
             params.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
-        attrs = _csharp_json_attrs(shape, wire_targets, named_shapes=named_shapes, current_domain=domain.name)
+        using = effective_options.get(field.name, ({}, {}))[0].get("using")
+        attrs = _csharp_json_attrs(
+            shape, wire_targets, using=using, named_shapes=named_shapes, current_domain=domain.name
+        )
         params.extend(f"    {attr}" for attr in attrs)
         prefix = "required " if not shape.optional else ""
         params.append(f"    public {prefix}{csharp_type} {_property_name(field.name)} {{ get; init; }}")
@@ -235,11 +243,12 @@ def _csharp_json_attrs(
     field_type: object,
     wire_targets: object,
     *,
+    using: str | None = None,
     named_shapes: Mapping[str, TypeShape] | None = None,
     current_domain: str = "",
 ) -> list[str]:
     json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
     if encoding == "number":
         return []
     resolved = (
