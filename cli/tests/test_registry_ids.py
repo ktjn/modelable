@@ -130,6 +130,41 @@ domain platform {
     assert ids2["platform.EventId"] == 2115592472
 
 
+def test_renaming_a_registry_type_preserves_its_old_id_as_a_reserved_orphan(tmp_path):
+    """Migrating (renaming) a registry: true semantic type must not reassign its old
+    id or let a new declaration reuse it (C11, D5): the old id stays reserved forever,
+    and the renamed declaration gets its own, independently allocated id."""
+    mdl_path = tmp_path / "test.mdl"
+    _write_mdl(
+        mdl_path,
+        """
+domain platform {
+  owner: "test-team"
+  semantic SchemaId : u32 { registry: true }
+}
+""",
+    )
+    workspace = load_workspace(mdl_path)
+    before = allocate_registry_ids(workspace.mdl, {})
+    assert list(before) == ["platform.SchemaId"]
+
+    # Migration: SchemaId is renamed to SchemaIdentifier.
+    _write_mdl(
+        mdl_path,
+        """
+domain platform {
+  owner: "test-team"
+  semantic SchemaIdentifier : u32 { registry: true }
+}
+""",
+    )
+    workspace2 = load_workspace(mdl_path)
+    after = allocate_registry_ids(workspace2.mdl, before, allow_orphaned=True)
+
+    assert after["platform.SchemaId"] == before["platform.SchemaId"]
+    assert after["platform.SchemaIdentifier"] != before["platform.SchemaId"]
+
+
 def test_read_lock_file_missing_returns_empty(tmp_path):
     assert read_lock_file(tmp_path / "registry-ids.lock") == {}
 
