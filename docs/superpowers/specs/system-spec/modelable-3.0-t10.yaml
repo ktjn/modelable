@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=./schema.json
+# Fifth "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T10), bound after T09. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Resolves the model-emission
+# path of the python target's wide-integer wire codec through the
+# mapping system's `using` option, mirroring T07/T08's pattern. Same
+# decimal-vocabulary and plan-path gaps as T06-T08.
+system: {id: modelable-3.0-t10-slice, version: "0.1", status: draft}
+capabilities:
+  - id: python-mapping-aware-wire-codec
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.python._emit_model resolves each field's effective `using`
+      option through registry.mapping_resolver.explain_target_mapping
+      (target "json") and passes it into _shape_wire_codec via
+      _field_specs_from_model_fields, which now prioritizes an explicit
+      `using` over the legacy @wire(json: ...) encoding hint when choosing
+      a wide-integer (i64/u64/i128/u128) field's wire codec. `using:
+      number` selects the plain int codec instead of the default
+      string_int codec (str(...)/int(...) round-trip through
+      to_json_dict/from_json_dict), scoped to only the field it names. An
+      optional wide-integer field's existing missing-vs-None distinction
+      (via data.get(...)) is unaffected by the codec choice.
+    preconditions: [a model version with a wide-integer field, optionally overridden by a mapping's `using` for target json]
+    postconditions:
+      - "A wide-integer field with a mapping `using: number` override serializes/deserializes as a plain int (no str(...)/int(...) wrapping); `using: string` (or no override) keeps the string_int codec."
+      - An optional wide-integer field continues to distinguish a missing payload key from an explicit null through the existing None-check codepath, regardless of codec.
+      - A sibling wide-integer field with no override is unaffected by another field's override.
+      - A workspace with no applicable mapping behaves exactly as before this slice.
+    invariants:
+      - DecimalType's wire codec is unmodified by this slice; no `using` vocabulary exists for the decimal family yet.
+      - _field_specs_from_object_fields (nested object fields) is unmodified; explain_target_mapping only enumerates top-level field paths.
+      - The plan-based projection path (python_plan.py) is unmodified; same gap as T06-T08.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: python-mapping-aware-wire-codec-unit
+    version: "0.1"
+    status: specified
+    description: T10 python mapping-aware wire-codec slice ahead of 3.0 G0 implementation.
+    provides: [python-mapping-aware-wire-codec]
+    source_paths:
+      - cli/src/modelable/emitters/python.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_python.py
+      - cli/tests/test_emit_python_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field-option resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T10-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: python-mapping-aware-wire-codec
+    category: functional
+    criteria:
+      - "A wide-integer field's mapping `using: number` override serializes/deserializes as a plain int for that field only; a sibling field without an override keeps the string_int codec."
+      - An optional wide-integer field with an override still distinguishes a missing payload key from an explicit null.
+  - id: MOD-30-T10-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t10-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: the decimal value family has no registered `using` vocabulary, so decimal's wire codec is not yet mapping-aware; nested object fields (_field_specs_from_object_fields) and the plan-based projection path (python_plan.py) are unaffected, same reason as T06-T08's gaps."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t10-verification-category-gap
+    target: modelable-3.0-t10-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T10-02]
+    waives: verification-category
+    expires: verification
+evidence: []

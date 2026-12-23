@@ -447,3 +447,35 @@ def test_emit_python_same_domain_value_ref_imports_sibling_module(tmp_path):
 
     assert "from clinical.clinical_diagnosis_v1 import ClinicalDiagnosisV1" in artifact.content
     assert "diagnosis: ClinicalDiagnosisV1" in artifact.content
+
+
+def test_emit_python_mapping_using_number_bypasses_string_int_codec(tmp_path):
+    """A mapping's `using: number` (T10, D1) routes the field through plain int
+    (de)serialization instead of the default string_int codec, scoped to just
+    that field; an optional wide integer still round-trips missing vs. None
+    distinctly through `.get()`."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a?: u64
+    b: u64
+  }
+  mapping Legacy for Counters @ 1 {
+    json { a using number }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_python(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "types.Counters@1")
+
+    assert "a=None if data.get('a') is None else data['a']," in art.content
+    assert "b=int(data['b'])," in art.content
+    assert "out['b'] = str(self.b)" in art.content
+    assert "out['a'] = self.a" in art.content
