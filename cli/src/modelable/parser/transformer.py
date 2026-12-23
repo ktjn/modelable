@@ -1138,9 +1138,19 @@ class MdlTransformer(Transformer[list[object], Any]):
         responses: list[ApiResponse] = next(
             (item[1] for item in items[1:] if isinstance(item, tuple) and item[0] == "responses"), []
         )
+        mapping_selection = next(
+            (item[1] for item in items[1:] if isinstance(item, tuple) and item[0] == "mapping_selection"), None
+        )
         if method is None or path is None:
             raise ValueError("API operation requires method and path")
-        return ApiOperation(name=_str(items[0]), method=method, path=path, request=request, responses=responses)
+        return ApiOperation(
+            name=_str(items[0]),
+            method=method,
+            path=path,
+            request=request,
+            responses=responses,
+            mapping_selection=mapping_selection,
+        )
 
     def api_operation_item(self, items: list[Any]) -> Any:
         return items[0]
@@ -1153,6 +1163,9 @@ class MdlTransformer(Transformer[list[object], Any]):
 
     def request_clause(self, items: list[Any]) -> tuple[str, tuple[str, int]]:
         return ("request", (str(items[0]), int(items[1])))
+
+    def api_mapping_clause(self, items: list[Any]) -> tuple[str, str]:
+        return ("mapping_selection", _str(items[0]))
 
     def responses_block(self, items: list[Any]) -> tuple[str, list[ApiResponse]]:
         return ("responses", list(items))

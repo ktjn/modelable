@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=./schema.json
+# Fifth implementable slice of the Modelable 3.0 targets track (T05),
+# bound after T01-T04. Bound to the requester-approved D7/D8 direction in
+# ../modelable-3.0-design.md. Adds an API operation's optional named
+# mapping selection and a project-level [mappings] config table. The
+# row's "read [generate] in modelable.toml", "connect generation choices
+# through config.py, operations/compilation.py and targets.py", and
+# making the CLI's --target flag optional (bare `modelable compile` build
+# all configured [generate] targets) are an honest, unresolved gap, not
+# implemented here -- that is itself a multi-surface CLI/config/compile-
+# pipeline change (see risk t05-generate-config-gap).
+system: {id: modelable-3.0-t05-slice, version: "0.1", status: draft}
+capabilities:
+  - id: api-mapping-selection
+    version: "0.1"
+    status: specified
+    description: >-
+      An api_operation_item gains an optional `mapping: "Name"` /
+      `mapping: "Name@version"` clause (ApiOperation.mapping_selection),
+      the same selector format as CompilationRequest.mapping_selection
+      (C07). validation.semantic.validate_api_mapping_selections runs
+      against the fully merged MdlFile (not per-source, since the
+      referenced `mapping` may live in a different file than the API
+      operation, per C04's file-independence guarantee) and reuses T01's
+      registry.mapping_resolver.validate_mapping_selection: an unknown
+      name/version produces a located SEM diagnostic naming the operation.
+      Round-trips through compiler/render.py's render_mdl.
+    preconditions: [an api_decl with at least one operation, optionally carrying a mapping selector]
+    postconditions:
+      - An operation's mapping selector naming an actual mapping declared anywhere in the merged workspace (same file or a different one) produces no diagnostic.
+      - An operation's mapping selector naming no declared mapping anywhere produces a located SEM diagnostic naming the operation.
+      - Parsing, rendering, and reparsing an operation with a mapping selector yields an identical ApiOperation.mapping_selection.
+      - An operation with no mapping selector round-trips unaffected; render_mdl emits no `mapping:` line for it.
+    invariants:
+      - This capability only validates that the selector resolves somewhere in the workspace; it does not yet thread the selection into any emitter (T01's same deferred scope).
+    failure_modes: [MappingSelectionError]
+  - id: project-mapping-config
+    version: "0.1"
+    status: specified
+    description: >-
+      A `[mappings]` table in modelable.toml selects one named mapping per
+      target by name/version string (ModelableConfig.mapping_selection_for),
+      part of D8's CLI -> project [mappings] -> unnamed MDL mapping ->
+      built-in default precedence. A `[mappings]` entry must be a plain
+      string selector; a nested table (representation rules such as
+      naming/as/using) is rejected with a located error directing the
+      author to an MDL `mapping` declaration instead.
+    preconditions: ["a modelable.toml with an optional [mappings] table"]
+    postconditions:
+      - "A `[mappings]` string entry is exposed via mapping_selection_for(target); an absent entry returns None."
+      - "A `[mappings]` entry that is a table (not a string) raises ValueError naming the target and directing representation rules to an MDL `mapping` declaration."
+    invariants:
+      - "[mappings] never carries naming/as/using representation options; those exist only in an MDL mapping declaration."
+    failure_modes: [ValueError]
+components:
+  - id: api-mapping-selection-unit
+    version: "0.1"
+    status: specified
+    description: T05 API operation mapping-selection slice ahead of 3.0 G0 implementation.
+    provides: [api-mapping-selection]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/validation/semantic.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_openapi_operations.py
+      - cli/tests/test_semantic.py
+      - cli/tests/test_deferred_syntax.py
+    formal_assessment:
+      applies: false
+      rationale: "Additive grammar/IR addition reusing T01's already-reviewed mapping-selection validator; no new I/O or concurrency."
+  - id: project-mapping-config-unit
+    version: "0.1"
+    status: specified
+    description: T05 [mappings] config-table slice ahead of 3.0 G0 implementation.
+    provides: [project-mapping-config]
+    source_paths:
+      - cli/src/modelable/config.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_config.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory TOML-table parsing and validation, following the existing [targets]/[registry] sections' pattern; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T05-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: api-mapping-selection
+    category: functional
+    criteria:
+      - "An operation's mapping selector naming a mapping declared in a different file than the operation resolves with no diagnostic."
+      - An unknown mapping selector produces a located SEM diagnostic naming the operation.
+      - Parsing, rendering, and reparsing an operation with a mapping selector yields an identical ApiOperation.mapping_selection.
+  - id: MOD-30-T05-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: project-mapping-config
+    category: functional
+    criteria:
+      - "A `[mappings]` string entry is exposed by target; a nested table value is rejected with a located error directing representation rules to an MDL `mapping` declaration."
+  - id: MOD-30-T05-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t05-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap, not implemented in this slice: reading [generate] in modelable.toml, connecting generation choices through config.py/operations/compilation.py/targets.py, and making the CLI's --target flag optional so a bare `modelable compile` builds all configured [generate] targets. This is itself a multi-surface CLI/config/compile-pipeline change, not assumed here."
+      - "Confirmed (not reimplemented): the existing deferred-syntax warnings for subscription/materialisation are unaffected by this slice -- full suite unchanged."
+  - id: MOD-30-T05-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t05-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to additive grammar/config parsing reusing already-reviewed validators; add requirements and evidence for any that do."
+risks:
+  - id: t05-generate-config-gap
+    target: modelable-3.0-t05-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T05-03]
+    waives: verification-category
+    expires: verification
+  - id: t05-verification-category-gap
+    target: modelable-3.0-t05-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T05-04]
+    waives: verification-category
+    expires: verification
+evidence: []

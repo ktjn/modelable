@@ -59,6 +59,7 @@ from modelable.validation.semantic import (
     _validate_index_decls_against_evolved_versions,
     _validate_models,
     _validate_unique_constraints_against_evolved_versions,
+    validate_api_mapping_selections,
     validate_diagnostics,
     validate_ref_type_field,
     validate_workspace_model_compatibility,
@@ -241,6 +242,7 @@ def load_workspace_from_sources(
         errors = [err for err in errors if not (err.code == "COMPAT" and err.message.startswith(multi_prefixes))]
 
     errors.extend(_expand_model_evolutions(merged))
+    validate_api_mapping_selections(merged, errors, "<workspace>")
     for domain in merged.domains:
         _validate_index_decls_against_evolved_versions(domain, errors, "<workspace>")
         _validate_unique_constraints_against_evolved_versions(domain, errors, "<workspace>")

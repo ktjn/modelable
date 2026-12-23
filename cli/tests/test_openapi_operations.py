@@ -163,3 +163,52 @@ domain Billing {
     parameters = document["paths"]["/orders/{orderId}/lines/{lineNumber}"]["get"]["parameters"]
 
     assert [parameter["name"] for parameter in parameters] == ["orderId", "lineNumber"]
+
+
+def test_api_operation_parses_an_optional_mapping_selection() -> None:
+    """An API operation can select a named mapping for its representation (T05, D7)."""
+    mdl = parse_text_to_ir(
+        """
+domain Billing {
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{id}"
+      mapping: "PublicApi@2"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+"""
+    )
+
+    operation = mdl.domains[0].apis[0].operations[0]
+    assert operation.mapping_selection == "PublicApi@2"
+
+    rendered = render_mdl(mdl)
+    reparsed = parse_text_to_ir(rendered)
+    assert reparsed.domains[0].apis[0].operations[0].mapping_selection == "PublicApi@2"
+
+
+def test_api_operation_without_a_mapping_selection_is_unaffected() -> None:
+    mdl = parse_text_to_ir(
+        """
+domain Billing {
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{id}"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+"""
+    )
+
+    operation = mdl.domains[0].apis[0].operations[0]
+    assert operation.mapping_selection is None
+    assert "mapping:" not in render_mdl(mdl)

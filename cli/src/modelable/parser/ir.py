@@ -674,6 +674,7 @@ class ApiOperation(BaseModel):
     path: str
     request: tuple[str, int] | None = None
     responses: list[ApiResponse] = Field(default_factory=list)
+    mapping_selection: str | None = None
 
 
 class ApiDecl(BaseModel):

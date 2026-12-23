@@ -584,6 +584,8 @@ def _render_api_operation(operation: ApiOperation) -> list[str]:
     if operation.request is not None:
         projection, version = operation.request
         lines.append(f"  request: {projection} @ {version}")
+    if operation.mapping_selection is not None:
+        lines.append(f"  mapping: {json.dumps(operation.mapping_selection)}")
     lines.append("  responses {")
     for response in operation.responses:
         lines.append(_render_api_response(response))

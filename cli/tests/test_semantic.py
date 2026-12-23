@@ -1347,3 +1347,81 @@ def test_signed_narrowing_rust_type_without_matching_constraint_is_rejected():
 
 def test_rust_type_losslessness_check_does_not_apply_to_non_int_fields():
     assert _field_wire_errors('@wire(rust.type: "jiff::Timestamp") when: timestamp') == []
+
+
+def test_api_operation_rejects_an_unknown_mapping_selection():
+    """An API operation's mapping selection must name an actual `mapping` declaration (T05, D7)."""
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://api.mdl",
+                text="""
+domain billing {
+  owner: "test-team"
+  entity Customer @ 1 (additive) { @key customerId: uuid }
+  projection CustomerReply @ 1 from billing.Customer @ 1 as c {
+    customerId <- c.customerId
+  }
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{customerId}"
+      mapping: "Ghost"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+""",
+            )
+        ]
+    )
+
+    assert any("unknown mapping selection" in error.message for error in workspace.errors)
+
+
+def test_api_operation_mapping_selection_resolves_across_files():
+    """The referenced `mapping` declaration can live in a different file than the API operation (C04, D7)."""
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://api.mdl",
+                text="""
+domain billing {
+  owner: "test-team"
+  entity Customer @ 1 (additive) { @key customerId: uuid }
+  projection CustomerReply @ 1 from billing.Customer @ 1 as c {
+    customerId <- c.customerId
+  }
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{customerId}"
+      mapping: "PublicApi"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+""",
+            ),
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://mapping.mdl",
+                text="""
+domain mapping_overrides {
+  owner: "test-team"
+  mapping PublicApi for billing.CustomerReply @ 1 {
+    json { customerId as "customer_id" }
+  }
+}
+""",
+            ),
+        ]
+    )
+
+    assert workspace.errors == []

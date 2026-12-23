@@ -259,9 +259,14 @@ api_operation_item: method_clause
                    | path_clause
                    | request_clause
                    | responses_block
+                   | api_mapping_clause
 method_clause: "method" ":" http_method
 path_clause: "path" ":" ESCAPED_STRING
 request_clause: "request" ":" dotted_ref "@" INT
+// Optional named mapping selection for this operation's representation
+// (3.0 D7): "Name" or "Name@version", the same selector format as
+// CompilationRequest.mapping_selection (C07).
+api_mapping_clause: "mapping" ":" ESCAPED_STRING
 responses_block: "responses" "{" response_decl* "}"
 response_decl: INT ":" dotted_ref "@" INT
 http_method: "GET"    -> http_get

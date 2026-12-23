@@ -39,6 +39,7 @@ from modelable.parser.ir import (
     ValueConstraint,
     WireTargetHint,
 )
+from modelable.registry.mapping_resolver import MappingSelectionError, validate_mapping_selection
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration, resolve_ref_type
 
 _VALID_CLASSIFICATION_LEVELS = {level.value for level in ClassificationLevel}
@@ -348,6 +349,24 @@ def _validate_api_declarations(
                     diagnostics.append(
                         _diag("SEM", f"{operation_fqn}: invalid response status code {status_code}", path)
                     )
+
+
+def validate_api_mapping_selections(mdl: MdlFile, diagnostics: list[Diagnostic], path: str | Path | None) -> None:
+    """Reject an API operation's mapping selection (T05, D7) that names no
+    mapping declared anywhere in the merged workspace. Runs against the
+    fully merged MdlFile, not per-source, since the referenced `mapping`
+    declaration may live in a different file than the API operation (C04's
+    file-independence guarantee)."""
+    for domain in mdl.domains:
+        for api in domain.apis:
+            for operation in api.operations:
+                if operation.mapping_selection is None:
+                    continue
+                operation_fqn = f"{domain.name}.{api.model}@{api.version} operation '{operation.name}'"
+                try:
+                    validate_mapping_selection(mdl, operation.mapping_selection)
+                except MappingSelectionError as exc:
+                    diagnostics.append(_diag("SEM", f"{operation_fqn}: {exc}", path))
 
 
 def _validate_enum_members(

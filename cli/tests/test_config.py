@@ -147,3 +147,24 @@ def test_config_rejects_temporal_wire_on_non_rust_target(tmp_path: Path) -> None
 
     with pytest.raises(ValueError, match="only supported for the rust target"):
         load_config(tmp_path)
+
+
+def test_config_exposes_a_mapping_selection_for_a_target(tmp_path: Path) -> None:
+    """A `[mappings]` entry selects one mapping by name/version for a target (T05, D8)."""
+    (tmp_path / "modelable.toml").write_text('[mappings]\njson = "PublicApi@2"\n', encoding="utf-8")
+
+    config = load_config(tmp_path)
+
+    assert config.mapping_selection_for("json") == "PublicApi@2"
+    assert config.mapping_selection_for("rust") is None
+
+
+def test_config_rejects_a_table_value_inside_mappings(tmp_path: Path) -> None:
+    """[mappings] selects a declaration only; a nested table (representation rules) is rejected (T05, D8)."""
+    (tmp_path / "modelable.toml").write_text(
+        '[mappings.json]\nnaming = "snake_case"\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="representation rules"):
+        load_config(tmp_path)

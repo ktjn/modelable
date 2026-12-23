@@ -276,9 +276,14 @@ api_operation_item: method_clause
                    | path_clause
                    | request_clause
                    | responses_block
+                   | api_mapping_clause
 method_clause: "method" ":" http_method
 path_clause: "path" ":" ESCAPED_STRING
 request_clause: "request" ":" dotted_ref "@" INT
+// Optional named mapping selection for this operation's representation
+// (3.0 D7): "Name" or "Name@version", the same selector format as
+// CompilationRequest.mapping_selection (C07).
+api_mapping_clause: "mapping" ":" ESCAPED_STRING
 responses_block: "responses" "{" response_decl* "}"
 response_decl: INT ":" dotted_ref "@" INT
 http_method: "GET"    -> http_get
@@ -469,8 +474,9 @@ Alphabetical listing of every named rule and its production.
 | `add_operation` | `"add" field_decl` |
 | `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@unique"                                             -> ann_unique \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
 | `api_decl` | `"api" IDENT "@" INT "{" api_operation* "}"` |
+| `api_mapping_clause` | `"mapping" ":" ESCAPED_STRING` |
 | `api_operation` | `"operation" ESCAPED_STRING "{" api_operation_item* "}"` |
-| `api_operation_item` | `method_clause \| path_clause \| request_clause \| responses_block` |
+| `api_operation_item` | `method_clause \| path_clause \| request_clause \| responses_block \| api_mapping_clause` |
 | `array_type` | `"array" "<" type_expr ">"` |
 | `auto_projection_exclusion` | `annotation \| IDENT` |
 | `auto_projection_item` | `auto_projection_kind auto_projection_option*` |
