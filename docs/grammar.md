@@ -48,6 +48,7 @@ domain_item: owner_attr
            | semantic_decl
            | index_decl
            | mapping_decl
+           | ownership_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -385,6 +386,16 @@ mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
 mapping_as_clause: "as" ESCAPED_STRING
 mapping_using_clause: "using" IDENT
 
+// `ownership Model @ N { owner: "..." contact: "..." }` (3.0 D7): an
+// independent declaration overriding the domain's default owner/contact
+// for one model or projection. Omitting `@ N` applies to every version.
+// A narrow first cut: only an exact version or no version is supported --
+// range/min selectors and the equivalent `access` independent-declaration
+// form are not yet implemented.
+ownership_decl: "ownership" IDENT ownership_version? "{" ownership_item* "}"
+ownership_version: "@" INT
+ownership_item: owner_attr | contact_attr
+
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db
                     | "request" -> apk_request
@@ -476,7 +487,7 @@ Alphabetical listing of every named rule and its production.
 | `decimal_type` | `"decimal" "(" INT "," INT ")"` |
 | `desc_attr` | `"description" ":" ESCAPED_STRING` |
 | `domain_decl` | `"domain" domain_name "{" domain_item* "}"` |
-| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| projection_preset_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl` |
+| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| projection_preset_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl \| ownership_decl` |
 | `domain_name` | `IDENT \| ESCAPED_STRING` |
 | `dotted_ref` | `IDENT ("." IDENT)*` |
 | `entity_grant` | `"entity" principal permission_list` |
@@ -530,6 +541,9 @@ Alphabetical listing of every named rule and its production.
 | `on_option` | `"on" "[" IDENT ("," IDENT)* "]"` |
 | `optional_marker` | `"?"` |
 | `owner_attr` | `"owner" ":" ESCAPED_STRING` |
+| `ownership_decl` | `"ownership" IDENT ownership_version? "{" ownership_item* "}"` |
+| `ownership_item` | `owner_attr \| contact_attr` |
+| `ownership_version` | `"@" INT` |
 | `package_block` | `"package" ESCAPED_STRING "{" package_item* "}"` |
 | `package_description_attr` | `"description" ":" ESCAPED_STRING` |
 | `package_include_attr` | `"include" ":" "[" [ESCAPED_STRING ("," ESCAPED_STRING)*] "]"` |

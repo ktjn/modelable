@@ -114,6 +114,7 @@ export function registerModelableProviders(
       'mapping',
       'naming',
       'using',
+      'ownership',
       'db',
       'exclude',
       'property',

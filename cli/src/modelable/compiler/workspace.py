@@ -163,6 +163,7 @@ def _clone_domain_containers(domain: DomainDef) -> DomainDef:
             "index_decls": list(domain.index_decls),
             "model_evolutions": list(domain.model_evolutions),
             "mappings": list(domain.mappings),
+            "ownership_decls": list(domain.ownership_decls),
         }
     )
 

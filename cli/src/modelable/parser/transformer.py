@@ -53,6 +53,7 @@ from modelable.parser.ir import (
     ModelVersion,
     NamedType,
     ObjectType,
+    OwnershipDecl,
     PackageConfig,
     PrimitiveType,
     ProjectionField,
@@ -220,6 +221,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         index_decls: list[IndexDecl] = []
         model_evolutions: list[ModelEvolutionDecl] = []
         mappings: list[MappingDecl] = []
+        ownership_decls: list[OwnershipDecl] = []
 
         for tag, value in [item for item in items[1:] if isinstance(item, tuple)]:
             if tag == "owner":
@@ -252,6 +254,8 @@ class MdlTransformer(Transformer[list[object], Any]):
                 model_evolutions.append(value)
             elif tag == "mapping":
                 mappings.append(value)
+            elif tag == "ownership":
+                ownership_decls.append(value)
 
         return DomainDef(
             name=name,
@@ -269,6 +273,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             index_decls=index_decls,
             model_evolutions=model_evolutions,
             mappings=mappings,
+            ownership_decls=ownership_decls,
         )
 
     def domain_name(self, items: list[object]) -> str:
@@ -1216,6 +1221,27 @@ class MdlTransformer(Transformer[list[object], Any]):
                 targets=[item for item in items[2:] if isinstance(item, AutoProjectionTarget)],
             ),
         )
+
+    def ownership_item(self, items: list[Any]) -> object:
+        return items[0]
+
+    def ownership_decl(self, items: list[Any]) -> tuple[str, OwnershipDecl]:
+        model = str(items[0])
+        version: int | None = None
+        owner: str | None = None
+        contact: str | None = None
+        for item in items[1:]:
+            if isinstance(item, int):
+                version = item
+            elif isinstance(item, tuple):
+                if item[0] == "owner":
+                    owner = item[1]
+                elif item[0] == "contact":
+                    contact = item[1]
+        return ("ownership", OwnershipDecl(model=model, version=version, owner=owner, contact=contact))
+
+    def ownership_version(self, items: list[Any]) -> int:
+        return int(items[0])
 
     def access_block(self, items: list[Any]) -> AccessBlock:
         entity = []

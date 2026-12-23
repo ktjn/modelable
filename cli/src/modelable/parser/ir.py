@@ -772,6 +772,18 @@ class MappingDecl(BaseModel):
     targets: list[MappingTargetBlock] = Field(default_factory=list)
 
 
+class OwnershipDecl(BaseModel):
+    """`ownership Model @ N { owner: "..." contact: "..." }` (Modelable 3.0,
+    D7): an independent declaration overriding the domain's default
+    owner/contact for one model or projection. ``version`` of ``None``
+    applies to every version of the target."""
+
+    model: str
+    version: int | None = None
+    owner: str | None = None
+    contact: str | None = None
+
+
 class DomainDef(BaseModel):
     name: str
     owner: str | None = None
@@ -788,6 +800,7 @@ class DomainDef(BaseModel):
     index_decls: list[IndexDecl] = Field(default_factory=list)
     model_evolutions: list[ModelEvolutionDecl] = Field(default_factory=list)
     mappings: list[MappingDecl] = Field(default_factory=list)
+    ownership_decls: list[OwnershipDecl] = Field(default_factory=list)
 
 
 class PackageConfig(BaseModel):

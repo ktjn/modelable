@@ -45,6 +45,7 @@ from modelable.parser.ir import (
     ModelVersion,
     NamedType,
     ObjectType,
+    OwnershipDecl,
     PrimitiveType,
     ProjectionField,
     ProjectionPresetDecl,
@@ -257,6 +258,12 @@ def _render_domain(domain: DomainDef) -> list[str]:
             lines.append("")
         for mapping in domain.mappings:
             lines.extend(_indent(_render_mapping(mapping), 2))
+        has_body = True
+    if domain.ownership_decls:
+        if has_body:
+            lines.append("")
+        for ownership in domain.ownership_decls:
+            lines.extend(_indent(_render_ownership(ownership), 2))
     lines.append("}")
     return lines
 
@@ -492,6 +499,19 @@ def _render_mapping(declaration: MappingDecl) -> list[str]:
                 suffix += f" using {field.using}"
             lines.append(f"    {suffix}")
         lines.append("  }")
+    lines.append("}")
+    return lines
+
+
+def _render_ownership(declaration: OwnershipDecl) -> list[str]:
+    header = f"ownership {declaration.model}"
+    if declaration.version is not None:
+        header += f" @ {declaration.version}"
+    lines = [f"{header} {{"]
+    if declaration.owner is not None:
+        lines.append(f'  owner: "{declaration.owner}"')
+    if declaration.contact is not None:
+        lines.append(f'  contact: "{declaration.contact}"')
     lines.append("}")
     return lines
 

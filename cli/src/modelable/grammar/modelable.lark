@@ -31,6 +31,7 @@ domain_item: owner_attr
            | semantic_decl
            | index_decl
            | mapping_decl
+           | ownership_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -367,6 +368,16 @@ mapping_decl_as_item: "as" ESCAPED_STRING
 mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
 mapping_as_clause: "as" ESCAPED_STRING
 mapping_using_clause: "using" IDENT
+
+// `ownership Model @ N { owner: "..." contact: "..." }` (3.0 D7): an
+// independent declaration overriding the domain's default owner/contact
+// for one model or projection. Omitting `@ N` applies to every version.
+// A narrow first cut: only an exact version or no version is supported --
+// range/min selectors and the equivalent `access` independent-declaration
+// form are not yet implemented.
+ownership_decl: "ownership" IDENT ownership_version? "{" ownership_item* "}"
+ownership_version: "@" INT
+ownership_item: owner_attr | contact_attr
 
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db
