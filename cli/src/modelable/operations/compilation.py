@@ -62,6 +62,7 @@ from modelable.registry.enum_numbers import write_lock_file as write_enum_number
 from modelable.registry.factory import get_registry
 from modelable.registry.ids import RegistryIdLock, allocate_registry_ids, read_lock_file, write_lock_file
 from modelable.registry.index import build_registry
+from modelable.registry.mapping_resolver import MappingSelectionError, validate_mapping_selection
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration
 from modelable.registry.snapshot import load_snapshot_extension_pins, load_workspace_with_snapshot
 from modelable.registry.usage import build_usage_manifest
@@ -1437,6 +1438,10 @@ def _run_compilation(
     _reject_unsupported_enum_projection_fields(workspace, request.target)
     emit_workspace = _scope_workspace(workspace, request)
     _validate_package_request(workspace, request)
+    try:
+        validate_mapping_selection(workspace.mdl, request.mapping_selection)
+    except MappingSelectionError as exc:
+        raise CompilationError(str(exc)) from exc
     try:
         target_descriptor = get_codegen_target(request.target).extension_descriptor()
         validate_extension_admission(target_descriptor, emit_workspace.mdl, plan_version=PLAN_V1_SCHEMA)

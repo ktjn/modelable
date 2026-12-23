@@ -145,9 +145,6 @@ def test_compilation_request_carries_an_optional_mapping_selection(tmp_path: Pat
     staged = dataclasses.replace(selected, out_dir=tmp_path / "staged")
     assert staged.mapping_selection == "Legacy@3"
 
-    result = CompilationService().execute_direct(selected)
-    assert result.written_paths
-
 
 def test_compile_applies_workspace_relative_sql_overlay(tmp_path: Path) -> None:
     source = write_workspace(tmp_path)
@@ -275,6 +272,71 @@ def test_preview_rejects_a_target_not_in_the_codegen_registry(tmp_path: Path) ->
 
     with pytest.raises(CompilationError, match="cobol"):
         preview_for(tmp_path, source, target="cobol")
+
+
+def test_compile_rejects_an_unknown_mapping_selection_before_writing_any_output(tmp_path: Path) -> None:
+    """An unknown mapping selection must fail before any lock, plan or artifact is written (T01, D8)."""
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Ghost")
+
+    with pytest.raises(CompilationError, match="unknown mapping selection"):
+        CompilationService().execute_direct(request)
+
+    assert not request.registry_ids_path.exists()
+    assert not request.out_dir.exists()
+
+
+def test_compile_accepts_a_known_mapping_selection(tmp_path: Path) -> None:
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy")
+
+    result = CompilationService().execute_direct(request)
+
+    assert result.written_paths
+
+
+def test_compile_rejects_an_ambiguous_mapping_selection_missing_a_version(tmp_path: Path) -> None:
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+  mapping Legacy @ 2 for Order @ 1 {
+    json { customerName as "customer_full_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy")
+
+    with pytest.raises(CompilationError, match="ambiguous"):
+        CompilationService().execute_direct(request)
 
 
 def test_compile_rejects_union_before_writing_state_for_unsupported_target(tmp_path: Path) -> None:

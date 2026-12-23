@@ -183,6 +183,35 @@ def _parse_mapping_selector(value: str) -> tuple[str, int | None]:
     return name, int(version_text)
 
 
+def validate_mapping_selection(mdl: MdlFile, mapping_selection: str | None) -> None:
+    """Fail fast when a requested mapping selection (C07, D8) names no mapping
+    declared anywhere in the workspace (T01).
+
+    This is a coarse, workspace-wide existence check -- independent of which
+    declaration or codegen target a compilation ultimately targets -- since a
+    mapping's own `target` block name (e.g. ``json``) and a codegen target's
+    name (e.g. ``json-schema``) are not the same vocabulary and no canonical
+    mapping between them exists yet. It still catches the common real
+    mistake (an unknown mapping name or version) before any output is
+    staged, which is the guarantee this check exists to provide; it does
+    not prove the selection is reachable for the specific target being
+    compiled.
+    """
+    if mapping_selection is None:
+        return
+    name, version = _parse_mapping_selector(mapping_selection)
+    matches = [
+        mapping
+        for domain in mdl.domains
+        for mapping in domain.mappings
+        if mapping.name == name and (version is None or mapping.version == version)
+    ]
+    if not matches:
+        raise MappingSelectionError(f"unknown mapping selection {mapping_selection!r}")
+    if version is None and len({mapping.version for mapping in matches}) > 1:
+        raise MappingSelectionError(f"mapping selection {mapping_selection!r} is ambiguous; specify an exact version")
+
+
 def select_named_mapping(
     domain: DomainDef,
     candidate: _DeclarationCandidate,
