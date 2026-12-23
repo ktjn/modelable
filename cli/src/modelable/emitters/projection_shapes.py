@@ -2,33 +2,59 @@ from __future__ import annotations
 
 from typing import Any
 
+from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+from modelable.dependency_graph import resolve_projection_aliases
 from modelable.emitters.shapes import TypeShape
-from modelable.parser.ir import DirectMapping, MdlFile, ProjectionVersion
-from modelable.registry.resolver import resolve_model_ref
+from modelable.parser.ir import DirectMapping, MdlFile, ModelVersion, ProjectionVersion
 
 
 def projection_field_shape(field: Any, projection: ProjectionVersion, mdl: MdlFile) -> TypeShape | None:
-    """Resolve a projection field to the shape of the source model field it maps.
+    """Resolve a projection field to the shape of the source field it maps.
+
+    Resolves through the same canonical alias walk every other subsystem
+    uses (``dependency_graph.resolve_projection_aliases``), so a field
+    mapped from a *joined* source resolves correctly, not only one mapped
+    from the projection's primary source. Also resolves through a chained
+    projection source (a projection sourced from another projection),
+    recursing with a cycle guard, instead of degrading to ``None`` the
+    moment the immediate source isn't a model.
 
     Returns ``None`` when the field is not a direct mapping or the source
-    model/field cannot be resolved; callers then degrade the field to their
-    target's ``any`` type and record a type-loss warning.
+    cannot be resolved; callers then degrade the field to their target's
+    ``any`` type and record a type-loss warning.
     """
     if not isinstance(field.mapping, DirectMapping):
         return None
-    try:
-        source_domain, source_model = projection.source.model.rsplit(".", 1)
-    except ValueError:
+    field_type, optional = resolve_projection_field_type_and_optionality(field, projection, mdl)
+    if field_type is None:
         return None
-    try:
-        resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", projection.source.version)
-    except LookupError:
-        return None
-    for source_field in resolved.version.fields:
-        if source_field.name == field.mapping.source_field and hasattr(source_field, "type"):
-            return TypeShape.from_field_type(
-                source_field.type,
-                optional=getattr(source_field, "optional", False),
-                nullable=getattr(source_field, "nullable", False),
-            )
-    return None
+    return TypeShape.from_field_type(
+        field_type,
+        optional=bool(optional),
+        nullable=_resolve_nullable(field, projection, mdl),
+    )
+
+
+def _resolve_nullable(
+    field: Any,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> bool:
+    if not isinstance(field.mapping, DirectMapping):
+        return False
+    key = (id(projection), field.name)
+    if key in _visiting:
+        return False
+    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
+    if resolved is None:
+        return False
+    version = resolved.version
+    if isinstance(version, ModelVersion):
+        source_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+        return bool(source_field.nullable) if source_field is not None else False
+    nested_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+    if nested_field is None:
+        return False
+    return _resolve_nullable(nested_field, version, mdl, _visiting=_visiting | {key})
