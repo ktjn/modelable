@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=./schema.json
+# Thirteenth implementable slice of the Modelable 3.0 roadmap (C13). Bound to
+# the requester-approved D5 direction in ../modelable-3.0-design.md. Adds a
+# representation-only comparison and fingerprint for a resolved `mapping`
+# target, proving a representation rename never surfaces as a semantic
+# break while a removed required field still does. Wiring this comparison
+# into compat/targets.py's TargetCompatibilityReport, compat/policy.py's
+# per-target thresholds, or the CLI is explicitly out of scope here.
+system: {id: modelable-3.0-c13-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-representation-diff
+    version: "0.1"
+    status: specified
+    description: >-
+      compare_target_representations and compute_target_representation_fingerprint
+      resolve one declaration/version's effective per-field name/encoding
+      for a target (via registry.mapping_resolver.explain_target_mapping)
+      across two workspace revisions or two mapping selections, reporting
+      only `as`/`using` changes and fingerprinting the resolved
+      representation. A representation rename changes the fingerprint and
+      is reported as a RepresentationChange, but the same declaration's
+      registry.signature.compute_semantic_only_signature is unaffected,
+      since mapping resolution never mutates a declaration's own fields. A
+      removed required field is still visible as a breaking change through
+      the existing, unmodified compat.diff.compare_model_versions.
+    preconditions: [two resolvable MdlFile revisions (or mapping selections) sharing the same declaration/version/target]
+    postconditions:
+      - Renaming a field's effective name via a mapping's `as` is reported as a name_changed RepresentationChange and changes the representation fingerprint.
+      - The same declaration/version's semantic-only signature is unchanged when only its representation changes.
+      - An unchanged resolved representation yields an empty change list and an identical fingerprint across repeated calls.
+      - Removing a required semantic field remains visible as a breaking FieldChange through the existing, untouched semantic diff.
+      - The same representation comparison and fingerprint apply to a projection target, not only a model.
+    invariants:
+      - This module never calls or duplicates compat.diff's semantic comparison logic; it only reads mapping-resolved name/using options.
+      - Fingerprint computation is a pure function of the resolved representation; it never mutates its inputs or any ledger.
+    failure_modes: [LookupError, MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: mapping-representation-diff-unit
+    version: "0.1"
+    status: specified
+    description: C13 representation-vs-semantic compatibility separation slice ahead of 3.0 G0 implementation.
+    provides: [mapping-representation-diff]
+    source_paths:
+      - cli/src/modelable/compat/mapping_diff.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_diff.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure read-only comparison over two in-memory mapping resolutions plus a SHA-256 fingerprint of their JSON-serialized options; no mutation, concurrency, or I/O beyond what registry.mapping_resolver already performs."
+requirements:
+  - id: MOD-30-C13-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-representation-diff
+    category: functional
+    criteria:
+      - Renaming one field's effective name through a mapping's `as` produces exactly one name_changed RepresentationChange naming the field and the before/after values, and changes compute_target_representation_fingerprint's result.
+      - An unchanged resolved representation produces no changes and an identical fingerprint across repeated calls.
+  - id: MOD-30-C13-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-representation-diff
+    category: semantic
+    criteria:
+      - "A representation-only rename never changes registry.signature.compute_semantic_only_signature for the same declaration/version, computed against Workspace.semantic_mdl."
+      - Removing a required semantic field is still reported as a breaking FieldChange by the existing, unmodified compat.diff.compare_model_versions/is_field_change_breaking.
+  - id: MOD-30-C13-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-representation-diff
+    category: functional
+    criteria:
+      - The same representation comparison and fingerprint behavior holds for a projection declaration derived from a model, not only for the model itself.
+  - id: MOD-30-C13-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c13-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory comparison and SHA-256 fingerprint; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: this slice provides the comparison and fingerprint only. Surfacing a representation change as a TargetCompatibilityReport finding (compat/targets.py), enforcing it through compat/policy.py's per-target thresholds, and any CLI/`modelable explain` output are deferred to a later targets-track slice."
+risks:
+  - id: c13-verification-category-gap
+    target: modelable-3.0-c13-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C13-04]
+    waives: verification-category
+    expires: verification
+evidence: []
