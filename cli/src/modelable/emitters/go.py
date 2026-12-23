@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import latest_semantic_type_declarations
 
 
@@ -121,6 +122,10 @@ def _emit_model(
     nested_definitions: dict[str, list[str]] = {}
     imports: set[str] = set()
     warnings: list[str] = []
+    # A mapping's `using` option (C06/C07, T12) takes priority over the
+    # legacy `@wire(json: ...)` encoding hint for a wide integer field's
+    # `json:",string"` tag choice.
+    effective_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
     field_specs = _field_specs_from_model_fields(
         version.fields,
         owner_type=type_name,
@@ -133,6 +138,7 @@ def _emit_model(
         mdl=mdl,
         current_domain=domain.name,
         module_name=module_name,
+        effective_options=effective_options,
     )
 
     lines = _header_lines(_package_name(domain.name), imports)
@@ -276,11 +282,12 @@ def _go_needs_string_tag(
     field_type: object,
     wire_targets: object,
     *,
+    using: str | None = None,
     named_shapes: dict[str, TypeShape] | None = None,
     current_domain: str = "",
 ) -> bool:
     json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
     if encoding == "number":
         return False
     if isinstance(field_type, TypeShape):
@@ -324,6 +331,7 @@ def _field_specs_from_model_fields(
     mdl: MdlFile,
     current_domain: str,
     module_name: str,
+    effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
 ) -> list[tuple[int, str, str, bool, bool]]:
     specs: list[tuple[int, str, str, bool, bool]] = []
     for index, field in enumerate(fields):
@@ -343,9 +351,11 @@ def _field_specs_from_model_fields(
             current_domain=current_domain,
             module_name=module_name,
         )
+        using = (effective_options or {}).get(field.name, ({}, {}))[0].get("using")
         as_string = _go_needs_string_tag(
             shape,
             field.wire_targets(),
+            using=using,
             named_shapes=named_shapes,
             current_domain=current_domain,
         )

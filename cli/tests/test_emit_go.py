@@ -498,3 +498,31 @@ domain billing {
 
     result = subprocess.run(["go", "build", "./..."], cwd=out, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_emit_go_mapping_using_number_omits_the_json_string_tag(tmp_path):
+    """A mapping's `using: number` (T12, D1) applies to the one field it names,
+    leaving a sibling wide integer's default `json:",string"` tag unaffected."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a: u64
+    b: u64
+  }
+  mapping Legacy for Counters @ 1 {
+    json { a using number }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_go(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "types.Counters@1")
+
+    assert 'A uint64 `json:"a"`' in art.content
+    assert 'B uint64 `json:"b,string"`' in art.content
