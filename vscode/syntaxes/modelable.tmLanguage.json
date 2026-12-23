@@ -117,7 +117,7 @@
       "patterns": [
         {
           "name": "keyword.control.mdl",
-          "match": "\\b(domain|owner|contact|description|evolves|add|remove|rename|replace|entity|aggregate|event|value|additive|breaking|name|model|table|adapter|method|path|request|responses|key|index|sort|unique|cardinality|left|numbers|names|operation|reserved|access|constraint|true|false|replacedBy|union|projection|pick|omit|from|as|where|join|on|group|by|subscription|materialisation|protobuf|api|GET|POST|PUT|PATCH|DELETE|generate|openapi|typescript|avro|sql|jsonschema|asyncapi|docs|postgres|mysql|clickhouse|sqlite|binding|workspace|registry|package|include|peers|import|at|consumer|auto|projections|for|reply|semantic|primary|secondary|asc|desc|mapping|naming|using|ownership|db|exclude|property|read|project|subscribe|write|transfer|manage_access|derive|redact)\\b"
+          "match": "\\b(domain|owner|contact|description|fields|evolves|add|remove|rename|replace|entity|aggregate|event|value|additive|breaking|name|model|table|adapter|method|path|request|responses|key|index|sort|unique|cardinality|left|numbers|names|operation|reserved|access|constraint|true|false|replacedBy|union|projection|pick|omit|from|as|where|join|on|group|by|subscription|materialisation|protobuf|api|GET|POST|PUT|PATCH|DELETE|generate|openapi|typescript|avro|sql|jsonschema|asyncapi|docs|postgres|mysql|clickhouse|sqlite|binding|workspace|registry|package|include|peers|import|at|consumer|auto|projections|for|reply|semantic|primary|secondary|asc|desc|mapping|naming|using|ownership|db|exclude|property|read|project|subscribe|write|transfer|manage_access|derive|redact)\\b"
         }
       ]
     },

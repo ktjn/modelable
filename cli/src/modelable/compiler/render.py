@@ -17,6 +17,7 @@ from modelable.parser.ir import (
     AnnPii,
     AnnPitCutoff,
     AnnServer,
+    AnnUnique,
     AnnWire,
     ApiDecl,
     ApiOperation,
@@ -58,6 +59,7 @@ from modelable.parser.ir import (
     SelectionClause,
     SemanticTypeDecl,
     UnionType,
+    UniqueConstraint,
     VersionExact,
     VersionMin,
     VersionPinned,
@@ -268,6 +270,10 @@ def _render_domain(domain: DomainDef) -> list[str]:
     return lines
 
 
+def _render_unique_constraint(constraint: UniqueConstraint) -> str:
+    return f"@unique(fields: [{', '.join(constraint.fields)}])"
+
+
 def _render_model(model_name: str, version: ModelVersion) -> list[str]:
     prefix = " ".join(_render_annotations(version.annotations))
     header = f"{version.model_kind.value} {model_name}"
@@ -276,6 +282,7 @@ def _render_model(model_name: str, version: ModelVersion) -> list[str]:
     if version.has_change_kind:
         header += f" ({version.change_kind.value})"
     lines = [_with_prefix(prefix, f"{header} {{")]
+    lines.extend(_indent([_render_unique_constraint(c) for c in version.unique_constraints], 2))
     if version.protobuf_reservations is not None:
         lines.extend(_indent(_render_protobuf_reservations(version.protobuf_reservations), 2))
     if version.access is not None:
@@ -293,6 +300,7 @@ def _render_model_evolution(model_name: str, decl: ModelEvolutionDecl) -> list[s
         header += f" ({decl.change_kind.value})"
     header += f" evolves @ {decl.base_version}"
     lines = [_with_prefix(prefix, f"{header} {{")]
+    lines.extend(_indent([_render_unique_constraint(c) for c in decl.unique_constraints], 2))
     if decl.protobuf_reservations is not None:
         lines.extend(_indent(_render_protobuf_reservations(decl.protobuf_reservations), 2))
     if decl.access is not None:
@@ -700,6 +708,8 @@ def _render_annotation_literal(annotation: Annotation) -> str:
         return "@key"
     if isinstance(annotation, AnnPii):
         return "@pii"
+    if isinstance(annotation, AnnUnique):
+        return "@unique"
     if isinstance(annotation, AnnClassification):
         return f'@classification("{annotation.level}")'
     if isinstance(annotation, AnnDeprecated):

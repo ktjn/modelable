@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./schema.json
+# Fourth implementable slice of the Modelable 3.0 targets track (T04),
+# bound after T01-T03. Bound to the requester-approved D3 direction in
+# ../modelable-3.0-design.md. Closes a gap deferred repeatedly since
+# C03/C05/C09: single-field `@unique` and declaration-level composite
+# `@unique(fields: [a, b])` business uniqueness, independent of any
+# physical index. The row's binding/adapter/table/dialect resolution and
+# "reject unsupported binding properties" work is an honest, unresolved
+# gap, not implemented here -- binding_decl remains an opaque, deferred
+# top-level form (see grammar/modelable.lark's own comment); see risk
+# t04-binding-resolution-gap.
+system: {id: modelable-3.0-t04-slice, version: "0.1", status: draft}
+capabilities:
+  - id: business-unique-constraints
+    version: "0.1"
+    status: specified
+    description: >-
+      A field-level `@unique` annotation (sugar for a one-element composite)
+      and a declaration-level `@unique(fields: [a, b])` clause (a new
+      model_body_item, alongside access/reserved protobuf) together declare
+      a model version's business uniqueness constraints, independent of any
+      physical index declared in a storage mapping. ModelVersion.
+      effective_unique_constraints() merges both forms into a list of field-
+      name tuples. validation.semantic._validate_unique_constraints (and its
+      evolved-version counterpart, run after workspace.py's
+      _expand_model_evolutions) rejects a composite naming a field not
+      present on the declaration with a located SEM diagnostic. On an
+      `evolves` form, unique_constraints follows the same inherit-when-
+      omitted, replace-when-present rule as annotations/access. Round-trips
+      through compiler/render.py's render_mdl.
+    preconditions: ["a model declaration, optionally with field-level @unique and/or a declaration-level @unique(fields:[...]) clause"]
+    postconditions:
+      - A field-level @unique annotation appears in effective_unique_constraints() as a one-element tuple.
+      - A declaration-level @unique(fields:[a,b]) clause appears as a multi-element tuple, independent of any secondary index's own unique:true/false flag.
+      - A composite naming a field absent from the declaration produces a located SEM diagnostic, for both a full-form declaration and an evolves-declared version once its fields are known.
+      - "On an evolves form: omitting unique_constraints inherits the base version's; declaring it replaces the base's entirely."
+      - Parsing, rendering, and reparsing a model with both unique-constraint forms yields identical unique_constraints.
+    invariants:
+      - A business-uniqueness constraint is a declared, compile-time-checked intent, not an enforced runtime/storage guarantee; nothing in this slice rejects actual duplicate data.
+      - A secondary index's own `unique` flag (physical) is completely independent of unique_constraints (business); neither reads nor implies the other.
+    failure_modes: [ValidationError]
+components:
+  - id: business-unique-constraints-unit
+    version: "0.1"
+    status: specified
+    description: T04 business-uniqueness slice ahead of 3.0 G0 implementation.
+    provides: [business-unique-constraints]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/parser/__init__.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/validation/semantic.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_constraints.py
+      - cli/tests/test_semantic.py
+      - cli/tests/test_workspace.py
+      - cli/tests/test_deferred_syntax.py
+    formal_assessment:
+      applies: false
+      rationale: "Additive grammar/IR addition plus a pure in-memory validation/merge function; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T04-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: business-unique-constraints
+    category: functional
+    criteria:
+      - A field-level @unique annotation and a declaration-level @unique(fields:[a,b]) clause coexist, each contributing its own tuple to effective_unique_constraints().
+      - A secondary index's own unique flag and a model's unique_constraints are independently settable and independently observable -- neither reads the other.
+      - Parsing, rendering, and reparsing a model with both forms yields identical unique_constraints.
+  - id: MOD-30-T04-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: business-unique-constraints
+    category: semantic
+    criteria:
+      - "A declaration-level @unique(fields:[...]) naming a field not present on the declaration produces a located SEM diagnostic, both at first-source validation time and (for an evolves-declared version) after workspace expansion populates its full field list."
+      - "On an evolves form, omitting unique_constraints inherits the base version's; declaring it replaces the base's entirely, matching annotations/access's existing rule."
+  - id: MOD-30-T04-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t04-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap, not implemented in this slice: resolving a binding's adapter/table/dialect against compiler/workspace.py and C08 MDL rules, rejecting unsupported binding properties, and splitting a binding plus a storage mapping with a composite index across files. binding_decl remains the opaque, deferred top-level form it already was."
+  - id: MOD-30-T04-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t04-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to an additive grammar/IR addition plus pure in-memory validation; add requirements and evidence for any that do."
+risks:
+  - id: t04-binding-resolution-gap
+    target: modelable-3.0-t04-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T04-03]
+    waives: verification-category
+    expires: verification
+  - id: t04-verification-category-gap
+    target: modelable-3.0-t04-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T04-04]
+    waives: verification-category
+    expires: verification
+evidence: []

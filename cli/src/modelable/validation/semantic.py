@@ -280,6 +280,7 @@ def validate_diagnostics(
         _validate_projections(domain.name, domain.projections, diagnostics, path, mdl)
         _validate_semantic_types(domain, mdl, diagnostics, path)
         _validate_index_decls(domain, diagnostics, path)
+        _validate_unique_constraints(domain, diagnostics, path)
         _validate_api_declarations(domain, diagnostics, path)
     return diagnostics
 
@@ -1555,6 +1556,33 @@ def _validate_index_decls(
         _validate_index_decl_against_version(domain.name, decl, model_version, diagnostics, path)
 
 
+def _validate_unique_constraints(
+    domain: DomainDef,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    """Reject a declaration-level `@unique(fields: [...])` naming a field not
+    present on the declaration (3.0, D3). Field-level `@unique` sugar always
+    names an existing field by construction and needs no check here."""
+    for model_name, versions in domain.models.items():
+        for version in versions:
+            if not version.unique_constraints:
+                continue
+            fqn = f"{domain.name}.{model_name}@{version.version}"
+            field_names = {field.name for field in version.fields}
+            for constraint in version.unique_constraints:
+                unknown = [name for name in constraint.fields if name not in field_names]
+                if unknown:
+                    diagnostics.append(
+                        _diag(
+                            "SEM",
+                            f"{fqn}: @unique(fields: [{', '.join(constraint.fields)}]) references "
+                            f"unknown field(s) {', '.join(sorted(unknown))}",
+                            path,
+                        )
+                    )
+
+
 def _validate_index_decl_against_version(
     domain_name: str,
     decl: IndexDecl,
@@ -1636,6 +1664,35 @@ def _validate_index_decls_against_evolved_versions(
         if model_version is None:
             continue
         _validate_index_decl_against_version(domain.name, decl, model_version, diagnostics, path)
+
+
+def _validate_unique_constraints_against_evolved_versions(
+    domain: DomainDef,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    """Complete the field-based checks `_validate_unique_constraints` skipped
+    for any evolves-declared version, now that
+    workspace.py::_expand_model_evolutions has populated domain.models with
+    that version's full field list and inherited/own unique_constraints."""
+    evolved_versions = {(evolution.name, evolution.version) for evolution in domain.model_evolutions}
+    for model_name, versions in domain.models.items():
+        for version in versions:
+            if (model_name, version.version) not in evolved_versions or not version.unique_constraints:
+                continue
+            fqn = f"{domain.name}.{model_name}@{version.version}"
+            field_names = {field.name for field in version.fields}
+            for constraint in version.unique_constraints:
+                unknown = [name for name in constraint.fields if name not in field_names]
+                if unknown:
+                    diagnostics.append(
+                        _diag(
+                            "SEM",
+                            f"{fqn}: @unique(fields: [{', '.join(constraint.fields)}]) references "
+                            f"unknown field(s) {', '.join(sorted(unknown))}",
+                            path,
+                        )
+                    )
 
 
 def _type_has_cross_scope_compat_deps(field_type: FieldType) -> bool:

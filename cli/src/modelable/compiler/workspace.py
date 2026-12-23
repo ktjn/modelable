@@ -58,6 +58,7 @@ from modelable.validation.semantic import (
     _VALID_IDENTIFIER_RE,
     _validate_index_decls_against_evolved_versions,
     _validate_models,
+    _validate_unique_constraints_against_evolved_versions,
     validate_diagnostics,
     validate_ref_type_field,
     validate_workspace_model_compatibility,
@@ -242,6 +243,7 @@ def load_workspace_from_sources(
     errors.extend(_expand_model_evolutions(merged))
     for domain in merged.domains:
         _validate_index_decls_against_evolved_versions(domain, errors, "<workspace>")
+        _validate_unique_constraints_against_evolved_versions(domain, errors, "<workspace>")
         # Evolves-declared versions are appended to domain.models above in
         # domain.model_evolutions' declaration order, which can leave a
         # model's version list out of ascending order whenever a full-form
@@ -1088,6 +1090,7 @@ def _expand_model_evolutions(merged: MdlFile) -> list[Diagnostic]:
                 annotations=evolution.annotations or copy.deepcopy(highest_lower.annotations),
                 access=copy.deepcopy(evolution.access) if evolution.access is not None else highest_lower.access,
                 protobuf_reservations=evolution.protobuf_reservations,
+                unique_constraints=evolution.unique_constraints or copy.deepcopy(highest_lower.unique_constraints),
             )
             _validate_models(
                 domain.name,

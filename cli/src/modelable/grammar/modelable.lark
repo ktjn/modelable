@@ -48,6 +48,13 @@ model_change: "(" change_kind ")"
 model_body_item: field_decl
                | access_block
                | reservation_block
+               | unique_clause
+
+// `@unique(fields: [a, b])` (3.0 D3): declaration-level composite business
+// uniqueness, independent of any physical index declared in a storage
+// mapping. A field-level `@unique` annotation is sugar for a one-element
+// composite instead.
+unique_clause: "@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"
 
 // -- Model version deltas (evolution plan D1/D2/D3) ---------------------------
 // A model version authored as a delta against an exact prior version rather
@@ -66,6 +73,7 @@ evolution_item: add_operation
               | replace_operation
               | access_block
               | reservation_block
+              | unique_clause
 add_operation: "add" field_decl
 remove_operation: "remove" field_ident
 rename_operation: "rename" field_ident "->" field_ident
@@ -116,6 +124,7 @@ field_default: "=" EXPRESSION
 
 annotation: "@key"                                                -> ann_key
           | "@pii"                                                -> ann_pii
+          | "@unique"                                             -> ann_unique
           | "@classification" "(" ESCAPED_STRING ")"             -> ann_classification
           | "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated
           | "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner

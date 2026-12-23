@@ -19,6 +19,7 @@ from modelable.parser.ir import (
     AnnPii,
     AnnPitCutoff,
     AnnServer,
+    AnnUnique,
     AnnWire,
     ApiDecl,
     ApiOperation,
@@ -71,6 +72,7 @@ from modelable.parser.ir import (
     SourceRef,
     UnionType,
     UnionVariant,
+    UniqueConstraint,
     ValueConstraint,
     VersionExact,
     VersionMin,
@@ -87,6 +89,7 @@ ANNOTATION_TYPES = (
     AnnDeprecated,
     AnnOwner,
     AnnServer,
+    AnnUnique,
     AnnWire,
     AnnPitCutoff,
     AnnLatestBefore,
@@ -302,6 +305,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         has_change_kind = header[3] if header is not None else False
         access = next((item for item in items[body_start:] if isinstance(item, AccessBlock)), None)
         reservation = next((item for item in items[body_start:] if isinstance(item, ProtobufReservations)), None)
+        unique_constraints = [item for item in items[body_start:] if isinstance(item, UniqueConstraint)]
         model_kind = items[0] if isinstance(items[0], ModelKind) else ModelKind.entity
         model_version = ModelVersion(
             model_kind=model_kind,
@@ -313,6 +317,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             has_change_kind=has_change_kind,
             annotations=annotations,
             protobuf_reservations=reservation,
+            unique_constraints=unique_constraints,
         )
         return ("model", (name, model_version))
 
@@ -363,6 +368,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         ]
         access = next((item for item in body if isinstance(item, AccessBlock)), None)
         reservation = next((item for item in body if isinstance(item, ProtobufReservations)), None)
+        unique_constraints = [item for item in body if isinstance(item, UniqueConstraint)]
         return (
             "model_evolution",
             ModelEvolutionDecl(
@@ -376,6 +382,7 @@ class MdlTransformer(Transformer[list[object], Any]):
                 annotations=annotations,
                 access=access,
                 protobuf_reservations=reservation,
+                unique_constraints=unique_constraints,
             ),
         )
 
@@ -770,6 +777,12 @@ class MdlTransformer(Transformer[list[object], Any]):
 
     def ann_pii(self, _items: list[object]) -> AnnPii:
         return AnnPii()
+
+    def ann_unique(self, _items: list[object]) -> AnnUnique:
+        return AnnUnique()
+
+    def unique_clause(self, items: list[object]) -> UniqueConstraint:
+        return UniqueConstraint(fields=[str(item) for item in items])
 
     def ann_classification(self, items: list[object]) -> AnnClassification:
         return AnnClassification(level=_str(items[0]))

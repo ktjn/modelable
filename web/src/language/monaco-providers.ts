@@ -27,6 +27,7 @@ export function registerModelableProviders(
       'owner',
       'contact',
       'description',
+      'fields',
       'evolves',
       'add',
       'remove',

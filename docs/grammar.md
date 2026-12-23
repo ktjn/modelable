@@ -65,6 +65,13 @@ model_change: "(" change_kind ")"
 model_body_item: field_decl
                | access_block
                | reservation_block
+               | unique_clause
+
+// `@unique(fields: [a, b])` (3.0 D3): declaration-level composite business
+// uniqueness, independent of any physical index declared in a storage
+// mapping. A field-level `@unique` annotation is sugar for a one-element
+// composite instead.
+unique_clause: "@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"
 
 // -- Model version deltas (evolution plan D1/D2/D3) ---------------------------
 // A model version authored as a delta against an exact prior version rather
@@ -83,6 +90,7 @@ evolution_item: add_operation
               | replace_operation
               | access_block
               | reservation_block
+              | unique_clause
 add_operation: "add" field_decl
 remove_operation: "remove" field_ident
 rename_operation: "rename" field_ident "->" field_ident
@@ -133,6 +141,7 @@ field_default: "=" EXPRESSION
 
 annotation: "@key"                                                -> ann_key
           | "@pii"                                                -> ann_pii
+          | "@unique"                                             -> ann_unique
           | "@classification" "(" ESCAPED_STRING ")"             -> ann_classification
           | "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated
           | "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner
@@ -458,7 +467,7 @@ Alphabetical listing of every named rule and its production.
 | `access_block` | `"access" "{" access_item* "}"` |
 | `access_item` | `entity_grant \| property_grant` |
 | `add_operation` | `"add" field_decl` |
-| `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
+| `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@unique"                                             -> ann_unique \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
 | `api_decl` | `"api" IDENT "@" INT "{" api_operation* "}"` |
 | `api_operation` | `"operation" ESCAPED_STRING "{" api_operation_item* "}"` |
 | `api_operation_item` | `method_clause \| path_clause \| request_clause \| responses_block` |
@@ -495,7 +504,7 @@ Alphabetical listing of every named rule and its production.
 | `enum_projection_decl` | `"enum" "projection" IDENT semantic_header? "from" dotted_ref "@" INT pick_or_omit_clause` |
 | `enum_ref_type` | `dotted_ref "@" INT` |
 | `enum_type` | `"enum" "(" enum_member ("," enum_member)* ")"` |
-| `evolution_item` | `add_operation \| remove_operation \| rename_operation \| replace_operation \| access_block \| reservation_block` |
+| `evolution_item` | `add_operation \| remove_operation \| rename_operation \| replace_operation \| access_block \| reservation_block \| unique_clause` |
 | `exclude_option` | `"exclude" "[" auto_projection_exclusion ("," auto_projection_exclusion)* "]"` |
 | `field_decl` | `annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?` |
 | `field_default` | `"=" EXPRESSION` |
@@ -529,7 +538,7 @@ Alphabetical listing of every named rule and its production.
 | `materialisation_block` | `"materialisation" "{" materialisation_item* "}"` |
 | `materialisation_item` | `IDENT ":" EXPRESSION` |
 | `method_clause` | `"method" ":" http_method` |
-| `model_body_item` | `field_decl \| access_block \| reservation_block` |
+| `model_body_item` | `field_decl \| access_block \| reservation_block \| unique_clause` |
 | `model_change` | `"(" change_kind ")"` |
 | `model_decl` | `wire_annotation* model_kind IDENT model_header? "{" model_body_item* "}"` |
 | `model_evolution_decl` | `wire_annotation* model_kind IDENT "@" INT model_change? "evolves" "@" INT "{" evolution_item* "}"` |
@@ -602,6 +611,7 @@ Alphabetical listing of every named rule and its production.
 | `type_expr` | `primitive_type \| decimal_type \| fixed_binary_type \| enum_type \| array_type \| map_type \| ref_type \| object_type \| union_type \| enum_ref_type \| dotted_ref` |
 | `union_type` | `"union" "<" IDENT ">" "{" union_variant ("," union_variant)* "}"` |
 | `union_variant` | `IDENT ":" type_expr` |
+| `unique_clause` | `"@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"` |
 | `unique_item` | `"unique" ":" bool_literal` |
 | `version_selector` | `"@" version_spec` |
 | `version_spec` | `INT                  -> version_exact \| INT "#" HASH        -> version_pinned \| ">=" INT "<" INT     -> version_range \| ">=" INT             -> version_min` |

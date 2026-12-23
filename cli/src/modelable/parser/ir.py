@@ -85,6 +85,13 @@ class AnnServer(BaseModel):
     kind: Literal["server"] = "server"
 
 
+class AnnUnique(BaseModel):
+    """`@unique` on a field (Modelable 3.0, D3): sugar for a one-element
+    composite `UniqueConstraint` naming only that field."""
+
+    kind: Literal["unique"] = "unique"
+
+
 class WireTargetHint(BaseModel):
     encoding: str | None = None
     type: str | None = None
@@ -140,6 +147,7 @@ Annotation = Annotated[
     | AnnDeprecated
     | AnnOwner
     | AnnServer
+    | AnnUnique
     | AnnWire
     | AnnPitCutoff
     | AnnLatestBefore
@@ -147,6 +155,23 @@ Annotation = Annotated[
     | AnnCustom,
     Field(discriminator="kind"),
 ]
+
+
+class UniqueConstraint(BaseModel):
+    """`@unique(fields: [a, b])` at declaration level (Modelable 3.0, D3):
+    composite business uniqueness, independent of any physical index
+    declared in a storage mapping. Every named field must exist on the
+    declaration -- compile-time checked, not enforced here."""
+
+    fields: list[str]
+
+    @model_validator(mode="after")
+    def _validate(self) -> UniqueConstraint:
+        if not self.fields:
+            raise ValueError("@unique must name at least one field")
+        if len(set(self.fields)) != len(self.fields):
+            raise ValueError("@unique must not repeat a field name")
+        return self
 
 
 class PrimitiveType(BaseModel):
@@ -294,6 +319,10 @@ class FieldDef(BaseModel):
         return any(annotation.kind == "pii" for annotation in self.annotations)
 
     @property
+    def is_unique(self) -> bool:
+        return any(annotation.kind == "unique" for annotation in self.annotations)
+
+    @property
     def classification(self) -> ClassificationLevel | None:
         for annotation in self.annotations:
             if annotation.kind == "classification":
@@ -380,6 +409,15 @@ class ModelVersion(BaseModel):
     annotations: list[Annotation] = Field(default_factory=list)
     protobuf_reservations: ProtobufReservations | None = None
     provenance: list[FieldProvenance] = Field(default_factory=list)
+    unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
+
+    def effective_unique_constraints(self) -> list[tuple[str, ...]]:
+        """Every business-uniqueness constraint on this version: declared
+        composites plus one-element composites sugared from a field-level
+        `@unique` (Modelable 3.0, D3) -- independent of any physical index."""
+        constraints = [tuple(constraint.fields) for constraint in self.unique_constraints]
+        constraints.extend((field.name,) for field in self.fields if field.is_unique)
+        return constraints
 
     def wire_targets(self) -> dict[str, WireTargetHint]:
         from modelable.parser.wire import wire_targets_from_annotations
@@ -438,12 +476,13 @@ class ModelEvolutionDecl(BaseModel):
     before semantic validation ever runs -- canonical ``ModelVersion`` never
     carries partial or delta state.
 
-    ``annotations``/``access`` follow inherit-when-omitted, replace-when-
-    present: an empty ``annotations`` list or a ``None`` ``access`` here
-    always means "omitted on this declaration" (the grammar has no way to
-    author an explicit empty wire-annotation list or an explicit "no access
-    block" other than omitting them), so workspace expansion inherits the
-    base's value in that case and uses this declaration's value verbatim
+    ``annotations``/``access``/``unique_constraints`` follow inherit-when-
+    omitted, replace-when-present: an empty ``annotations``/
+    ``unique_constraints`` list or a ``None`` ``access`` here always means
+    "omitted on this declaration" (the grammar has no way to author an
+    explicit empty wire-annotation list or an explicit "no access block"
+    other than omitting them), so workspace expansion inherits the base's
+    value in that case and uses this declaration's value verbatim
     otherwise. ``protobuf_reservations`` is version-local, matching the
     full-form declaration exactly -- it is never inherited.
     """
@@ -458,6 +497,7 @@ class ModelEvolutionDecl(BaseModel):
     annotations: list[Annotation] = Field(default_factory=list)
     access: AccessBlock | None = None
     protobuf_reservations: ProtobufReservations | None = None
+    unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
 
 
 class VersionExact(BaseModel):
