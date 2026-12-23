@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=./schema.json
+# Sixth "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T11), bound after T10. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Fixes rust.py's own private
+# duplicate of the T02 chained/joined-projection shape bug (explicitly
+# flagged as out of T02's scope at the time), plus a genuine, separate
+# bug found along the way: a misleading `except ValueError, LookupError:`
+# that never actually caught LookupError. Mapping-`using`-awareness for
+# rust's serde/type resolution is an honest, unresolved gap -- see risk
+# t11-mapping-using-gap.
+system: {id: modelable-3.0-t11-slice, version: "0.1", status: draft}
+capabilities:
+  - id: rust-projection-chain-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.rust._resolve_projection_field_shape and
+      _resolve_merged_projection_wire now resolve a direct-mapped
+      projection field's shape and wire targets through the same
+      canonical alias walk every other subsystem uses
+      (dependency_graph.resolve_projection_aliases), so a field mapped
+      from a joined (non-primary) source or a chained projection source
+      resolves correctly, mirroring T02's fix for
+      emitters.projection_shapes. Also fixes a real, independent bug:
+      _resolve_merged_projection_wire previously wrote
+      `except ValueError, LookupError:`, which Python parses as catching
+      only ValueError and rebinding the name LookupError to the caught
+      instance -- a genuine LookupError from resolve_model_ref propagated
+      uncaught. The rewritten function no longer calls resolve_model_ref
+      at all, resolving through resolve_projection_aliases instead.
+    preconditions: [a projection field with a DirectMapping whose source is a join alias or a chained projection]
+    postconditions:
+      - A field direct-mapped from a join alias resolves its real shape and merged wire targets, not None/the field's own unmerged wire targets.
+      - A field direct-mapped through a chained projection (projection-of-a-projection) resolves its real shape and merged wire targets.
+      - Wire-target merging at each hop gives priority to the nearer projection's own annotations over the more distant source's, generalized across N chained hops.
+    invariants:
+      - "C09's signed-to-unsigned rust.type rejection, and the existing temporal/non-JSON wire fixture test suites, are unmodified and confirmed unaffected by this slice."
+      - rust.py's serde/type resolution (_serde_attrs_for_field, rust.type overrides, temporal backends, canonical wire, ClickHouse hints) is unmodified; this slice only fixes shape/wire resolution for chained/joined projection sources.
+    failure_modes: [LookupError]
+components:
+  - id: rust-projection-chain-resolution-unit
+    version: "0.1"
+    status: specified
+    description: T11 rust projection-chain shape/wire resolution fix ahead of 3.0 G0 implementation.
+    provides: [rust-projection-chain-resolution]
+    source_paths:
+      - cli/src/modelable/emitters/rust.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_rust.py
+      - cli/tests/test_rust_temporal_wire_compile.py
+      - cli/tests/test_wire_golden.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory resolution delegating to two already-reviewed, already-correct helpers (compat.projection_fields, dependency_graph); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T11-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rust-projection-chain-resolution
+    category: functional
+    criteria:
+      - A projection field direct-mapped from a joined (non-primary) source resolves its real TypeShape and merged wire targets, not None/unmerged.
+      - A projection field direct-mapped through a chained projection source resolves its real TypeShape and merged wire targets, with the nearer projection's wire annotations winning.
+  - id: MOD-30-T11-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t11-slice
+    category: functional
+    criteria:
+      - "C09's signed-to-unsigned rust.type rejection, and the existing temporal/non-JSON wire fixture suites, pass unmodified after this slice -- confirmed, not reimplemented."
+  - id: MOD-30-T11-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t11-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap, not implemented in this slice: unlike T06-T10, emitters.rust's serde/type resolution (_serde_attrs_for_field, _field_specs_from_model_fields) is not mapping-`using`-aware. That helper receives only a bare field list, not mdl/domain/version, so threading a resolved `using` option through requires widening its signature and every caller, layered on top of rust's already-intricate rust.type-override/temporal-backend/canonical-wire/ClickHouse precedence -- a surgical fix risked that precedence more than this slice's scope allowed."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution fix delegating to already-reviewed helpers; add requirements and evidence for any that do."
+risks:
+  - id: t11-mapping-using-gap
+    target: modelable-3.0-t11-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T11-03]
+    waives: verification-category
+    expires: verification
+evidence: []

@@ -6,7 +6,9 @@ from dataclasses import field as dc_field
 from pathlib import Path
 from typing import cast
 
+from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.compiler.workspace import Workspace
+from modelable.dependency_graph import resolve_projection_aliases
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import (
     enum_member_collision,
@@ -2838,42 +2840,81 @@ def _nested_type_name(owner_type: str, path: list[str]) -> str:
 def _resolve_projection_field_shape(
     field: ProjectionField, projection: ProjectionVersion, mdl: MdlFile
 ) -> TypeShape | None:
+    """Resolve a direct-mapped projection field's shape (T11, fixing a
+    duplicate of the T02 bug: this previously only resolved through a
+    model source, never a join alias or a chained projection source, and
+    its sibling wire-merging function below caught only ValueError --
+    `except ValueError, LookupError:` silently rebinds the name
+    `LookupError` to the caught exception instead of catching it, so a
+    real LookupError from resolve_model_ref propagated uncaught)."""
     if not isinstance(field.mapping, DirectMapping):
         return None
-    try:
-        source_domain, source_model = projection.source.model.rsplit(".", 1)
-    except ValueError:
+    field_type, optional = resolve_projection_field_type_and_optionality(field, projection, mdl)
+    if field_type is None:
         return None
-    try:
-        resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", projection.source.version)
-    except LookupError:
-        return None
-    source_mv = resolved.version
-    for src_field in source_mv.fields:
-        if isinstance(src_field, FieldDef) and src_field.name == field.mapping.source_field:
-            return TypeShape.from_field_type(
-                src_field.type, optional=src_field.optional, nullable=getattr(src_field, "nullable", False)
-            )
-    return None
+    return TypeShape.from_field_type(
+        field_type,
+        optional=bool(optional),
+        nullable=_resolve_projection_field_nullable(field, projection, mdl),
+    )
+
+
+def _resolve_projection_field_nullable(
+    field: ProjectionField,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> bool:
+    if not isinstance(field.mapping, DirectMapping):
+        return False
+    key = (id(projection), field.name)
+    if key in _visiting:
+        return False
+    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
+    if resolved is None:
+        return False
+    version = resolved.version
+    if isinstance(version, ModelVersion):
+        source_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+        return bool(source_field.nullable) if source_field is not None else False
+    nested_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+    if nested_field is None:
+        return False
+    return _resolve_projection_field_nullable(nested_field, version, mdl, _visiting=_visiting | {key})
 
 
 def _resolve_merged_projection_wire(
-    field: ProjectionField, projection: ProjectionVersion, mdl: MdlFile
+    field: ProjectionField,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
 ) -> dict[str, WireTargetHint]:
     """Merge wire targets from the source entity field and the projection field.
 
     Projection-level annotations win; entity-level annotations provide defaults.
     This ensures e.g. @wire(rust.type: "u64") on an entity timestamp field is
     inherited by projection fields that map it, without repeating the hint.
+    Recurses through a chained projection source (T11), merging at each hop
+    with the nearer projection's annotations winning, instead of only ever
+    resolving one hop against a model.
     """
     if not isinstance(field.mapping, DirectMapping):
         return field.wire_targets()
-    try:
-        source_domain, source_model = projection.source.model.rsplit(".", 1)
-        resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", projection.source.version)
-    except ValueError, LookupError:
+    key = (id(projection), field.name)
+    if key in _visiting:
         return field.wire_targets()
-    for src_field in resolved.version.fields:
-        if isinstance(src_field, FieldDef) and src_field.name == field.mapping.source_field:
-            return {**src_field.wire_targets(), **field.wire_targets()}
-    return field.wire_targets()
+    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
+    if resolved is None:
+        return field.wire_targets()
+    version = resolved.version
+    if isinstance(version, ModelVersion):
+        source_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+        source_wire = source_field.wire_targets() if source_field is not None else {}
+        return {**source_wire, **field.wire_targets()}
+    nested_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
+    if nested_field is None:
+        return field.wire_targets()
+    nested_wire = _resolve_merged_projection_wire(nested_field, version, mdl, _visiting=_visiting | {key})
+    return {**nested_wire, **field.wire_targets()}
