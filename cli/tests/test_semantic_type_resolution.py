@@ -309,3 +309,149 @@ def test_snapshot_dependencies_resolve_projection_field_identity():
 
     dependencies = _dependencies(version, mdl, "consumer")
     assert dependencies == ["source.PublicStatus@1"]
+
+
+def _ws(text: str):
+    from pathlib import Path
+
+    from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
+
+    return load_workspace_from_sources([WorkspaceDocumentSource(path=Path("w.mdl"), uri="file:///w.mdl", text=text)])
+
+
+def test_semantic_only_signature_unaffected_by_2x_wire_lowering():
+    """The 2.x @wire(json: "number") lowering mutates mdl's fields but must not
+    reach the new semantic-only signature, which resolves from semantic_mdl (C10, D5)."""
+    from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
+
+    def build(wired: bool):
+        hint = '@wire(json: "number")\n  ' if wired else ""
+        return _ws(f"""
+        domain customer {{
+          owner: "test-team"
+          {hint}semantic LoyaltyPoints: int
+          entity Customer @ 1 (additive) {{
+            @key id: uuid
+            points: LoyaltyPoints
+          }}
+        }}
+        """)
+
+    plain = build(False)
+    wired = build(True)
+    assert plain.errors == []
+    assert wired.errors == []
+
+    new_plain = compute_semantic_only_signature(plain.semantic_mdl, "customer", "Customer", 1)
+    new_wired = compute_semantic_only_signature(wired.semantic_mdl, "customer", "Customer", 1)
+    assert new_plain == new_wired
+
+    # Contrast: the unchanged 2.x signature DOES mix in the wire lowering --
+    # proving compute_version_signature itself was not modified for this fix.
+    old_plain = compute_version_signature("customer", "Customer", plain.mdl.domains[0].models["Customer"][0])
+    old_wired = compute_version_signature("customer", "Customer", wired.mdl.domains[0].models["Customer"][0])
+    assert old_plain != old_wired
+
+
+def test_semantic_only_signature_unaffected_by_mapping_presence():
+    from modelable.registry.signature import compute_semantic_only_signature
+
+    without = _ws("""
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+    }
+    """)
+    with_mapping = _ws("""
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+      mapping Legacy for Customer @ 1 {
+        json { legalName as "legal_name" }
+      }
+    }
+    """)
+    assert without.errors == []
+    assert with_mapping.errors == []
+
+    sig_without = compute_semantic_only_signature(without.semantic_mdl, "customer", "Customer", 1)
+    sig_with = compute_semantic_only_signature(with_mapping.semantic_mdl, "customer", "Customer", 1)
+    assert sig_without == sig_with
+
+
+def test_semantic_only_signature_changes_with_a_value_constraint():
+    from modelable.registry.signature import compute_semantic_only_signature
+
+    unconstrained = _ws("""
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        points: int
+      }
+    }
+    """)
+    constrained = _ws("""
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        points: int constraint { min: 0 }
+      }
+    }
+    """)
+    assert unconstrained.errors == []
+    assert constrained.errors == []
+
+    sig_a = compute_semantic_only_signature(unconstrained.semantic_mdl, "customer", "Customer", 1)
+    sig_b = compute_semantic_only_signature(constrained.semantic_mdl, "customer", "Customer", 1)
+    assert sig_a != sig_b
+
+
+def test_semantic_only_signature_resolves_projection_semantic_type_and_enum_projection():
+    from modelable.registry.signature import compute_semantic_only_signature
+
+    workspace = _ws("""
+    domain customer {
+      owner: "test-team"
+      semantic Status @ 1 (additive): enum(active, blocked)
+      enum projection PublicStatus @ 1 (additive)
+        from Status @ 1
+        pick(active)
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+      projection PublicCustomer @ 1 from customer.Customer @ 1 as c {
+        id <- c.id
+      }
+    }
+    """)
+    assert workspace.errors == []
+
+    assert compute_semantic_only_signature(workspace.semantic_mdl, "customer", "Customer", 1)
+    assert compute_semantic_only_signature(workspace.semantic_mdl, "customer", "PublicCustomer", 1)
+    assert compute_semantic_only_signature(workspace.semantic_mdl, "customer", "Status", 1)
+    assert compute_semantic_only_signature(workspace.semantic_mdl, "customer", "PublicStatus", 1)
+
+
+def test_semantic_only_signature_rejects_unknown_declaration():
+    from modelable.registry.signature import compute_semantic_only_signature
+
+    workspace = _ws("""
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+    }
+    """)
+
+    with pytest.raises(LookupError):
+        compute_semantic_only_signature(workspace.semantic_mdl, "customer", "Missing", 1)

@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=./schema.json
+# Tenth implementable slice of the Modelable 3.0 roadmap (C10). Bound to the
+# requester-approved D5 direction in ../modelable-3.0-design.md. Adds a
+# representation-free semantic signature, built on C05's Workspace.semantic_mdl,
+# without modifying the unchanged 2.x signature functions a captured/pinned
+# identity must still resolve under.
+system: {id: modelable-3.0-c10-slice, version: "0.1", status: draft}
+capabilities:
+  - id: semantic-only-signature
+    version: "0.1"
+    status: specified
+    description: >-
+      compute_semantic_only_signature resolves a model, projection, semantic
+      type or enum projection in the representation-free semantic_mdl view
+      and computes its canonical signature by delegating to the unchanged
+      2.x rendering functions. A mapping's presence and the 2.x
+      @wire(json: "number") lowering never change this signature; a changed
+      value constraint does. The unchanged 2.x signature functions continue
+      to resolve previously captured/pinned signatures under their original
+      rules.
+    preconditions: [a Workspace.semantic_mdl view (C05) and a declaration identity within it]
+    postconditions:
+      - "A semantic type carrying @wire(json: \"number\") produces the same semantic-only signature with and without that hint, even though the legacy 2.x signature differs between the two (demonstrating the gap this closes)."
+      - An unrelated mapping's presence never changes the semantic-only signature for the same declaration.
+      - "Changing a field's value constraint (e.g. adding constraint { min: 0 }) changes the semantic-only signature."
+      - Models, projections, semantic types and enum projections (all declaration kinds C05's semantic_mdl captures) resolve correctly; an unknown name raises LookupError.
+    invariants:
+      - The existing compute_version_signature/compute_semantic_signature/compute_enum_projection_signature functions are unmodified; only the input view (semantic_mdl vs mdl) differs between the legacy and new entry points.
+    failure_modes: [LookupError]
+components:
+  - id: semantic-only-signature-unit
+    version: "0.1"
+    status: specified
+    description: C10 representation-free signature slice ahead of 3.0 G0 implementation.
+    provides: [semantic-only-signature]
+    source_paths:
+      - cli/src/modelable/registry/signature.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_semantic_type_resolution.py
+      - cli/tests/test_identity.py
+      - cli/tests/test_registry.py
+    formal_assessment:
+      applies: false
+      rationale: "A pure lookup-and-delegate function over an already-captured semantic_mdl view; no concurrency or persisted state."
+requirements:
+  - id: MOD-30-C10-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-only-signature
+    category: functional
+    criteria:
+      - "A semantic type's @wire(json: \"number\") hint does not change compute_semantic_only_signature's result, while the unchanged legacy compute_version_signature's result does differ between the hinted and unhinted case (proving the new function closes a real gap, not a no-op)."
+      - An unrelated mapping's presence does not change compute_semantic_only_signature's result for the same declaration.
+  - id: MOD-30-C10-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-only-signature
+    category: semantic
+    criteria:
+      - Adding a value constraint to a field changes compute_semantic_only_signature's result.
+      - Models, projections, semantic types and enum projections all resolve correctly through the same entry point; an unknown declaration name raises LookupError.
+  - id: MOD-30-C10-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c10-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, resilience, security and observability verification categories apply to a pure lookup-and-delegate function; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: this signature is not yet wired into the registry/snapshot pinning or compatibility machinery (that remains on the unchanged 2.x compute_version_signature etc.); doing so, and deciding when the new signature should become authoritative, is separately scoped work."
+risks:
+  - id: c10-verification-category-gap
+    target: modelable-3.0-c10-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C10-03]
+    waives: verification-category
+    expires: verification
+evidence: []
