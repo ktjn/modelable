@@ -1,6 +1,6 @@
 # Modelable 3.0 design
 
-**3.0-draft.2** against 2.2.0 (`c5839beb`). The requester agreed to the D1–D9 direction. G0 approval of the complete requirements, contracts and verification baseline remains pending. Examples describe proposed 3.0 behavior.
+**3.0-draft.3** against 2.2.0 (`c5839beb`). The requester agreed to the D1–D9 direction and approved the [G0 review resolutions](#g0-review-resolutions-approved-2026-12-22) on 2026-12-22. G0 itself remains open until these resolutions are bound to system-spec requirement IDs and contracts per the [roadmap's G0 section](../plans/modelable-3.0-roadmap.md#g0--specification-approval-pending). Examples describe proposed 3.0 behavior.
 
 [Language audit](modelable-3.0-language-audit.md) · [Implementation plan](../plans/modelable-3.0-roadmap.md) · [Current architecture](../../architecture.md)
 
@@ -87,7 +87,7 @@ Convert TOML representation overlays into MDL mappings. Preserve effective selec
 
 ## D3 — Value domains
 
-Replace `json` with `document` for structured data. Keep logical and fixed-width numeric types. Support `@unique` and composite semantic uniqueness independently of physical indexes. Keep string format constraints semantic. Fail compilation unless target representations preserve the declared value domain. Never infer constraints from a target. The [customer sample](../../../samples/mvp/customer.mdl) maps signed `loyaltyPoints` to Rust `u64`, losing negative values.
+Replace `json` with `document` for structured data. Keep logical and fixed-width numeric types. Support `@unique` and composite semantic uniqueness independently of physical indexes. Keep string format constraints semantic. Fail compilation unless target representations preserve the declared value domain. Never infer constraints from a target. C09 implemented this: `modelable validate` now rejects a model field's `@wire(rust.type: ...)` override to an unsigned or narrower Rust integer type unless an explicit `constraint { min, max }` proves the field's declared domain fits inside the target type's range — evidence must be present, never inferred. The [customer sample](../../../samples/mvp/customer.mdl) used to map signed `loyaltyPoints` to Rust `u64` with no constraint, silently losing negative values; it no longer overrides the Rust type (kept at the default signed `i64`, matching its declared domain) rather than adding a constraint that a different target (markdown, which has no `constraints` capability) could not also honor.
 
 ## D4 — Projection presets and annotations
 
@@ -156,14 +156,155 @@ Replace `json` with `document` for structured data. Keep logical and fixed-width
 | V8a · D8 | Compile with no targets and verify guidance while validation succeeds. Configure two targets and verify both build. Restrict to one. Override one persistent mapping and preserve the other. Reject ambiguous shorthand. Compare explanation origins with selected settings. |
 | V9 · D9 | Compare 2.2 and 2.3 output for each deprecated form. Capture warnings and stable release evidence. Withhold one consumer verification and confirm retirement and release stay blocked. Check all workspaces against the local 3.0 build. Verify 3.0 rejects retired forms with migration guidance. |
 
-## Details for G0 review
+## G0 review resolutions (approved 2026-12-22)
 
-- D1–D2 — specify exact target option vocabularies and conversion diagnostics.
-- D3–D7 — finalize document value bounds, composite uniqueness and facet syntax, allocation conflict diagnostics, identity link format, split filenames and recovery reporting.
-- D5 — define the version-independent semantic comparison contract: compare value domains, constraints, presence/nullability, field selection, lineage, relationships and effective governance separately from representation fingerprints, since 3.0 separates semantics from representation while 2.x fingerprints mix them.
-- D5 — define the required historical Protobuf descriptor/assignment evidence per independently evolving wire contract. C01a's 2.3.0 snapshot captures current output, not necessarily every previously published assignment if a field was already reordered or deleted before 2.3.0. Define allocation scope per contract and the failure behavior when prior history is unavailable; test actual previously generated clients against migrated contracts, not only the C01a snapshot.
-- D6 — define manifest schema and how individual difference approvals are recorded and revalidated. Define the migration state machine and a receipt binding original and migrated source/configuration/lock fingerprints, so a repeated `migrate --apply` on an already-migrated workspace is a no-op while stale or superseded preparation still fails. Cover interrupted recovery and concurrent workspace changes.
-- D8 — define protocol revisions and target aliases for the [current compile interface](../../../cli/src/modelable/commands/compile.py). Define how a multi-subject artifact (e.g. one OpenAPI document) selects different named/versioned mappings per semantic subject — explicit per-declaration selection, optionally grouped into reusable profiles — with deterministic failure on missing or ambiguous selection.
-- D9 — decide strict-mode warning behavior. The consumer and workspace inventory is confirmed: Scalable, Observable, and every workspace captured under C01a.
+Approved by the requester (ktjn) on 2026-12-22 against this revision. Every
+item below is an accepted decision, binding for implementation.
+
+### D1–D2 — target option vocabulary and diagnostics
+
+- `as "name"` and `using representation` are the only mapping-option keywords.
+  `using` values are closed per semantic type family, not freeform strings:
+  - Wide integers (`int64`, `uint64`, `int128`, `uint128`, decimal): `string`, `number`.
+  - `timestamp`/`duration`: `iso8601`, `epochMillis`, `epochMicros`, `epochSeconds`.
+  - `enum`: `string`, `int`.
+  - `uuid`: `string`, `binary`.
+  - `binary`/`fixed_binary`: `base64`, `hex`.
+  Unlisted families accept only the built-in default representation; requesting
+  `using` on one fails with a named diagnostic rather than being silently ignored.
+- Diagnostic codes (stable, documented in the migration guide):
+  `MAP-001` unknown field/path, `MAP-002` unknown representation for the value
+  family, `MAP-003` conflicting equal-precedence option (reports both locations),
+  `MAP-004` representation cannot carry the value domain's declared precision or
+  range (D1's microsecond-timestamp rule, D3's narrowing rule), `MAP-005` unknown
+  mapping name or version, `MAP-006` reserved-identifier or post-conversion
+  naming collision.
+- D2 overlay conversion reuses the same `MAP-00x` codes for the translated
+  equivalent; an untranslatable overlay key gets its own `MAP-010` with the
+  original key and target file.
+
+### D3–D7 — document bounds, uniqueness, facets, allocation, identity links, split files, recovery
+
+- **`document` bounds** — reuse the JSON-value contract already implemented for
+  facet values in [`facets.py`](../../../cli/src/modelable/facets.py)
+  (`_copy_json`/`_is_json_number`): null, bool, finite number, string, array,
+  object; reject non-finite numbers, non-string keys and cycles. No separate
+  depth or size limit at the language level; emitters may reject a `document`
+  value their target cannot represent losslessly (D3's lossless rule), but the
+  value domain itself stays unbounded JSON.
+- **Composite uniqueness** — `@unique(fields: [a, b])` at declaration level,
+  independent of any physical index declared in a storage mapping. Single-field
+  `@unique` on a field is sugar for a one-element composite. Compile-time
+  rejection of a field name not present on the declaration.
+- **Facet syntax (replaces `@custom`)** — no new grammar. Reuse the existing
+  typed-facet contract in `facets.py` as-is: a sidecar `modelable.facets/v1`
+  document binds `FacetIdentity` (`namespace/name@schema_version`) and a JSON
+  Schema-subset `value_schema` to a `FacetSubject`. `@custom` payloads migrate
+  to facet sidecar entries; a payload with no inferable schema blocks migration
+  with source location rather than converting as `unknown` silently.
+- **Allocation conflict diagnostics (Protobuf numbers, D5/C12)** — model the new
+  `protobuf-numbers.lock` on the existing
+  [`registry/ids.py`](../../../cli/src/modelable/registry/ids.py) pattern:
+  atomic temp-file-then-rename writes, a cross-process `RegistryIdLock`-style
+  lock file, and orphaned-entry handling (reserved, never reused, requires an
+  explicit override flag to acknowledge). New codes: `PROTO-001` conflicting
+  explicit pin, `PROTO-002` reuse of a retired/reserved number, `PROTO-003`
+  ambiguous historical assignment (see D5 evidence rule below).
+- **Identity link format** — one JSON record per migrated declaration in
+  `.modelable/migration/identity-links.json`:
+  `{"from": "<2.x declaration id>", "to": "<3.0 declaration id>@<version>", "revision": "<compiler revision>", "evidence": "<fingerprint or manifest path>"}`.
+  Links are append-only; migrating the same declaration twice must produce an
+  identical record or fail on divergence.
+- **Split filenames** — `--split-mappings` writes `<domain>.mappings.mdl`
+  beside `<domain>.mdl`. A pre-existing file with that name blocks the split
+  with its path rather than overwriting; the no-split default keeps mappings
+  inline immediately after the declaration they target (per D6).
+- **Recovery reporting** — on a failed `--apply`, print one line per touched
+  file: path, original hash, restored hash, and `restored`/`restore-failed`.
+  Any `restore-failed` entry is a hard stop with the path to the preserved
+  backup; migration never leaves a file in an unknown state silently.
+
+### D5 — version-independent semantic comparison contract
+
+Compare two fingerprints independently rather than one mixed value:
+
+- **Semantic fingerprint** (existing `registry/signature.py` path, extended):
+  value domain, constraints, presence/nullability, field selection, lineage
+  edges, relationships and effective governance (ownership/access). Mapping
+  options never feed this fingerprint.
+- **Representation fingerprint** (new, per mapping × target): resolved names,
+  encodings, representation types and allocation results (Protobuf numbers,
+  registry IDs).
+- `compat/diff.py` and `compat/targets.py` report both outcomes side by side.
+  A mapping-only edit changes the representation fingerprint and leaves the
+  semantic fingerprint untouched; a value-domain edit changes the semantic
+  fingerprint regardless of mapping.
+
+### D5 — required historical Protobuf evidence
+
+Evidence hierarchy, strongest first; allocation for a disputed field number
+requires at least one source beyond the plain C01a snapshot when that field
+was reordered or deleted before 2.3.0:
+
+1. C01a's 2.3.0 manifest snapshot (always required, proves current positions only).
+2. Prior tagged release artifacts (generated `.proto` / registry records per release).
+3. Captured consumer client fixtures (Scalable, Observable; actual compiled artifacts, not just manifests).
+
+Absent (2) or (3) for a field proven to have moved before 2.3.0, fail with
+`PROTO-003` naming the field and the missing evidence tier — never guess the
+historical number.
+
+### D6 — migration manifest schema and state machine
+
+- **Manifest** — `modelable.migration-manifest/v1` JSON under
+  `.modelable/migration/`: `compiler_revision`, `workspace_root`,
+  `source_fingerprint`, `config_fingerprint`, `overlay_fingerprint`,
+  `target_selections`, `dependency_locks`, `resolved_semantics` (per-declaration
+  digest), `representation_names`, `artifact_fingerprints`,
+  `protobuf_assignments`, `registry_identities`, `created_at`, `receipt_id`.
+- **State machine**: `prepared → previewed → reviewed → applied → verified`,
+  plus `stale` reachable from any state when current source/config fingerprints
+  no longer match the manifest. A receipt (`receipt_id`, bound to the exact
+  original and migrated fingerprints) makes a repeated `--apply` on an
+  `applied` workspace with matching fingerprints a verified no-op; any
+  fingerprint mismatch forces `stale` and a fresh `--prepare`.
+- **Reviewed-difference log** — `.modelable/migration/reviewed-differences.json`
+  keyed by `(declaration, target, diff-hash)` → `{reviewer, decision, timestamp}`.
+  Any diff-hash not present, or present with a stale hash, blocks the write.
+- **Interrupted recovery / concurrency** — `--apply` writes go through the
+  existing transactional writer (`operations/file_transaction.py`,
+  `FileTransactionError`/`LockContentionError`, already used by `compile.py`);
+  interruption rolls back through that same mechanism. Before writing,
+  `--apply` recomputes the workspace's current source fingerprint and compares
+  it to the manifest's; a mismatch (another process changed the workspace since
+  `--prepare`) forces `stale` instead of writing.
+
+### D8 — protocol revisions, target aliases, multi-subject mapping selection
+
+- **Protocol revisions** — keep `modelable.plan/v1` for additive changes; bump
+  to `v2` only for breaking shape changes, per the roadmap's existing "version
+  only breaking protocols" rule. `--target` names stay exactly the registry in
+  [`targets.py`](../../../cli/src/modelable/emitters/targets.py)
+  (`list_implemented_codegen_targets()`); 3.0 adds no new target aliases.
+- **`--mapping` flag grammar** — repeatable `--mapping TARGET=NAME[@VERSION]`,
+  validated against implemented targets; `--mapping PublicApi` or
+  `--mapping PublicApi@2` accepted only when the name is unambiguous across
+  targets for that subject.
+- **Multi-subject selection / profiles** — add `[mappings.profiles.<name>]` in
+  `modelable.toml` mapping `<declaration-id> = "<target>=<Name>[@version]"`
+  entries. `--mapping-profile <name>` selects a profile; explicit CLI
+  `--mapping` entries override the profile per target. A referenced subject
+  with no CLI, profile, `[mappings]` or unnamed-default resolution fails
+  compilation naming the unresolved subject — no silent fallback to a
+  different mapping.
+
+### D9 — strict-mode warning behavior
+
+Default `validate`/`compile` emit located, non-blocking warnings for every
+retired or replaced 2.x construct (per C01). Add `--strict` to both commands
+that promotes exactly those migration warnings (not ordinary diagnostics) to
+errors, so a consumer can gate CI on zero deprecated usage ahead of the 3.0
+cutover. The consumer and workspace inventory is confirmed: Scalable,
+Observable, and every workspace captured under C01a.
 
 Bind component contracts, cases and acceptance evidence to the reviewed revision under the [feature workflow](../../../tools/system-spec/FEATURE.md). Review additional breaking changes with the requester.

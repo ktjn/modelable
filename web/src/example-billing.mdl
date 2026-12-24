@@ -40,10 +40,4 @@ domain billing {
     unpaidOrderCount  = countif(p.status != "captured")
     lastPaymentAt     = max(p.paidAt)
   }
-
-  generate {
-    openapi -> "./generated/api/"
-    typescript -> "./generated/types/"
-    sql(postgres) -> "./generated/sql/"
-  }
 }

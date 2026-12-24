@@ -451,3 +451,39 @@ domain customer {
     proj_art = next(a for a in artifacts if a.ref == "customer.CustomerView@2")
     # name comes from Customer@1 (string), not Customer@2 (int)
     assert "string Name" in proj_art.content or "string name" in proj_art.content.lower()
+
+
+def test_emit_csharp_mapping_using_number_omits_the_string_conversion_attribute(tmp_path):
+    """A mapping's `using: number` (T08, D1) suppresses the JsonNumberHandling
+    attribute for just the field it names, applied exactly once for a nullable
+    wide integer -- the sibling field keeps its default string-handling attribute."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a?: u64?
+    b: u64
+  }
+  mapping Legacy for Counters @ 1 {
+    json { a using number }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_csharp(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "types.Counters@1")
+
+    attribute = "[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
+    lines = art.content.splitlines()
+    a_index = next(i for i, line in enumerate(lines) if " A " in line)
+    b_index = next(i for i, line in enumerate(lines) if " B " in line)
+
+    assert lines[a_index - 1] != f"    {attribute}"
+    assert lines[a_index - 2] != f"    {attribute}"
+    assert lines[b_index - 1] == f"    {attribute}"
+    assert lines.count(f"    {attribute}") == 1

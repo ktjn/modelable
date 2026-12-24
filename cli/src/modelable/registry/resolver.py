@@ -4,7 +4,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from modelable.identity import DeclarationId, DeclarationVersion
+from modelable.identity import DeclarationId, DeclarationVersion, parse_declaration_id
 from modelable.parser.ir import (
     AnnDeprecated,
     Annotation,
@@ -25,6 +25,7 @@ from modelable.parser.ir import (
     VersionRange,
     VersionSpec,
 )
+from modelable.registry.identity_links import IdentityLink, resolve_migrated_identity
 from modelable.registry.signature import compute_version_signature
 
 DeclarationValue = ModelVersion | ProjectionVersion | SemanticTypeDecl | EnumProjectionDecl
@@ -370,6 +371,37 @@ def resolve_declaration(
         domain_contact=selected.domain_contact,
         domain_description=selected.domain_description,
     )
+
+
+def resolve_declaration_with_migration_links(
+    mdl: MdlFile,
+    links: list[IdentityLink],
+    declaration_ref: str,
+    version_spec: VersionSpec | int,
+    *,
+    allowed_kinds: frozenset[str] | None = None,
+) -> ResolvedDeclaration:
+    """Resolve a declaration reference, falling back through explicit identity
+    links (C11, D5) when the reference names a permanently retired 2.x
+    identity. Never reassigns an identity or recomputes a historical pin
+    against the migrated declaration's current content -- it only redirects
+    the lookup to where that identity now resolves. Only exact and pinned
+    version references can be redirected, since a link names one exact
+    migrated declaration version.
+    """
+    try:
+        return resolve_declaration(mdl, declaration_ref, version_spec, allowed_kinds=allowed_kinds)
+    except LookupError:
+        version_number = version_spec if isinstance(version_spec, int) else getattr(version_spec, "version", None)
+        if version_number is None:
+            raise
+        domain_name, name = _split_model_ref(declaration_ref)
+        from_identity = DeclarationVersion(DeclarationId(domain_name, name), version_number).identity
+        migrated_identity = resolve_migrated_identity(links, from_identity)
+        if migrated_identity is None:
+            raise
+        new_domain, new_name, new_version = parse_declaration_id(migrated_identity)
+        return resolve_declaration(mdl, f"{new_domain}.{new_name}", new_version, allowed_kinds=allowed_kinds)
 
 
 def resolve_model_ref(

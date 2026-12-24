@@ -85,6 +85,13 @@ class AnnServer(BaseModel):
     kind: Literal["server"] = "server"
 
 
+class AnnUnique(BaseModel):
+    """`@unique` on a field (Modelable 3.0, D3): sugar for a one-element
+    composite `UniqueConstraint` naming only that field."""
+
+    kind: Literal["unique"] = "unique"
+
+
 class WireTargetHint(BaseModel):
     encoding: str | None = None
     type: str | None = None
@@ -140,6 +147,7 @@ Annotation = Annotated[
     | AnnDeprecated
     | AnnOwner
     | AnnServer
+    | AnnUnique
     | AnnWire
     | AnnPitCutoff
     | AnnLatestBefore
@@ -147,6 +155,23 @@ Annotation = Annotated[
     | AnnCustom,
     Field(discriminator="kind"),
 ]
+
+
+class UniqueConstraint(BaseModel):
+    """`@unique(fields: [a, b])` at declaration level (Modelable 3.0, D3):
+    composite business uniqueness, independent of any physical index
+    declared in a storage mapping. Every named field must exist on the
+    declaration -- compile-time checked, not enforced here."""
+
+    fields: list[str]
+
+    @model_validator(mode="after")
+    def _validate(self) -> UniqueConstraint:
+        if not self.fields:
+            raise ValueError("@unique must name at least one field")
+        if len(set(self.fields)) != len(self.fields):
+            raise ValueError("@unique must not repeat a field name")
+        return self
 
 
 class PrimitiveType(BaseModel):
@@ -294,6 +319,10 @@ class FieldDef(BaseModel):
         return any(annotation.kind == "pii" for annotation in self.annotations)
 
     @property
+    def is_unique(self) -> bool:
+        return any(annotation.kind == "unique" for annotation in self.annotations)
+
+    @property
     def classification(self) -> ClassificationLevel | None:
         for annotation in self.annotations:
             if annotation.kind == "classification":
@@ -380,6 +409,15 @@ class ModelVersion(BaseModel):
     annotations: list[Annotation] = Field(default_factory=list)
     protobuf_reservations: ProtobufReservations | None = None
     provenance: list[FieldProvenance] = Field(default_factory=list)
+    unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
+
+    def effective_unique_constraints(self) -> list[tuple[str, ...]]:
+        """Every business-uniqueness constraint on this version: declared
+        composites plus one-element composites sugared from a field-level
+        `@unique` (Modelable 3.0, D3) -- independent of any physical index."""
+        constraints = [tuple(constraint.fields) for constraint in self.unique_constraints]
+        constraints.extend((field.name,) for field in self.fields if field.is_unique)
+        return constraints
 
     def wire_targets(self) -> dict[str, WireTargetHint]:
         from modelable.parser.wire import wire_targets_from_annotations
@@ -438,12 +476,13 @@ class ModelEvolutionDecl(BaseModel):
     before semantic validation ever runs -- canonical ``ModelVersion`` never
     carries partial or delta state.
 
-    ``annotations``/``access`` follow inherit-when-omitted, replace-when-
-    present: an empty ``annotations`` list or a ``None`` ``access`` here
-    always means "omitted on this declaration" (the grammar has no way to
-    author an explicit empty wire-annotation list or an explicit "no access
-    block" other than omitting them), so workspace expansion inherits the
-    base's value in that case and uses this declaration's value verbatim
+    ``annotations``/``access``/``unique_constraints`` follow inherit-when-
+    omitted, replace-when-present: an empty ``annotations``/
+    ``unique_constraints`` list or a ``None`` ``access`` here always means
+    "omitted on this declaration" (the grammar has no way to author an
+    explicit empty wire-annotation list or an explicit "no access block"
+    other than omitting them), so workspace expansion inherits the base's
+    value in that case and uses this declaration's value verbatim
     otherwise. ``protobuf_reservations`` is version-local, matching the
     full-form declaration exactly -- it is never inherited.
     """
@@ -458,6 +497,7 @@ class ModelEvolutionDecl(BaseModel):
     annotations: list[Annotation] = Field(default_factory=list)
     access: AccessBlock | None = None
     protobuf_reservations: ProtobufReservations | None = None
+    unique_constraints: list[UniqueConstraint] = Field(default_factory=list)
 
 
 class VersionExact(BaseModel):
@@ -609,6 +649,19 @@ class AutoProjectionDecl(BaseModel):
     targets: list[AutoProjectionTarget]
 
 
+class ProjectionPresetDecl(BaseModel):
+    """`projections for Model @ N { request ... reply ... event ... }`
+    (Modelable 3.0, D4): the request/reply/event presets, independent of the
+    retired `db` preset (moved to storage mappings) and the retired `auto
+    projections` spelling. Reuses AutoProjectionTarget's shape -- only
+    request/reply/event are reachable through this grammar entry point;
+    `db` is a parse error here, not merely a convention."""
+
+    model: str
+    version: int
+    targets: list[AutoProjectionTarget]
+
+
 class ApiResponse(BaseModel):
     status_code: int
     projection: str
@@ -621,6 +674,7 @@ class ApiOperation(BaseModel):
     path: str
     request: tuple[str, int] | None = None
     responses: list[ApiResponse] = Field(default_factory=list)
+    mapping_selection: str | None = None
 
 
 class ApiDecl(BaseModel):
@@ -725,6 +779,52 @@ class BindingDef(BaseModel):
     field_mappings: list[FieldMapping] = Field(default_factory=list)
 
 
+class MappingFieldOption(BaseModel):
+    """One `as`/`using` override for a dotted field path inside a mapping target block (D1)."""
+
+    field_path: str
+    as_name: str | None = None
+    using: str | None = None
+
+
+class MappingTargetBlock(BaseModel):
+    """One target's options (e.g. `json { ... }`) inside a `mapping` declaration (D1)."""
+
+    target: str
+    naming: str | None = None
+    # Whole-declaration rename for this target (e.g. a SQL table name), distinct
+    # from a per-field rename in `fields`.
+    as_name: str | None = None
+    fields: list[MappingFieldOption] = Field(default_factory=list)
+
+
+class MappingDecl(BaseModel):
+    """A named or unnamed 3.0 mapping declaration, independent of its target's semantics (D1).
+
+    An unnamed mapping (``for_declaration`` is ``None``) carries workspace/domain-wide
+    defaults. A named mapping without ``version`` has no independent version; D5 only
+    requires selecting a version when one was declared.
+    """
+
+    name: str
+    version: int | None = None
+    for_declaration: str | None = None
+    for_version: VersionSpec | None = None
+    targets: list[MappingTargetBlock] = Field(default_factory=list)
+
+
+class OwnershipDecl(BaseModel):
+    """`ownership Model @ N { owner: "..." contact: "..." }` (Modelable 3.0,
+    D7): an independent declaration overriding the domain's default
+    owner/contact for one model or projection. ``version`` of ``None``
+    applies to every version of the target."""
+
+    model: str
+    version: int | None = None
+    owner: str | None = None
+    contact: str | None = None
+
+
 class DomainDef(BaseModel):
     name: str
     owner: str | None = None
@@ -733,12 +833,15 @@ class DomainDef(BaseModel):
     models: dict[str, list[ModelVersion]] = Field(default_factory=dict)
     projections: dict[str, list[ProjectionVersion]] = Field(default_factory=dict)
     auto_projections: list[AutoProjectionDecl] = Field(default_factory=list)
+    projection_presets: list[ProjectionPresetDecl] = Field(default_factory=list)
     apis: list[ApiDecl] = Field(default_factory=list)
     generate_targets: list[GenerateTarget] = Field(default_factory=list)
     semantic_types: list[SemanticTypeDecl] = Field(default_factory=list)
     enum_projections: list[EnumProjectionDecl] = Field(default_factory=list)
     index_decls: list[IndexDecl] = Field(default_factory=list)
     model_evolutions: list[ModelEvolutionDecl] = Field(default_factory=list)
+    mappings: list[MappingDecl] = Field(default_factory=list)
+    ownership_decls: list[OwnershipDecl] = Field(default_factory=list)
 
 
 class PackageConfig(BaseModel):

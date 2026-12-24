@@ -383,7 +383,7 @@ def _type_to_json_schema(
                     field_type.name,
                     include_enum_projections=True,
                 )
-            except LookupError, TypeError:
+            except (LookupError, TypeError):  # fmt: skip
                 resolved = None
             if resolved is not None:
                 if isinstance(resolved.declaration, SemanticTypeDecl) and isinstance(

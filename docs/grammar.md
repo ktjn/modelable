@@ -42,10 +42,13 @@ domain_item: owner_attr
            | projection_decl
            | enum_projection_decl
            | auto_projections_decl
+           | projection_preset_decl
            | api_decl
            | generate_block
            | semantic_decl
            | index_decl
+           | mapping_decl
+           | ownership_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -62,6 +65,13 @@ model_change: "(" change_kind ")"
 model_body_item: field_decl
                | access_block
                | reservation_block
+               | unique_clause
+
+// `@unique(fields: [a, b])` (3.0 D3): declaration-level composite business
+// uniqueness, independent of any physical index declared in a storage
+// mapping. A field-level `@unique` annotation is sugar for a one-element
+// composite instead.
+unique_clause: "@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"
 
 // -- Model version deltas (evolution plan D1/D2/D3) ---------------------------
 // A model version authored as a delta against an exact prior version rather
@@ -80,6 +90,7 @@ evolution_item: add_operation
               | replace_operation
               | access_block
               | reservation_block
+              | unique_clause
 add_operation: "add" field_decl
 remove_operation: "remove" field_ident
 rename_operation: "rename" field_ident "->" field_ident
@@ -130,6 +141,7 @@ field_default: "=" EXPRESSION
 
 annotation: "@key"                                                -> ann_key
           | "@pii"                                                -> ann_pii
+          | "@unique"                                             -> ann_unique
           | "@classification" "(" ESCAPED_STRING ")"             -> ann_classification
           | "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated
           | "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner
@@ -264,9 +276,14 @@ api_operation_item: method_clause
                    | path_clause
                    | request_clause
                    | responses_block
+                   | api_mapping_clause
 method_clause: "method" ":" http_method
 path_clause: "path" ":" ESCAPED_STRING
 request_clause: "request" ":" dotted_ref "@" INT
+// Optional named mapping selection for this operation's representation
+// (3.0 D7): "Name" or "Name@version", the same selector format as
+// CompilationRequest.mapping_selection (C07).
+api_mapping_clause: "mapping" ":" ESCAPED_STRING
 responses_block: "responses" "{" response_decl* "}"
 response_decl: INT ":" dotted_ref "@" INT
 http_method: "GET"    -> http_get
@@ -333,6 +350,16 @@ pinned_import: "at" dotted_ref "@" INT "#" IDENT
 consumer_decl: "consumer" IDENT? "{" ignored_block_item* "}"
 auto_projections_decl: "auto" "projections" IDENT "@" INT "{" auto_projection_item* "}"
 
+// `projections for Model @ N { request ... reply ... event ... }` (3.0 D4):
+// the independent request/reply/event presets, replacing `auto projections`.
+// `db` moved to storage mappings and is not a valid preset_kind here, so
+// `db` inside this block is a parse error, not merely unsupported.
+projection_preset_decl: "projections" "for" IDENT "@" INT "{" projection_preset_item* "}"
+projection_preset_item: projection_preset_kind auto_projection_option*
+projection_preset_kind: "request" -> apk_request
+                       | "reply"   -> apk_reply
+                       | "event"   -> apk_event
+
 semantic_decl: wire_annotation* "semantic" IDENT semantic_header? ":" type_expr semantic_body?
 semantic_header: "@" INT semantic_change?
 
@@ -360,6 +387,28 @@ unique_item: "unique" ":" bool_literal
 sort_field: IDENT sort_dir?
 sort_dir: "asc"  -> sd_asc
         | "desc" -> sd_desc
+
+// -- Mappings (3.0 D1: representation separate from semantics) --------------
+mapping_decl: "mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"
+mapping_version: "@" INT
+mapping_for_clause: "for" dotted_ref "@" version_spec
+mapping_target_block: IDENT "{" mapping_item* "}"
+mapping_item: mapping_naming_item | mapping_decl_as_item | mapping_field_item
+mapping_naming_item: "naming" IDENT
+mapping_decl_as_item: "as" ESCAPED_STRING
+mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
+mapping_as_clause: "as" ESCAPED_STRING
+mapping_using_clause: "using" IDENT
+
+// `ownership Model @ N { owner: "..." contact: "..." }` (3.0 D7): an
+// independent declaration overriding the domain's default owner/contact
+// for one model or projection. Omitting `@ N` applies to every version.
+// A narrow first cut: only an exact version or no version is supported --
+// range/min selectors and the equivalent `access` independent-declaration
+// form are not yet implemented.
+ownership_decl: "ownership" IDENT ownership_version? "{" ownership_item* "}"
+ownership_version: "@" INT
+ownership_item: owner_attr | contact_attr
 
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db
@@ -423,10 +472,11 @@ Alphabetical listing of every named rule and its production.
 | `access_block` | `"access" "{" access_item* "}"` |
 | `access_item` | `entity_grant \| property_grant` |
 | `add_operation` | `"add" field_decl` |
-| `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
+| `annotation` | `"@key"                                                -> ann_key \| "@pii"                                                -> ann_pii \| "@unique"                                             -> ann_unique \| "@classification" "(" ESCAPED_STRING ")"             -> ann_classification \| "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated \| "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner \| "@server"                                             -> ann_server \| wire_annotation \| "@pitCutoff" "(" ANNOTATION_EXPR ")"                  -> ann_pit_cutoff \| "@latestBefore" "(" ANNOTATION_EXPR ")"               -> ann_latest_before \| "@latestOnly"                                         -> ann_latest_only \| "@custom" "(" (IDENT \| ESCAPED_STRING) ["," ANNOTATION_EXPR] ")" -> ann_custom` |
 | `api_decl` | `"api" IDENT "@" INT "{" api_operation* "}"` |
+| `api_mapping_clause` | `"mapping" ":" ESCAPED_STRING` |
 | `api_operation` | `"operation" ESCAPED_STRING "{" api_operation_item* "}"` |
-| `api_operation_item` | `method_clause \| path_clause \| request_clause \| responses_block` |
+| `api_operation_item` | `method_clause \| path_clause \| request_clause \| responses_block \| api_mapping_clause` |
 | `array_type` | `"array" "<" type_expr ">"` |
 | `auto_projection_exclusion` | `annotation \| IDENT` |
 | `auto_projection_item` | `auto_projection_kind auto_projection_option*` |
@@ -452,7 +502,7 @@ Alphabetical listing of every named rule and its production.
 | `decimal_type` | `"decimal" "(" INT "," INT ")"` |
 | `desc_attr` | `"description" ":" ESCAPED_STRING` |
 | `domain_decl` | `"domain" domain_name "{" domain_item* "}"` |
-| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| api_decl \| generate_block \| semantic_decl \| index_decl` |
+| `domain_item` | `owner_attr \| contact_attr \| desc_attr \| model_decl \| model_evolution_decl \| projection_decl \| enum_projection_decl \| auto_projections_decl \| projection_preset_decl \| api_decl \| generate_block \| semantic_decl \| index_decl \| mapping_decl \| ownership_decl` |
 | `domain_name` | `IDENT \| ESCAPED_STRING` |
 | `dotted_ref` | `IDENT ("." IDENT)*` |
 | `entity_grant` | `"entity" principal permission_list` |
@@ -460,7 +510,7 @@ Alphabetical listing of every named rule and its production.
 | `enum_projection_decl` | `"enum" "projection" IDENT semantic_header? "from" dotted_ref "@" INT pick_or_omit_clause` |
 | `enum_ref_type` | `dotted_ref "@" INT` |
 | `enum_type` | `"enum" "(" enum_member ("," enum_member)* ")"` |
-| `evolution_item` | `add_operation \| remove_operation \| rename_operation \| replace_operation \| access_block \| reservation_block` |
+| `evolution_item` | `add_operation \| remove_operation \| rename_operation \| replace_operation \| access_block \| reservation_block \| unique_clause` |
 | `exclude_option` | `"exclude" "[" auto_projection_exclusion ("," auto_projection_exclusion)* "]"` |
 | `field_decl` | `annotation* field_ident optional_marker? ":" type_expr nullable_marker? constraint_clause* field_default?` |
 | `field_default` | `"=" EXPRESSION` |
@@ -481,10 +531,20 @@ Alphabetical listing of every named rule and its production.
 | `join_prefix` | `"join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION \| join_modifier "join" dotted_ref "@" version_spec "as" IDENT "on" EXPRESSION` |
 | `key_item` | `"key" ":" "[" IDENT ("," IDENT)* "]"` |
 | `map_type` | `"map" "<" type_expr "," type_expr ">"` |
+| `mapping_as_clause` | `"as" ESCAPED_STRING` |
+| `mapping_decl` | `"mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"` |
+| `mapping_decl_as_item` | `"as" ESCAPED_STRING` |
+| `mapping_field_item` | `dotted_ref mapping_as_clause? mapping_using_clause?` |
+| `mapping_for_clause` | `"for" dotted_ref "@" version_spec` |
+| `mapping_item` | `mapping_naming_item \| mapping_decl_as_item \| mapping_field_item` |
+| `mapping_naming_item` | `"naming" IDENT` |
+| `mapping_target_block` | `IDENT "{" mapping_item* "}"` |
+| `mapping_using_clause` | `"using" IDENT` |
+| `mapping_version` | `"@" INT` |
 | `materialisation_block` | `"materialisation" "{" materialisation_item* "}"` |
 | `materialisation_item` | `IDENT ":" EXPRESSION` |
 | `method_clause` | `"method" ":" http_method` |
-| `model_body_item` | `field_decl \| access_block \| reservation_block` |
+| `model_body_item` | `field_decl \| access_block \| reservation_block \| unique_clause` |
 | `model_change` | `"(" change_kind ")"` |
 | `model_decl` | `wire_annotation* model_kind IDENT model_header? "{" model_body_item* "}"` |
 | `model_evolution_decl` | `wire_annotation* model_kind IDENT "@" INT model_change? "evolves" "@" INT "{" evolution_item* "}"` |
@@ -496,6 +556,9 @@ Alphabetical listing of every named rule and its production.
 | `on_option` | `"on" "[" IDENT ("," IDENT)* "]"` |
 | `optional_marker` | `"?"` |
 | `owner_attr` | `"owner" ":" ESCAPED_STRING` |
+| `ownership_decl` | `"ownership" IDENT ownership_version? "{" ownership_item* "}"` |
+| `ownership_item` | `owner_attr \| contact_attr` |
+| `ownership_version` | `"@" INT` |
 | `package_block` | `"package" ESCAPED_STRING "{" package_item* "}"` |
 | `package_description_attr` | `"description" ":" ESCAPED_STRING` |
 | `package_include_attr` | `"include" ":" "[" [ESCAPED_STRING ("," ESCAPED_STRING)*] "]"` |
@@ -513,6 +576,9 @@ Alphabetical listing of every named rule and its production.
 | `proj_field` | `annotation* field_ident "<-" qualified_field -> direct_field \| annotation* field_ident "=" FIELD_EXPRESSION  -> computed_field` |
 | `projection_body_item` | `proj_field \| access_block \| subscription_block \| generate_block \| materialisation_block \| reservation_block` |
 | `projection_decl` | `wire_annotation* "projection" IDENT "@" INT projection_source_block? source_clause? selection_clause? "{" projection_body_item* "}"` |
+| `projection_preset_decl` | `"projections" "for" IDENT "@" INT "{" projection_preset_item* "}"` |
+| `projection_preset_item` | `projection_preset_kind auto_projection_option*` |
+| `projection_preset_kind` | `"request" -> apk_request \| "reply"   -> apk_reply \| "event"   -> apk_event` |
 | `projection_source_block` | `"{" source_clause "}"` |
 | `property_grant` | `"property" IDENT principal permission_list` |
 | `qualified_field` | `IDENT "." field_ident` |
@@ -551,6 +617,7 @@ Alphabetical listing of every named rule and its production.
 | `type_expr` | `primitive_type \| decimal_type \| fixed_binary_type \| enum_type \| array_type \| map_type \| ref_type \| object_type \| union_type \| enum_ref_type \| dotted_ref` |
 | `union_type` | `"union" "<" IDENT ">" "{" union_variant ("," union_variant)* "}"` |
 | `union_variant` | `IDENT ":" type_expr` |
+| `unique_clause` | `"@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"` |
 | `unique_item` | `"unique" ":" bool_literal` |
 | `version_selector` | `"@" version_spec` |
 | `version_spec` | `INT                  -> version_exact \| INT "#" HASH        -> version_pinned \| ">=" INT "<" INT     -> version_range \| ">=" INT             -> version_min` |

@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=./schema.json
+# Seventh "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T12), bound after T11. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Resolves the model-emission
+# path of the go target's wide-integer struct-tag choice through the
+# mapping system's `using` option, mirroring T07/T08/T10's pattern.
+system: {id: modelable-3.0-t12-slice, version: "0.1", status: draft}
+capabilities:
+  - id: go-mapping-aware-struct-tags
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.go._emit_model resolves each field's effective `using`
+      option through registry.mapping_resolver.explain_target_mapping
+      (target "json") and passes it into _go_needs_string_tag via
+      _field_specs_from_model_fields, which now prioritizes an explicit
+      `using` over the legacy @wire(json: ...) encoding hint when
+      deciding whether a wide-integer (i64/u64) field's struct tag
+      carries the `,string` suffix. `using: number` applies to only the
+      field it names, omitting the suffix for that field; a sibling
+      wide-integer field with no override keeps the default `,string`
+      suffix. Field optionality (`omitempty`) and enum value emission are
+      unaffected.
+    preconditions: [a model version with a wide-integer (i64/u64) field, optionally overridden by a mapping's `using` for target json]
+    postconditions:
+      - "A wide-integer field with a mapping `using: number` override omits the `,string` struct-tag suffix for that field only."
+      - A sibling wide-integer field with no override keeps the default `,string` suffix, unaffected by another field's override.
+      - A workspace with no applicable mapping behaves exactly as before this slice.
+      - Field optionality (omitempty tag) and enum value emission are unmodified by this slice.
+    invariants:
+      - The plan-based projection path (go_plan.py) is unmodified; same gap as T06-T08/T10.
+      - _field_specs_from_object_fields (nested object fields) is unmodified; explain_target_mapping only enumerates top-level field paths.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: go-mapping-aware-struct-tags-unit
+    version: "0.1"
+    status: specified
+    description: T12 go mapping-aware struct-tag slice ahead of 3.0 G0 implementation.
+    provides: [go-mapping-aware-struct-tags]
+    source_paths:
+      - cli/src/modelable/emitters/go.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_go.py
+      - cli/tests/test_emit_go_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field-option resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T12-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: go-mapping-aware-struct-tags
+    category: functional
+    criteria:
+      - "A wide-integer field's mapping `using: number` override omits the `,string` struct-tag suffix for that field only; a sibling field without an override keeps the default suffix."
+      - Field optionality (omitempty) and enum value emission are unaffected by this slice.
+  - id: MOD-30-T12-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t12-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: nested object fields (_field_specs_from_object_fields) and the plan-based projection path (go_plan.py) are unaffected, same reason as T06-T08/T10's gaps."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t12-verification-category-gap
+    target: modelable-3.0-t12-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T12-02]
+    waives: verification-category
+    expires: verification
+evidence: []

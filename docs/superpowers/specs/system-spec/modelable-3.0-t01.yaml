@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=./schema.json
+# First implementable slice of the Modelable 3.0 targets track (T01),
+# bound after the compiler track (C01-C15, C03a). Bound to the requester-
+# approved D8 direction in ../modelable-3.0-design.md. A narrow first cut:
+# makes CompilationRequest.mapping_selection (added inert in C07) actually
+# fail a compilation early when it names no mapping declared anywhere in
+# the workspace. Threading the *selected* mapping into targets.py/
+# planner/plans.py so an actual renderer reads it is an unresolved,
+# explicitly reported gap -- a mapping's own `target` block name (e.g.
+# `json`) and a codegen target's name (e.g. `json-schema`) are not the same
+# vocabulary and no canonical correspondence between them exists yet.
+system: {id: modelable-3.0-t01-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-selection-preflight
+    version: "0.1"
+    status: specified
+    description: >-
+      registry.mapping_resolver.validate_mapping_selection checks a
+      requested CompilationRequest.mapping_selection against every mapping
+      declared anywhere in the merged workspace (by name, and by version
+      when an exact selector is given); an unknown name/version, or an
+      ambiguous bare name matching more than one declared version, raises
+      MappingSelectionError. operations/compilation.py's _run_compilation
+      calls this immediately after workspace/package validation and before
+      any registry-ids lock, enum-numbers lock, plan, or artifact is
+      written, wrapping the error as CompilationError so both preview() and
+      execute_direct() fail before any output exists.
+    preconditions: [a merged MdlFile and an optional requested mapping selector string]
+    postconditions:
+      - A mapping_selection naming no declared mapping anywhere in the workspace fails compilation with a located CompilationError before any lock, plan, or artifact file exists.
+      - A bare mapping name matching more than one declared version, with no exact version given, fails the same way.
+      - A mapping_selection naming an existing mapping (exact name, or name@version when more than one version exists) succeeds and compilation proceeds normally.
+      - A None mapping_selection (the default) is a no-op, unaffected by this check.
+    invariants:
+      - This is a workspace-wide existence check, independent of which declaration or codegen target the compilation ultimately targets; it does not prove the selection applies to the target being compiled, only that the name/version exists somewhere.
+      - select_named_mapping's existing per-declaration, per-target selection logic (C07) is unmodified and unaffected.
+    failure_modes: [MappingSelectionError, CompilationError]
+components:
+  - id: mapping-selection-preflight-unit
+    version: "0.1"
+    status: specified
+    description: T01 mapping-selection preflight-validation slice ahead of 3.0 G0 implementation.
+    provides: [mapping-selection-preflight]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/operations/compilation.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_compilation_service.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory validation against already-merged workspace data, reusing the existing mapping-selector parsing helper; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T01-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-selection-preflight
+    category: functional
+    criteria:
+      - "An unknown mapping_selection (a name or name@version matching no declared mapping) raises CompilationError, with no registry-ids lock, enum-numbers lock, plan, or artifact written as a result of that attempt."
+      - A bare mapping name matching more than one declared version, with no exact version given, raises CompilationError naming the ambiguity.
+      - A valid mapping_selection (unambiguous name, or name@version) lets compilation proceed and succeed.
+  - id: MOD-30-T01-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t01-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory preflight check; add requirements and evidence for any that do."
+      - "Record as an explicit, unresolved gap, not implemented in this slice: threading the *selected* mapping into targets.py's emit_target/emit_plan_target dispatch and planner/plans.py's build_plan so an actual renderer reads the selection -- blocked on resolving the correspondence between a mapping's `target` block name (e.g. `json`) and a codegen target's name (e.g. `json-schema`), which are not the same vocabulary today. No CLI `--mapping` flag is added either, for the same reason C07 withheld one: a flag with no consuming renderer would violate 'no construct without implemented behavior.'"
+risks:
+  - id: t01-renderer-wiring-gap
+    target: modelable-3.0-t01-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T01-02]
+    waives: verification-category
+    expires: verification
+evidence: []

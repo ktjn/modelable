@@ -17,6 +17,7 @@ from modelable.parser.ir import (
     AnnPii,
     AnnPitCutoff,
     AnnServer,
+    AnnUnique,
     AnnWire,
     ApiDecl,
     ApiOperation,
@@ -38,14 +39,17 @@ from modelable.parser.ir import (
     FixedBinaryType,
     GenerateTarget,
     IndexDecl,
+    MappingDecl,
     MapType,
     MdlFile,
     ModelEvolutionDecl,
     ModelVersion,
     NamedType,
     ObjectType,
+    OwnershipDecl,
     PrimitiveType,
     ProjectionField,
+    ProjectionPresetDecl,
     ProjectionVersion,
     ProtobufReservations,
     RefType,
@@ -55,6 +59,7 @@ from modelable.parser.ir import (
     SelectionClause,
     SemanticTypeDecl,
     UnionType,
+    UniqueConstraint,
     VersionExact,
     VersionMin,
     VersionPinned,
@@ -233,6 +238,12 @@ def _render_domain(domain: DomainDef) -> list[str]:
         for decl in domain.auto_projections:
             lines.extend(_indent(_render_auto_projection(decl), 2))
         has_body = True
+    if domain.projection_presets:
+        if has_body:
+            lines.append("")
+        for preset in domain.projection_presets:
+            lines.extend(_indent(_render_projection_preset(preset), 2))
+        has_body = True
     if domain.apis:
         if has_body:
             lines.append("")
@@ -243,8 +254,24 @@ def _render_domain(domain: DomainDef) -> list[str]:
         if has_body:
             lines.append("")
         lines.extend(_indent(_render_generate_block(domain.generate_targets), 2))
+        has_body = True
+    if domain.mappings:
+        if has_body:
+            lines.append("")
+        for mapping in domain.mappings:
+            lines.extend(_indent(_render_mapping(mapping), 2))
+        has_body = True
+    if domain.ownership_decls:
+        if has_body:
+            lines.append("")
+        for ownership in domain.ownership_decls:
+            lines.extend(_indent(_render_ownership(ownership), 2))
     lines.append("}")
     return lines
+
+
+def _render_unique_constraint(constraint: UniqueConstraint) -> str:
+    return f"@unique(fields: [{', '.join(constraint.fields)}])"
 
 
 def _render_model(model_name: str, version: ModelVersion) -> list[str]:
@@ -255,6 +282,7 @@ def _render_model(model_name: str, version: ModelVersion) -> list[str]:
     if version.has_change_kind:
         header += f" ({version.change_kind.value})"
     lines = [_with_prefix(prefix, f"{header} {{")]
+    lines.extend(_indent([_render_unique_constraint(c) for c in version.unique_constraints], 2))
     if version.protobuf_reservations is not None:
         lines.extend(_indent(_render_protobuf_reservations(version.protobuf_reservations), 2))
     if version.access is not None:
@@ -272,6 +300,7 @@ def _render_model_evolution(model_name: str, decl: ModelEvolutionDecl) -> list[s
         header += f" ({decl.change_kind.value})"
     header += f" evolves @ {decl.base_version}"
     lines = [_with_prefix(prefix, f"{header} {{")]
+    lines.extend(_indent([_render_unique_constraint(c) for c in decl.unique_constraints], 2))
     if decl.protobuf_reservations is not None:
         lines.extend(_indent(_render_protobuf_reservations(decl.protobuf_reservations), 2))
     if decl.access is not None:
@@ -410,6 +439,14 @@ def _render_auto_projection(decl: AutoProjectionDecl) -> list[str]:
     return lines
 
 
+def _render_projection_preset(decl: ProjectionPresetDecl) -> list[str]:
+    lines = [f"projections for {decl.model} @ {decl.version} {{"]
+    for target in decl.targets:
+        lines.append(_render_auto_target(target, 2))
+    lines.append("}")
+    return lines
+
+
 def _render_auto_target(target: AutoProjectionTarget, indent: int = 0) -> str:
     parts: list[str] = [target.kind]
     if target.excluded_fields or target.excluded_annotations:
@@ -447,6 +484,44 @@ def _render_enum_projection(declaration: EnumProjectionDecl) -> list[str]:
     )
     members = ", ".join(declaration.selected)
     return [f"{header} {declaration.selection_kind}({members})"]
+
+
+def _render_mapping(declaration: MappingDecl) -> list[str]:
+    header = f"mapping {declaration.name}"
+    if declaration.version is not None:
+        header += f" @ {declaration.version}"
+    if declaration.for_declaration is not None and declaration.for_version is not None:
+        header += f" for {declaration.for_declaration} @ {_render_version_spec(declaration.for_version)}"
+    lines = [f"{header} {{"]
+    for target in declaration.targets:
+        lines.append(f"  {target.target} {{")
+        if target.naming is not None:
+            lines.append(f"    naming {target.naming}")
+        if target.as_name is not None:
+            lines.append(f'    as "{target.as_name}"')
+        for field in target.fields:
+            suffix = field.field_path
+            if field.as_name is not None:
+                suffix += f' as "{field.as_name}"'
+            if field.using is not None:
+                suffix += f" using {field.using}"
+            lines.append(f"    {suffix}")
+        lines.append("  }")
+    lines.append("}")
+    return lines
+
+
+def _render_ownership(declaration: OwnershipDecl) -> list[str]:
+    header = f"ownership {declaration.model}"
+    if declaration.version is not None:
+        header += f" @ {declaration.version}"
+    lines = [f"{header} {{"]
+    if declaration.owner is not None:
+        lines.append(f'  owner: "{declaration.owner}"')
+    if declaration.contact is not None:
+        lines.append(f'  contact: "{declaration.contact}"')
+    lines.append("}")
+    return lines
 
 
 def _render_index(declaration: IndexDecl) -> list[str]:
@@ -509,6 +584,8 @@ def _render_api_operation(operation: ApiOperation) -> list[str]:
     if operation.request is not None:
         projection, version = operation.request
         lines.append(f"  request: {projection} @ {version}")
+    if operation.mapping_selection is not None:
+        lines.append(f"  mapping: {json.dumps(operation.mapping_selection)}")
     lines.append("  responses {")
     for response in operation.responses:
         lines.append(_render_api_response(response))
@@ -633,6 +710,8 @@ def _render_annotation_literal(annotation: Annotation) -> str:
         return "@key"
     if isinstance(annotation, AnnPii):
         return "@pii"
+    if isinstance(annotation, AnnUnique):
+        return "@unique"
     if isinstance(annotation, AnnClassification):
         return f'@classification("{annotation.level}")'
     if isinstance(annotation, AnnDeprecated):

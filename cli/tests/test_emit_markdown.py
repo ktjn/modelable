@@ -434,3 +434,66 @@ domain orders {
     assert "| tenantId | uuid | yes | — | @key |" in md
     assert "| orderId | uuid | yes | — | @key |" in md
     assert md.index("| tenantId |") < md.index("| orderId |")
+
+
+def test_emit_projection_field_type_column_shows_qualified_enum(tmp_path):
+    """A projection's field table must render each field's resolved type
+    (dropped entirely before this slice), including a qualified enum
+    reference's name@version identity (T16)."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  semantic OrderStatus @ 1 (additive): enum(pending, active, done)
+  entity Order @ 1 (additive) { @key orderId: uuid status: OrderStatus @ 1 }
+  projection OrderView @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    status <- o.status
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_markdown(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "orders.OrderView@1")
+
+    assert "| Field | Type | Lineage | Annotations | Classification |" in art.content
+    assert "| status | OrderStatus@1 |" in art.content
+    assert "| orderId | uuid |" in art.content
+
+
+def test_markdown_ownership_declaration_overrides_domain_default(tmp_path):
+    """An `ownership` declaration (T03, D7) overriding a model/projection's
+    owner/contact is reflected in markdown instead of the domain default
+    (T16)."""
+    mdl = tmp_path / "test.mdl"
+    mdl.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  contact: "orders-team@example.com"
+  entity Order @ 1 (additive) { @key orderId: uuid }
+  projection OrderView @ 1 from orders.Order @ 1 as o { orderId <- o.orderId }
+  ownership Order @ 1 {
+    owner: "fulfillment-team"
+    contact: "fulfillment-team@example.com"
+  }
+  ownership OrderView @ 1 {
+    owner: "analytics-team"
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_markdown(workspace, tmp_path / "out")
+
+    model_art = next(a for a in artifacts if a.ref == "orders.Order@1")
+    assert "**Owner:** fulfillment-team" in model_art.content
+    assert "**Contact:** fulfillment-team@example.com" in model_art.content
+
+    proj_art = next(a for a in artifacts if a.ref == "orders.OrderView@1")
+    assert "**Owner:** analytics-team" in proj_art.content
+    assert "**Contact:** orders-team@example.com" in proj_art.content

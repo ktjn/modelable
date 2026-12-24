@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import keyword
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from modelable.parser.ir import (
 )
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import latest_semantic_type_declarations, resolve_named_declaration
 
 
@@ -92,6 +94,10 @@ def _emit_model(
     type_name = _stable_type_name(domain.name, model_name, version.version)
     nested_definitions: dict[str, list[str]] = {}
     imports: set[str] = set()
+    # A mapping's `using` option (C06/C07, T10) takes priority over the
+    # legacy `@wire(json: ...)` encoding hint for a wide integer field's
+    # wire codec choice.
+    effective_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
     field_specs = _field_specs_from_model_fields(
         version.fields,
         owner_type=type_name,
@@ -102,6 +108,7 @@ def _emit_model(
         named_shapes=named_shapes,
         mdl=mdl,
         current_domain=domain.name,
+        effective_options=effective_options,
     )
 
     lines = _header_lines(imports)
@@ -336,9 +343,10 @@ def _shape_wire_codec(
     mdl: MdlFile,
     current_domain: str,
     wire_targets: Any = None,
+    using: str | None = None,
 ) -> object:
     json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
     if shape.kind == "primitive":
         kind = shape.ref or "string"
         if kind in {"i64", "u64", "i128", "u128"} and encoding != "number":
@@ -518,6 +526,7 @@ def _field_specs_from_model_fields(
     named_shapes: dict[str, TypeShape],
     mdl: MdlFile,
     current_domain: str,
+    effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
 ) -> list[Any]:
     specs: list[Any] = []
     for index, field in enumerate(fields):
@@ -535,6 +544,7 @@ def _field_specs_from_model_fields(
             mdl=mdl,
             current_domain=current_domain,
         )
+        using = (effective_options or {}).get(field.name, ({}, {}))[0].get("using")
         codec = _shape_wire_codec(
             shape,
             owner_type=owner_type,
@@ -544,6 +554,7 @@ def _field_specs_from_model_fields(
             mdl=mdl,
             current_domain=current_domain,
             wire_targets=field.wire_targets(),
+            using=using,
         )
         default_none = shape.optional or shape.nullable
         specs.append((index, field.name, annotation, default_none, shape.optional, shape.nullable, codec))

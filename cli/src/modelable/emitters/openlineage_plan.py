@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import cast
 
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
-from modelable.identity import parse_semantic_path
+from modelable.identity import parse_declaration_id, parse_semantic_path
 from modelable.planner.protocol import validate_plan
 
 PRODUCER = "https://github.com/ktjn/modelable"
@@ -45,7 +45,7 @@ def emit_openlineage_plan(plan: object, out_dir: Path) -> EmittedArtifact:
         fields=[_output_field(cast(dict[str, object], field)) for field in fields],
     )
     facets = cast(dict[str, object], output_dataset["facets"])
-    facets["columnLineage"] = _column_lineage(fields, datasets_by_ref)
+    facets["columnLineage"] = _column_lineage(fields)
     event = {
         "eventType": "COMPLETE",
         "eventTime": "1970-01-01T00:00:00.000Z",
@@ -155,15 +155,13 @@ def _type_name(field_type: object) -> str:
     return kind
 
 
-def _column_lineage(fields: list[object], datasets_by_ref: dict[str, dict[str, object]]) -> dict[str, object]:
+def _column_lineage(fields: list[object]) -> dict[str, object]:
     lineage_fields: dict[str, object] = {}
     for value in fields:
         field = cast(dict[str, object], value)
         lineage = cast(list[object], field["lineage"])
         input_fields = [
-            input_field
-            for source in lineage
-            if (input_field := _lineage_input(cast(str, source), datasets_by_ref)) is not None
+            input_field for source in lineage if (input_field := _lineage_input(cast(str, source))) is not None
         ]
         entry: dict[str, object] = {"inputFields": input_fields}
         if field["kind"] == "computed":
@@ -177,17 +175,22 @@ def _column_lineage(fields: list[object], datasets_by_ref: dict[str, dict[str, o
     }
 
 
-def _lineage_input(source: str, datasets_by_ref: dict[str, dict[str, object]]) -> dict[str, str] | None:
+def _lineage_input(source: str) -> dict[str, str] | None:
+    """Build an OpenLineage column-lineage reference directly from a plan
+    field's canonical semantic path (T02's transitively-resolved ultimate
+    source), independent of whether that declaration is one of this plan's
+    own direct source/join relations -- a chained projection's upstream
+    dataset is often several hops beyond its own immediate relations (T18)."""
     try:
         parsed = parse_semantic_path(source)
     except ValueError:
         return None
-    source_ref = parsed.declaration
-    if source_ref not in datasets_by_ref:
+    try:
+        domain, name, version = parse_declaration_id(parsed.declaration)
+    except ValueError:
         return None
-    dataset = datasets_by_ref[source_ref]
     return {
-        "namespace": cast(str, dataset["namespace"]),
-        "name": cast(str, dataset["name"]),
+        "namespace": f"modelable://{domain}",
+        "name": f"{domain}.{name}.v{version}",
         "field": ".".join(parsed.segments),
     }

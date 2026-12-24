@@ -15,8 +15,17 @@ console = Console()
 
 
 def load_workspace_or_exit(
-    path: Path, *, source_adapter: SourceAdapter | None = None, output_console: Console | None = None
+    path: Path,
+    *,
+    source_adapter: SourceAdapter | None = None,
+    output_console: Console | None = None,
+    quiet: bool = False,
 ) -> Any:
+    """Load a workspace, printing diagnostics to ``output_console``.
+
+    ``quiet`` suppresses warning (not error) text, for callers whose stdout is a
+    machine-readable payload (e.g. ``--format json``) that warning text would corrupt.
+    """
     output = output_console or console
     try:
         workspace = source_adapter.load(path) if source_adapter is not None else load_workspace(path)
@@ -32,8 +41,9 @@ def load_workspace_or_exit(
             output.print(f"[red]ERROR[/red] {render_diagnostic(diagnostic)}", soft_wrap=True)
         sys.exit(1)
 
-    for diagnostic in workspace.warnings:
-        output.print(f"[yellow]WARNING[/yellow] {render_diagnostic(diagnostic)}", soft_wrap=True)
+    if not quiet:
+        for diagnostic in workspace.warnings:
+            output.print(f"[yellow]WARNING[/yellow] {render_diagnostic(diagnostic)}", soft_wrap=True)
 
     return workspace
 

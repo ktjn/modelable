@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=./schema.json
+# Twenty-first slice of the Modelable 3.0 targets track (T26), bound
+# after T25. Bound to the requester-approved D8 direction in
+# ../modelable-3.0-design.md. Found a real, confirmed gap:
+# emitters/targets.py's emit_plan_target passed a caller-supplied plan
+# document straight through to a registered (third-party) custom
+# plan-target emitter with zero validation -- a malformed or
+# schema-incompatible document would reach arbitrary extension code
+# unvalidated, unlike every built-in plan emitter (which validates its
+# own input as its first step) and unlike extension_host.py's
+# WasmExtensionHost.execute (which already validates the plan's
+# $schema before any WASM module ever runs).
+system: {id: modelable-3.0-t26-slice, version: "0.1", status: draft}
+capabilities:
+  - id: plan-target-schema-admission
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.targets.emit_plan_target now validates a plan document
+      via planner.protocol.validate_plan before dispatching to a
+      registered custom plan-target emitter, raising a located ValueError
+      naming the target before the extension's own callable ever runs.
+      Built-in targets are unaffected (each already validates internally
+      as its own first step, so this is an additive guarantee for them,
+      not a behavior change). Confirmed, not reimplemented, that
+      extension_host.py's WasmExtensionHost.execute already performs the
+      equivalent check before invoking a WASM module -- this slice closes
+      the identical gap for the native-Python registered-plan-target path.
+    preconditions: [a plan target registered via register_plan_target, invoked with a malformed or schema-incompatible plan document]
+    postconditions:
+      - A registered plan target's own emitter callable is never invoked with a plan document that fails planner.protocol.validate_plan.
+      - The rejection error names the offending target and occurs before any extension code runs, never silently reaching it.
+      - A valid modelable.plan/v0 or modelable.plan/v1 document is dispatched unchanged, preserving legacy protocol fixtures.
+    invariants:
+      - Built-in plan-target dispatch (json-schema, markdown, typescript, ...) is unmodified; each already validates its own input internally.
+      - _confine_artifact's output-path confinement is unmodified.
+      - extension_host.py's WASM admission (authorize_extension, validate_extension_plan_version, plan $schema check) is unmodified.
+    failure_modes: [ValueError]
+components:
+  - id: plan-target-schema-admission-unit
+    version: "0.1"
+    status: specified
+    description: T26 plan-target schema-admission slice ahead of 3.0 G0 implementation.
+    provides: [plan-target-schema-admission]
+    source_paths:
+      - cli/src/modelable/emitters/targets.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_codegen_targets.py
+      - cli/tests/test_extension_host.py
+      - cli/tests/test_extension_capabilities.py
+      - cli/tests/test_p2_boundaries_perf_and_cleanup.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory plan-document validation reusing an already-reviewed validator (planner.protocol.validate_plan); no new I/O, concurrency, or trust-boundary primitive."
+requirements:
+  - id: MOD-30-T26-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-target-schema-admission
+    category: functional
+    criteria:
+      - "A registered plan target's emitter callable is never invoked with a plan document that fails schema validation."
+      - "A valid legacy (modelable.plan/v0) or current (modelable.plan/v1) plan document continues to dispatch unchanged."
+  - id: MOD-30-T26-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t26-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory validation reusing an already-reviewed validator; add requirements and evidence for any that do."
+risks: []
+evidence: []

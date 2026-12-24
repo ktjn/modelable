@@ -70,7 +70,9 @@ def emit_markdown_projection_plan(
             f"| {_string(join, 'model')} | {_version_label(_mapping(join, 'version'))} | "
             f"{_string(join, 'alias')} (join on `{_string(join, 'on')}`) |"
         )
-    lines.extend(["", "## Fields", "", "| Field | Lineage | Annotations | Classification |", "|---|---|---|---|"])
+    lines.extend(
+        ["", "## Fields", "", "| Field | Type | Lineage | Annotations | Classification |", "|---|---|---|---|---|"]
+    )
     for field_value in _list(document, "fields"):
         field = _mapping_value(field_value, "field")
         kind = _string(field, "kind")
@@ -79,10 +81,11 @@ def emit_markdown_projection_plan(
         else:
             expression = _string(field, "expression").replace("|", "\\|")
             lineage = f"computed: `{expression}`"
+        field_type = _type_to_markdown(field.get("type"))
         annotations = _format_annotations(field.get("annotations"))
         classification = field.get("classification")
         classification_text = classification if isinstance(classification, str) else "—"
-        lines.append(f"| {_string(field, 'name')} | {lineage} | {annotations} | {classification_text} |")
+        lines.append(f"| {_string(field, 'name')} | {field_type} | {lineage} | {annotations} | {classification_text} |")
     lines.append("")
     text = "\n".join(lines)
     artifact_id = f"{domain}.{projection}.v{version}"
@@ -94,6 +97,64 @@ def emit_markdown_projection_plan(
         content=text,
         content_hash=compute_content_hash(text),
     )
+
+
+_PRIMITIVE_KINDS = {
+    "string",
+    "int",
+    "float",
+    "bool",
+    "date",
+    "time",
+    "timestamp",
+    "uuid",
+    "duration",
+    "binary",
+    "json",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "u128",
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "i128",
+}
+
+
+def _type_to_markdown(value: object) -> str:
+    if not isinstance(value, dict):
+        return "unknown"
+    kind = value.get("kind")
+    if kind in _PRIMITIVE_KINDS:
+        if kind == "uuid" and value.get("version") == 7:
+            return "uuid(7)"
+        return str(kind)
+    if kind == "decimal":
+        return f"decimal({value.get('precision')},{value.get('scale')})"
+    if kind == "fixed_binary":
+        return f"fixed_binary({value.get('size')})"
+    if kind == "array":
+        return f"array<{_type_to_markdown(value.get('item'))}>"
+    if kind == "map":
+        return f"map<{_type_to_markdown(value.get('key'))},{_type_to_markdown(value.get('value'))}>"
+    if kind == "ref":
+        return f"ref<{value.get('target')}>"
+    if kind == "enum":
+        values = value.get("values")
+        return f"enum({', '.join(values)})" if isinstance(values, list) else "enum"
+    if kind == "enum_ref":
+        return f"{value.get('name')}@{value.get('version')}"
+    if kind == "named":
+        name = value.get("name")
+        return str(name) if isinstance(name, str) else "unknown"
+    if kind == "object":
+        return "object"
+    if kind == "union":
+        return "union"
+    return "unknown"
 
 
 def _format_annotations(value: object) -> str:

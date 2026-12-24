@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=./schema.json
+# Eleventh implementable slice of the Modelable 3.0 roadmap (C11). Bound to
+# the requester-approved D5 direction in ../modelable-3.0-design.md. Adds the
+# explicit append-only identity-link record format specified in the G0
+# review resolutions and a resolver fallback that redirects a retired 2.x
+# identity to its migrated 3.0 identity. Most of "cannot reassign registry
+# IDs or silently rewrite history" is already enforced by existing,
+# pre-3.0 code (registry/ids.py orphan preservation,
+# registry/snapshot.py's _reject_mutable_identity_replacements) -- this
+# slice adds regression tests proving that under the migration scenario
+# rather than re-implementing it.
+system: {id: modelable-3.0-c11-slice, version: "0.1", status: draft}
+capabilities:
+  - id: migration-identity-links
+    version: "0.1"
+    status: specified
+    description: >-
+      An append-only identity-links.json records explicit redirects from a
+      retired 2.x declaration identity to its migrated 3.0 identity.
+      resolve_declaration_with_migration_links resolves a reference directly
+      first, then through a matching link, raising LookupError for an
+      unlinked unknown reference rather than substituting any declaration.
+      Migrating the same declaration twice with a different record is
+      rejected. A hash-pinned reference whose content no longer matches is
+      rejected (existing resolve_declaration VersionPinned behavior,
+      unaffected by this addition). Renaming a registry:true semantic type
+      preserves its old allocated id as a reserved orphan and allocates the
+      renamed declaration independently (existing registry/ids.py
+      allow_orphaned behavior, confirmed under this scenario).
+    preconditions: [a local identity-links.json file and the current merged MdlFile]
+    postconditions:
+      - A reference to a retired 2.x identity with a recorded link resolves to the migrated declaration.
+      - A reference with no matching link and no direct match raises LookupError, never substituting a different declaration.
+      - Appending an identical repeated link is a no-op; appending a diverging link for the same from-identity raises IdentityLinkError.
+      - A reference that was never migrated resolves exactly as resolve_declaration would, unaffected by any unrelated links.
+    invariants:
+      - A link never itself allocates or reassigns a registry id or declaration identity; it only redirects a lookup.
+      - Existing hash-pin mismatch rejection and registry-id orphan preservation are unmodified by this slice.
+    failure_modes: [LookupError, IdentityLinkError]
+components:
+  - id: migration-identity-links-unit
+    version: "0.1"
+    status: specified
+    description: C11 identity-link record/resolution slice ahead of 3.0 G0 implementation.
+    provides: [migration-identity-links]
+    source_paths:
+      - cli/src/modelable/registry/identity_links.py
+      - cli/src/modelable/registry/resolver.py
+      - cli/scripts/build_browser_wheel.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_registry_offline.py
+      - cli/tests/test_registry_ids.py
+      - cli/tests/test_registry_snapshot.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure local file read/append and in-memory lookup; the append-only write uses the same atomic temp-file-then-rename pattern already used elsewhere (registry/ids.py), with no concurrent-writer scenario introduced here."
+requirements:
+  - id: MOD-30-C11-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-identity-links
+    category: functional
+    criteria:
+      - A retired 2.x identity with a recorded link resolves to its migrated declaration through resolve_declaration_with_migration_links, offline (no network).
+      - An unlinked unknown reference raises LookupError rather than resolving to any declaration; an unrelated link never affects resolution of a reference that was never migrated.
+  - id: MOD-30-C11-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-identity-links
+    category: semantic
+    criteria:
+      - Appending an identical repeated identity link is a no-op; appending a diverging link for the same from-identity is rejected with IdentityLinkError, never silently overwriting the earlier record.
+      - A hash-pinned reference whose content_hash no longer matches the resolved declaration is rejected (existing resolve_declaration behavior, confirmed with a dedicated regression test).
+  - id: MOD-30-C11-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-identity-links
+    kind: non-functional
+    category: resilience
+    criteria:
+      - Renaming a registry:true semantic type preserves its previously allocated id as a reserved, never-reused orphan, and the renamed declaration receives its own independently allocated id (existing registry/ids.py allow_orphaned behavior, confirmed under this migration scenario with a new test).
+  - id: MOD-30-C11-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c11-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure local file read/append; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: identity links only redirect exact/pinned version references today (a link names one exact migrated version); range/min selectors are not redirected. Nothing yet writes identity-links.json automatically during a real migration flow (that lands with the future modelable migrate --apply, M01-M06) -- this slice provides the record format and resolution, not the writer."
+risks:
+  - id: c11-verification-category-gap
+    target: modelable-3.0-c11-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C11-04]
+    waives: verification-category
+    expires: verification
+evidence: []

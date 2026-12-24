@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=./schema.json
+# Fourteenth slice of the Modelable 3.0 targets track (T19), bound
+# after T18. Bound to the requester-approved D7 direction in
+# ../modelable-3.0-design.md. Like T15-T17, this row depends on T02/T03
+# rather than the `mapping` system. Found the same ownership-resolution
+# gap as T15-T17: odcs.py's model contract and odcs_plan.py's projection
+# contract both used the domain-level owner/contact default directly
+# instead of T03's resolve_effective_ownership.
+system: {id: modelable-3.0-t19-slice, version: "0.1", status: draft}
+capabilities:
+  - id: odcs-ownership-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.odcs and emitters.odcs_plan now resolve each
+      model/projection contract's own owner/contact through
+      governance.checker.resolve_effective_ownership (T03) instead of
+      always the domain default, mirroring T15-T17's dbt/markdown/
+      openmetadata fix. `_base_custom_properties` no longer reads
+      `domain.owner`/`domain.contact` directly; it takes the resolved
+      owner/contact as explicit keyword arguments.
+    preconditions: [a model/projection with an ownership declaration overriding the domain default]
+    postconditions:
+      - A model or projection's ODCS contract customProperties (modelableOwner/modelableContact) reflect its effective ownership (T03), not the domain default, when an `ownership` declaration overrides it.
+      - A contract with no applicable ownership override is unaffected, exactly as before this slice.
+      - An ownership edit changes only exported metadata (customProperties); the contract's schema properties, types and the declaration's semantic signature are unaffected.
+    invariants:
+      - Field-level @owner annotation resolution (registry.resolver.annotation_owner) remains entirely independent of contract-level ownership.
+      - Quality/classification/PII metadata resolution (already correct) is unmodified.
+    failure_modes: [OwnershipConflictError]
+components:
+  - id: odcs-ownership-resolution-unit
+    version: "0.1"
+    status: specified
+    description: T19 odcs ownership-resolution slice ahead of 3.0 G0 implementation.
+    provides: [odcs-ownership-resolution]
+    source_paths:
+      - cli/src/modelable/emitters/odcs.py
+      - cli/src/modelable/emitters/odcs_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_odcs.py
+      - cli/tests/test_emit_odcs_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration resolution reusing an already-reviewed resolver (resolve_effective_ownership); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T19-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: odcs-ownership-resolution
+    category: functional
+    criteria:
+      - "An `ownership` declaration overriding a model/projection's owner/contact is reflected in ODCS customProperties, taking priority over the domain default."
+      - "The declaration's semantic signature is unaffected by an ownership edit."
+  - id: MOD-30-T19-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t19-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks: []
+evidence: []

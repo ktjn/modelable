@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=./schema.json
+# Second "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T07), bound after T06. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Resolves the model-emission
+# path of the typescript target's wide-integer string-vs-number choice
+# through the mapping system's `using` option, taking priority over the
+# legacy `@wire(json: ...)` hint and the global typescript_legacy_numbers
+# switch. Removing that legacy switch itself is an explicit later step,
+# not this slice.
+system: {id: modelable-3.0-t07-slice, version: "0.1", status: draft}
+capabilities:
+  - id: typescript-mapping-aware-numeric-choice
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.typescript._emit_model resolves each field's effective
+      `using` option through registry.mapping_resolver.explain_target_mapping
+      (target "json") and passes it into _type_to_ts, which now prioritizes
+      an explicit `using` over the legacy @wire(json: ...) encoding hint and
+      the global typescript_legacy_numbers/use_legacy_numeric_json switch
+      for a wide integer field's string-vs-number choice. A field with no
+      mapping override is unaffected by this slice. The decimal value
+      family has no registered `using` vocabulary yet, so DecimalType's
+      choice remains controlled solely by the existing wire hint/legacy
+      flag.
+    preconditions: [a model version with a wide-integer (u64/u128/i64/i128) field, optionally overridden by a mapping's `using` for target json]
+    postconditions:
+      - "A wide-integer field with a mapping `using: number`/`using: string` override emits that TypeScript type, regardless of the global legacy-numeric flag or an existing @wire(json:...) hint."
+      - A sibling wide-integer field with no override is unaffected by another field's override.
+      - A workspace with no applicable mapping behaves exactly as before this slice (wire hint, then legacy flag, then default string).
+    invariants:
+      - DecimalType's string-vs-number choice is unmodified by this slice; no `using` vocabulary exists for the decimal family yet.
+      - The plan-based projection path (typescript_plan.py) is unmodified; same gap as T06's json-schema plan path.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: typescript-mapping-aware-numeric-choice-unit
+    version: "0.1"
+    status: specified
+    description: T07 typescript mapping-aware numeric-choice slice ahead of 3.0 G0 implementation.
+    provides: [typescript-mapping-aware-numeric-choice]
+    source_paths:
+      - cli/src/modelable/emitters/typescript.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_typescript.py
+      - cli/tests/test_semantic_json_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field-option resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T07-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: typescript-mapping-aware-numeric-choice
+    category: functional
+    criteria:
+      - "A wide-integer field's mapping `using` override selects its TypeScript type, taking priority over both the global typescript_legacy_numbers flag and an existing @wire(json:...) encoding hint."
+      - A sibling field without an override keeps its prior (wire-hint/legacy-flag/default) behavior, unaffected by another field's override.
+  - id: MOD-30-T07-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t07-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved follow-up, not this slice: removing the legacy use_legacy_numeric_json/typescript_legacy_numbers switch is a later step, gated on mapping coverage across every numeric-choice call site (this slice covers wide integers in the direct model-emission path only)."
+      - "Record as an explicit, unresolved gap: the decimal value family has no registered `using` vocabulary in registry.mapping_resolver, so DecimalType's string-vs-number choice is not yet mapping-aware. The plan-based projection path (typescript_plan.py) is unaffected, for the same reason as T06's json-schema plan-path gap."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t07-legacy-switch-not-removed
+    target: modelable-3.0-t07-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T07-02]
+    waives: verification-category
+    expires: verification
+evidence: []

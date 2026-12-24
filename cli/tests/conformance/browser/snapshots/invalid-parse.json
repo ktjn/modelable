@@ -7,7 +7,7 @@
         "end_column": null,
         "end_line": null,
         "line": 5,
-        "message": "Unexpected token Token('$END', '') at line 5, column 22.\nExpected one of: \n\t* ACCESS\n\t* ADAPTER\n\t* CARDINALITY\n\t* CONSTRAINT\n\t* CONTACT\n\t* DESCRIPTION\n\t* EQUAL\n\t* IDENT\n\t* INDEX\n\t* KEY\n\t* LEFT\n\t* LPAR\n\t* METHOD\n\t* MODEL\n\t* NAME\n\t* NAMES\n\t* NUMBERS\n\t* OPERATION\n\t* OWNER\n\t* PATH\n\t* QMARK\n\t* RBRACE\n\t* REQUEST\n\t* RESERVED\n\t* RESPONSES\n\t* SORT\n\t* TABLE\n\t* UNIQUE\n\t* VALUE\n\t* __ANON_1\n\t* __ANON_10\n\t* __ANON_11\n\t* __ANON_2\n\t* __ANON_3\n\t* __ANON_4\n\t* __ANON_5\n\t* __ANON_6\n\t* __ANON_7\n\t* __ANON_8\n\t* __ANON_9\n@key customerId: uuid\n                     ^",
+        "message": "Unexpected token Token('$END', '') at line 5, column 22.\nExpected one of: \n\t* ACCESS\n\t* ADAPTER\n\t* CARDINALITY\n\t* CONSTRAINT\n\t* CONTACT\n\t* DESCRIPTION\n\t* EQUAL\n\t* IDENT\n\t* INDEX\n\t* KEY\n\t* LEFT\n\t* LPAR\n\t* METHOD\n\t* MODEL\n\t* NAME\n\t* NAMES\n\t* NUMBERS\n\t* OPERATION\n\t* OWNER\n\t* PATH\n\t* QMARK\n\t* RBRACE\n\t* REQUEST\n\t* RESERVED\n\t* RESPONSES\n\t* SORT\n\t* TABLE\n\t* UNIQUE\n\t* VALUE\n\t* __ANON_0\n\t* __ANON_10\n\t* __ANON_11\n\t* __ANON_12\n\t* __ANON_2\n\t* __ANON_3\n\t* __ANON_4\n\t* __ANON_5\n\t* __ANON_6\n\t* __ANON_7\n\t* __ANON_8\n\t* __ANON_9\n@key customerId: uuid\n                     ^",
         "severity": "error",
         "uri": "fixture:///invalid-parse.mdl"
       }

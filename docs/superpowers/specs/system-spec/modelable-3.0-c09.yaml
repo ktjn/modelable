@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=./schema.json
+# Ninth implementable slice of the Modelable 3.0 roadmap (C09). Bound to the
+# requester-approved D3 direction in ../modelable-3.0-design.md. Fixes a
+# pre-existing, continuous-gate-violating bug (not 3.0-gated): a model field's
+# @wire(rust.type: ...) override to an unsigned or narrower Rust integer type
+# could silently lose negative values with no diagnostic. Scoped to a field's
+# own unsized `int` type (the only kind rust.type accepts on a field);
+# semantic-type-declaration-level rust.type and projection-field direct
+# mappings are explicit, stated gaps (no constraint storage / no constraint
+# inheritance exists for those yet).
+system: {id: modelable-3.0-c09-slice, version: "0.1", status: draft}
+capabilities:
+  - id: rust-integer-representation-losslessness
+    version: "0.1"
+    status: specified
+    description: >-
+      A model field's @wire(rust.type: ...) override to an unsigned or
+      signed-but-narrower Rust integer type is rejected unless an explicit
+      constraint { min, max } on the same field proves its declared domain
+      fits entirely inside the target type's range. Never infers a narrower
+      domain from the target type itself -- only an explicit constraint is
+      evidence. A field with no constraint defaults to the full signed 64-bit
+      domain, since that is what every unhinted Rust mapping already assumes
+      for unsized `int`.
+    preconditions: ["a model field of unsized int type carrying @wire(rust.type: ...)"]
+    postconditions:
+      - An unconstrained int field overridden to any unsigned Rust type (u8/u16/u32/u64/u128) is rejected, naming the type and the field's actual domain.
+      - A field constrained to a range that fits entirely inside the target type's range is accepted.
+      - A field constrained to a range that only partially fits (e.g. max exceeds the target's max) is still rejected; narrowing in the right direction is not sufficient evidence by itself.
+      - A field whose own type is not unsized int (e.g. a temporal type, which also accepts rust.type) is unaffected by this check.
+    invariants:
+      - No narrower domain is ever inferred from the chosen target type; only an explicit constraint on the field counts as evidence.
+      - Existing rust.type safety/applicability validation (injection safety, which field kinds accept the hint) is unchanged; this is an additional, separate check.
+    failure_modes: [ValueError]
+components:
+  - id: rust-integer-representation-losslessness-unit
+    version: "0.1"
+    status: specified
+    description: C09 representation-losslessness slice ahead of 3.0 G0 implementation; also a continuous-gate bug fix independent of the 3.0 gate.
+    provides: [rust-integer-representation-losslessness]
+    source_paths:
+      - cli/src/modelable/validation/semantic.py
+      - samples/mvp/customer.mdl
+      - docs/superpowers/specs/modelable-3.0-design.md
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_semantic.py
+      - cli/tests/test_semantic_type_resolution.py
+      - cli/tests/test_semantic_json_wire.py
+      - cli/tests/test_samples.py
+      - cli/tests/test_cli_impact.py
+      - cli/tests/test_p0_security_and_parser_fixes.py
+      - cli/tests/test_registry_snapshot.py
+    formal_assessment:
+      applies: false
+      rationale: "A pure bounds comparison over already-parsed IR; no concurrency or persisted state."
+requirements:
+  - id: MOD-30-C09-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rust-integer-representation-losslessness
+    category: functional
+    criteria:
+      - "Reproduce the documented mismatch: an unconstrained int field with @wire(rust.type: \"u64\") is rejected, naming the field, the target type and the field's declared [-2^63, 2^63-1] domain."
+      - "A field constrained with constraint { min: 0 } (or a narrower range fitting the target) is accepted for that same override."
+  - id: MOD-30-C09-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rust-integer-representation-losslessness
+    category: semantic
+    criteria:
+      - A constrained range that only partially fits the target type (narrows in the right direction but still exceeds the target's bound) is still rejected, not accepted on partial evidence.
+      - A signed narrowing override (e.g. to i8) without a matching constraint is rejected the same way as an unsigned one; the check is not unsigned-only.
+      - A non-int field (e.g. temporal) carrying rust.type is unaffected.
+  - id: MOD-30-C09-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c09-slice
+    category: functional
+    criteria:
+      - "samples/mvp/customer.mdl no longer exhibits the documented loyaltyPoints/u64 mismatch, and the full repository test suite (including the markdown-target capability check that a constrained field would have broken) passes unchanged."
+  - id: MOD-30-C09-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c09-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, resilience, security and observability verification categories apply to a pure bounds check; add requirements and evidence for any that do."
+      - "Record as explicit follow-ups: semantic-type-declaration-level rust.type (no constraint storage exists at that level) and a projection's direct-mapped field (no constraint inheritance from the source model field exists yet) are not covered by this check; verifying alias chains and nested (array/map/object/union) uses, mentioned in the roadmap row, is deferred with them."
+risks:
+  - id: c09-verification-category-gap
+    target: modelable-3.0-c09-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C09-04]
+    waives: verification-category
+    expires: verification
+evidence: []

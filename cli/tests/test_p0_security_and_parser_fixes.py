@@ -123,7 +123,7 @@ domain inv {
   entity Item @ 1 (additive) {
     @key id: uuid
     @wire(rust.type: "u64")
-    count: int
+    count: int constraint { min: 0 }
   }
 }
 """,

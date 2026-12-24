@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=./schema.json
+# Sixteenth slice of the Modelable 3.0 targets track (T21), bound after
+# T20. Bound to the requester-approved D5 direction in
+# ../modelable-3.0-design.md. The largest slice in the targets track so
+# far: replaces emitters/protobuf.py's positional field numbering with
+# the already-built-but-unwired C12 allocator (registry/protobuf_numbers.py),
+# mirroring the full breadth of registry/enum_numbers.py's existing
+# wiring through operations/compilation.py, the CLI, and
+# migration_manifest.py.
+#
+# Two independent review passes ran against this slice before it was
+# considered complete. The first found a severe bug: the allocation is
+# keyed by a declaration's LATEST version state, but emit_protobuf
+# renders one .proto per declared version in history -- rendering an
+# older, still-emitted version with the latest/global view produced
+# invalid .proto output (a field both declared live and listed
+# `reserved`) and wrong numbers for renamed fields in their
+# still-current-named version. Fixed by adding a per-version
+# name-to-number resolution (ProtobufFieldAllocation.by_version /
+# numbers_for_version) and a per-version reservation filter
+# (_version_reservations). A second, independent review pass confirmed
+# the fix with a direct 3-version edge case before this slice was
+# accepted.
+system: {id: modelable-3.0-t21-slice, version: "0.1", status: draft}
+capabilities:
+  - id: protobuf-durable-field-numbering
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.protobuf/protobuf_plan/grpc resolve each field's Protobuf
+      number from the persisted registry.protobuf_numbers allocation
+      ledger instead of positional declaration order, scoped to the
+      sql-free, non-replicated field identity (rename-aware, reorder-
+      stable, removal-reserving) C12 already built and tested. Crucially,
+      resolution is per *rendered version*, not per declaration: a field
+      retired or renamed in a later version renders correctly under its
+      own name/number in every older version still emitted, and the
+      allocator's globally-retired identities are filtered per version so
+      a still-live field in an older version is never also listed
+      `reserved` in that same message.
+
+      operations.compilation.CompilationRequest gained
+      protobuf_numbers_path (default protobuf-numbers.lock), with the
+      full staging/locking/promotion/preview-layout wiring mirroring
+      enum_numbers_path. Deliberately scoped allocation/write to
+      `request.target in ("protobuf", "grpc")` only (unlike enum_numbers,
+      which runs unconditionally for every target) -- discovered during
+      implementation that running the allocator unconditionally broke an
+      unrelated existing test compiling to json-schema, whose fixture's
+      field-removal history is incompatible with protobuf's stricter
+      reuse-rejection rules but has nothing to do with protobuf at all.
+
+      commands/compile.py and commands/migrate.py gained a
+      --protobuf-numbers CLI flag mirroring --enum-numbers's default-path
+      resolution. migration_manifest.py gained protobuf_numbers_path
+      threading and fixed a pre-existing conflation: the manifest's
+      `protobuf_assignments` field was previously read from the ENUM
+      ledger (mislabeled); it now reads from the dedicated protobuf
+      ledger. scripts/build_browser_wheel.py's curated include allowlist
+      gained registry/protobuf_numbers.py, which was missing and would
+      have silently broken the browser wheel's protobuf support (no
+      existing test imports/exercises the built wheel's protobuf path).
+    preconditions: [a model/projection compiled to the protobuf or grpc target, with field reordering, retirement, or renaming across its version history]
+    postconditions:
+      - A field's Protobuf number is durable across reordering, survives an unrelated field retirement, and never reuses a previously-retired number/name.
+      - Every still-emitted historical version of a declaration renders its own fields under its own names/numbers, independent of what a later version has since renamed or retired.
+      - A version where a field is still live never lists that field's name/number in its own `reserved` statement, even if a later version has retired it.
+      - Reintroducing a removed field name, or a field disappearing before any ledger existed with no `reserved protobuf {}` evidence, fails compilation before the lock file is updated -- the prior ledger state is left untouched.
+      - Compiling an unrelated target (e.g. json-schema) never allocates, writes, or validates against the protobuf field-number ledger, regardless of that workspace's field-removal history.
+      - registry/enum_numbers.py's own allocation (Protobuf enum values, Rust enum discriminants) is completely unmodified and unaffected.
+    invariants:
+      - The lock (RegistryIdLock) for protobuf_numbers_path is still acquired unconditionally for every compile (harmless when unused), only allocation/write/pass-through are target-scoped.
+      - registry.snapshot.py's own "protobuf_enums" package-snapshot verification (a separate, already-complete feature about enum VALUES, not message fields) is untouched.
+      - The .proto manifest/fingerprint functions (_manifest_json, _schema_fingerprint) are unmodified; they consume only the already-correctly-numbered field list, never re-deriving numbers themselves.
+    failure_modes: [ProtobufFieldNumberConflictError, MissingFieldNumberEvidenceError, CompilationError]
+components:
+  - id: protobuf-durable-field-numbering-unit
+    version: "0.1"
+    status: specified
+    description: T21 protobuf durable field-numbering slice ahead of 3.0 G0 implementation.
+    provides: [protobuf-durable-field-numbering]
+    source_paths:
+      - cli/src/modelable/registry/protobuf_numbers.py
+      - cli/src/modelable/emitters/protobuf.py
+      - cli/src/modelable/emitters/protobuf_plan.py
+      - cli/src/modelable/emitters/grpc.py
+      - cli/src/modelable/emitters/targets.py
+      - cli/src/modelable/operations/compilation.py
+      - cli/src/modelable/commands/compile.py
+      - cli/src/modelable/commands/migrate.py
+      - cli/src/modelable/migration_manifest.py
+      - cli/scripts/build_browser_wheel.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_protobuf_field_numbers.py
+      - cli/tests/test_registry_protobuf_numbers.py
+      - cli/tests/test_emit_protobuf.py
+      - cli/tests/test_emit_protobuf_enum_numbers.py
+      - cli/tests/test_emit_grpc.py
+      - cli/tests/test_compilation_service.py
+      - cli/tests/test_registry_offline.py
+      - cli/tests/test_migration.py
+      - cli/tests/test_artifact_manifest.py
+    formal_assessment:
+      applies: false
+      rationale: "Deterministic allocation/lock-file persistence reusing an already-reviewed allocator (C12) and an already-reviewed locking mechanism (registry.ids.RegistryIdLock); no new I/O primitives or concurrency model."
+requirements:
+  - id: MOD-30-T21-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: protobuf-durable-field-numbering
+    category: functional
+    criteria:
+      - "Reordering fields preserves every field's existing Protobuf number."
+      - "Retiring a field reserves its name and number in every version that no longer declares it, without disturbing surviving fields' numbers, and without self-conflicting in a version where that field is still live."
+      - "A renamed field keeps its durable number under whatever name applies to each specific rendered version."
+      - "Reintroducing a removed field name, or an unevidenced historical removal, is rejected with a located error before any lock-file write."
+      - "Compiling to a target other than protobuf/grpc never touches the protobuf field-number ledger."
+  - id: MOD-30-T21-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t21-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: the .proto manifest/fingerprint (schema-manifest.json) only reflects an author's explicit reserved protobuf {} block, not the allocator's own computed reservations -- consistent with the rendered .proto file (source of truth for wire compatibility), but a manifest consumer diffing fingerprints across an allocator-only retirement (no author reserved block) won't see that signal in the manifest the way it would in the .proto itself."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to deterministic allocation/lock-file logic reusing already-reviewed primitives; add requirements and evidence for any that do."
+risks:
+  - id: t21-manifest-reservation-fidelity-gap
+    target: modelable-3.0-t21-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T21-02]
+    waives: verification-category
+    expires: verification
+evidence: []

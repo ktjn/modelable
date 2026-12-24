@@ -1299,3 +1299,129 @@ def test_semantic_wire_rust_type_rejects_non_int_non_temporal_underlying():
     errors = _semantic_wire_errors('@wire(rust.type: "String") semantic Label: string')
 
     assert any("only supports rust.type on unsized int and temporal" in error for error in errors)
+
+
+def _field_wire_errors(field_decl: str) -> list[str]:
+    mdl = parse_text_to_ir(f"""
+    domain events {{
+      owner: "test-team"
+      entity Item @ 1 (additive) {{
+        @key id: uuid
+        {field_decl}
+      }}
+    }}
+    """)
+    return [str(error) for error in validate(mdl)]
+
+
+def test_unconstrained_int_to_unsigned_rust_type_is_rejected_for_losing_negative_values():
+    """Reproduce the documented signed-loyaltyPoints-to-Rust-u64 mismatch (C09, D3)."""
+    errors = _field_wire_errors('@wire(rust.type: "u64") loyaltyPoints?: int')
+
+    assert any("cannot represent every value in the declared domain" in error for error in errors)
+    assert any("u64" in error for error in errors)
+
+
+def test_constrained_nonnegative_int_to_unsigned_rust_type_is_accepted():
+    assert _field_wire_errors('@wire(rust.type: "u64") loyaltyPoints?: int constraint { min: 0 }') == []
+
+
+def test_constrained_range_narrower_than_unsigned_target_is_rejected():
+    """Evidence must actually prove losslessness, not just narrow in the right direction."""
+    errors = _field_wire_errors('@wire(rust.type: "u8") big?: int constraint { min: 0, max: 1000 }')
+
+    assert any("cannot represent every value in the declared domain" in error for error in errors)
+    assert any("u8" in error for error in errors)
+
+
+def test_constrained_range_fitting_unsigned_target_is_accepted():
+    assert _field_wire_errors('@wire(rust.type: "u8") small?: int constraint { min: 0, max: 255 }') == []
+
+
+def test_signed_narrowing_rust_type_without_matching_constraint_is_rejected():
+    """Narrowing isn't only unsigned: i8 also loses most of the unconstrained int domain."""
+    errors = _field_wire_errors('@wire(rust.type: "i8") small?: int')
+
+    assert any("cannot represent every value in the declared domain" in error for error in errors)
+
+
+def test_rust_type_losslessness_check_does_not_apply_to_non_int_fields():
+    assert _field_wire_errors('@wire(rust.type: "jiff::Timestamp") when: timestamp') == []
+
+
+def test_api_operation_rejects_an_unknown_mapping_selection():
+    """An API operation's mapping selection must name an actual `mapping` declaration (T05, D7)."""
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://api.mdl",
+                text="""
+domain billing {
+  owner: "test-team"
+  entity Customer @ 1 (additive) { @key customerId: uuid }
+  projection CustomerReply @ 1 from billing.Customer @ 1 as c {
+    customerId <- c.customerId
+  }
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{customerId}"
+      mapping: "Ghost"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+""",
+            )
+        ]
+    )
+
+    assert any("unknown mapping selection" in error.message for error in workspace.errors)
+
+
+def test_api_operation_mapping_selection_resolves_across_files():
+    """The referenced `mapping` declaration can live in a different file than the API operation (C04, D7)."""
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://api.mdl",
+                text="""
+domain billing {
+  owner: "test-team"
+  entity Customer @ 1 (additive) { @key customerId: uuid }
+  projection CustomerReply @ 1 from billing.Customer @ 1 as c {
+    customerId <- c.customerId
+  }
+  api Customer @ 1 {
+    operation "getCustomer" {
+      method: GET
+      path: "/customers/{customerId}"
+      mapping: "PublicApi"
+      responses {
+        200: CustomerReply @ 1
+      }
+    }
+  }
+}
+""",
+            ),
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://mapping.mdl",
+                text="""
+domain mapping_overrides {
+  owner: "test-team"
+  mapping PublicApi for billing.CustomerReply @ 1 {
+    json { customerId as "customer_id" }
+  }
+}
+""",
+            ),
+        ]
+    )
+
+    assert workspace.errors == []

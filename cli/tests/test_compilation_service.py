@@ -68,6 +68,7 @@ domain platform {
 
 def request_for(tmp_path: Path, source: Path, target: str, **kwargs: object) -> CompilationRequest:
     kwargs.setdefault("enum_numbers_path", tmp_path / "enum-numbers.lock")
+    kwargs.setdefault("protobuf_numbers_path", tmp_path / "protobuf-numbers.lock")
     return CompilationRequest(
         source=source,
         target=target,
@@ -131,6 +132,19 @@ domain platform {
     assert not request.registry_ids_path.exists()
     assert not Path(request.registry_path).exists()
     assert not request.out_dir.exists()
+
+
+def test_compilation_request_carries_an_optional_mapping_selection(tmp_path: Path) -> None:
+    """CompilationRequest.mapping_selection (C07, D8) defaults to None and is additive."""
+    source = write_workspace(tmp_path)
+    plain = request_for(tmp_path, source, "json-schema")
+    assert plain.mapping_selection is None
+
+    selected = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy@3")
+    assert selected.mapping_selection == "Legacy@3"
+
+    staged = dataclasses.replace(selected, out_dir=tmp_path / "staged")
+    assert staged.mapping_selection == "Legacy@3"
 
 
 def test_compile_applies_workspace_relative_sql_overlay(tmp_path: Path) -> None:
@@ -259,6 +273,71 @@ def test_preview_rejects_a_target_not_in_the_codegen_registry(tmp_path: Path) ->
 
     with pytest.raises(CompilationError, match="cobol"):
         preview_for(tmp_path, source, target="cobol")
+
+
+def test_compile_rejects_an_unknown_mapping_selection_before_writing_any_output(tmp_path: Path) -> None:
+    """An unknown mapping selection must fail before any lock, plan or artifact is written (T01, D8)."""
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Ghost")
+
+    with pytest.raises(CompilationError, match="unknown mapping selection"):
+        CompilationService().execute_direct(request)
+
+    assert not request.registry_ids_path.exists()
+    assert not request.out_dir.exists()
+
+
+def test_compile_accepts_a_known_mapping_selection(tmp_path: Path) -> None:
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy")
+
+    result = CompilationService().execute_direct(request)
+
+    assert result.written_paths
+
+
+def test_compile_rejects_an_ambiguous_mapping_selection_missing_a_version(tmp_path: Path) -> None:
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+  entity Order @ 1 (additive) { @key orderId: uuid customerName: string }
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+  mapping Legacy @ 2 for Order @ 1 {
+    json { customerName as "customer_full_name" }
+  }
+}
+""",
+    )
+    request = request_for(tmp_path, source, "json-schema", mapping_selection="Legacy")
+
+    with pytest.raises(CompilationError, match="ambiguous"):
+        CompilationService().execute_direct(request)
 
 
 def test_compile_rejects_union_before_writing_state_for_unsupported_target(tmp_path: Path) -> None:
@@ -393,6 +472,43 @@ def test_apply_rejects_stale_source(tmp_path: Path) -> None:
         policy=CompilationPolicy.conversation(),
     )
     source.write_text(source.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+
+    with pytest.raises(StaleCompilationError, match="source"):
+        service.apply(pending, confirmation=confirmation_for(pending))
+
+    assert not pending.staging_dir.exists()
+    assert not (tmp_path / ".modelable" / "locks").exists()
+
+
+def test_apply_rejects_stale_source_after_editing_a_mapping(tmp_path: Path) -> None:
+    """Editing a `mapping` block between preview and apply must fail like any other source edit,
+    leaving the destination and locks untouched (C15, D2/D8)."""
+    source = write_workspace(
+        tmp_path,
+        text="""
+domain platform {
+  owner: "platform-team"
+
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    customerName: string
+  }
+
+  mapping Legacy @ 1 for Order @ 1 {
+    json { customerName as "customer_name" }
+  }
+}
+""",
+    )
+    service = CompilationService(temp_root=tmp_path.parent)
+    pending = service.preview(
+        CompilationRequest(source=source, target="rust"),
+        policy=CompilationPolicy.conversation(),
+    )
+    source.write_text(
+        source.read_text(encoding="utf-8").replace("customer_name", "customer_full_name"),
+        encoding="utf-8",
+    )
 
     with pytest.raises(StaleCompilationError, match="source"):
         service.apply(pending, confirmation=confirmation_for(pending))
@@ -1821,3 +1937,41 @@ def test_direct_compilation_after_a_crashed_promotion_matches_a_clean_run(
 
     assert snapshot(crashed) == snapshot(control)
     assert not list(crashed.rglob("compilation.journal"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_registry_ids(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Registry ID and protobuf field number ledger paths must be distinct"):
+        preview_for(tmp_path, source, "protobuf", protobuf_numbers_path=Path("registry-ids.lock"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_enum_numbers(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Enum number and protobuf field number ledger paths must be distinct"):
+        preview_for(tmp_path, source, "protobuf", protobuf_numbers_path=Path("enum-numbers.lock"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_registry(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Registry and protobuf field number ledger paths must be distinct"):
+        preview_for(
+            tmp_path,
+            source,
+            "protobuf",
+            registry_path=".modelable/registry.db",
+            protobuf_numbers_path=Path(".modelable/registry.db"),
+        )
+
+
+def test_preview_rejects_output_path_overlapping_protobuf_numbers_control_path(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Output path overlaps the protobuf field number ledger control path"):
+        CompilationService(temp_root=tmp_path.parent, new_id=lambda: "compile-1").preview(
+            CompilationRequest(
+                source=source,
+                target="protobuf",
+                out_dir=Path("protobuf-numbers.lock"),
+                protobuf_numbers_path=Path("protobuf-numbers.lock"),
+            ),
+            policy=CompilationPolicy.conversation(),
+        )

@@ -10,6 +10,7 @@ from modelable.parser.ir import (
     ClassificationLevel,
     ComputedMapping,
     DirectMapping,
+    DomainDef,
     FieldDef,
     FieldType,
     MapType,
@@ -22,6 +23,10 @@ from modelable.parser.ir import (
 )
 
 
+class OwnershipConflictError(ValueError):
+    """Two `ownership` declarations of equal specificity disagree for the same target."""
+
+
 @dataclass(frozen=True)
 class GovernanceFinding:
     code: str
@@ -30,6 +35,39 @@ class GovernanceFinding:
 
     def as_dict(self) -> dict[str, str]:
         return asdict(self)
+
+
+def resolve_effective_ownership(domain: DomainDef, decl_name: str, version: int) -> tuple[str | None, str | None]:
+    """Resolve the effective (owner, contact) for one model/projection version
+    (T03, D7).
+
+    An `ownership` declaration targeting the exact version wins over one
+    with no version (applies to every version), which wins over the
+    domain's own `owner`/`contact` defaults. Two declarations at the same
+    specificity for the same target raise ``OwnershipConflictError`` rather
+    than silently picking one. A narrow first cut: only an exact version
+    or no version is a valid selector; range/min selectors do not exist in
+    the grammar yet.
+    """
+    matches = [decl for decl in domain.ownership_decls if decl.model == decl_name]
+    exact = [decl for decl in matches if decl.version == version]
+    unconditional = [decl for decl in matches if decl.version is None]
+
+    if len(exact) > 1:
+        raise OwnershipConflictError(
+            f"{domain.name}.{decl_name}@{version}: conflicting ownership declarations for this exact version"
+        )
+    if exact:
+        selected = exact[0]
+        return (selected.owner if selected.owner is not None else domain.owner, selected.contact or domain.contact)
+
+    if len(unconditional) > 1:
+        raise OwnershipConflictError(f"{domain.name}.{decl_name}: conflicting unconditional ownership declarations")
+    if unconditional:
+        selected = unconditional[0]
+        return (selected.owner if selected.owner is not None else domain.owner, selected.contact or domain.contact)
+
+    return (domain.owner, domain.contact)
 
 
 def build_projection_governance_findings(
@@ -46,8 +84,35 @@ def build_projection_governance_findings(
     _check_projection_classification(subject, pv, mdl, findings)
     _check_where_clause_sensitivity(subject, domain_name, pv, mdl, findings)
     _check_join_and_group_sensitivity(subject, domain_name, pv, mdl, findings)
+    _check_projection_ownership(subject, domain_name, projection_name, pv, mdl, findings)
 
     return findings
+
+
+def _check_projection_ownership(
+    subject: str,
+    domain_name: str,
+    projection_name: str,
+    pv: ProjectionVersion,
+    mdl: MdlFile,
+    findings: list[GovernanceFinding],
+) -> None:
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        return
+    try:
+        owner, _contact = resolve_effective_ownership(domain, projection_name, pv.version)
+    except OwnershipConflictError as exc:
+        findings.append(GovernanceFinding(code="conflicting_ownership", subject=subject, message=str(exc)))
+        return
+    if owner is None:
+        findings.append(
+            GovernanceFinding(
+                code="missing_ownership",
+                subject=subject,
+                message=f"{subject} has no effective owner (no domain default and no `ownership` override)",
+            )
+        )
 
 
 def _check_projection_access(

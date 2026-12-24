@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=./schema.json
+# Tenth slice of the Modelable 3.0 targets track (T15), bound after T14.
+# Bound to the requester-approved D3/D7 direction in
+# ../modelable-3.0-design.md. Unlike T06-T14, this row depends on T02
+# (projection shape chain resolution), T03 (ownership declarations) and
+# T04 (business uniqueness) rather than the `mapping` system -- it wires
+# three previously-unconsumed resolutions into emitters/dbt_yaml.py and
+# emitters/dbt_plan.py for the first time.
+system: {id: modelable-3.0-t15-slice, version: "0.1", status: draft}
+capabilities:
+  - id: dbt-yaml-ownership-uniqueness-and-type-fidelity
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.dbt_yaml now resolves each model/projection's effective
+      owner/contact through governance.checker.resolve_effective_ownership
+      (T03) instead of always using the domain default, so an `ownership`
+      declaration's override is reflected in dbt meta -- the first actual
+      consumer of that resolver outside its own module. A model's
+      business-uniqueness constraints (ModelVersion.effective_unique_
+      constraints(), T04) now emit a dbt column-level {type: unique} for a
+      one-element constraint and a model-level {type: unique, columns:
+      [...]} for a composite one -- the first consumer of that method,
+      independent of any physical index. emitters.dbt_plan's `_column` no
+      longer drops a computed projection field's resolved type to a bare
+      "text" fallback (the plan always carries a `type` for both `direct`
+      and `computed` field kinds per planner/protocol.py); it also now
+      emits a {type: not_null} constraint when a field's plan-carried
+      `optional` is explicitly False, closing a silent requiredness-loss
+      gap on the plan-based projection path that the direct model path
+      never had.
+    preconditions: [a model/projection with an ownership override, a model with a field-level @unique or declaration-level @unique(fields:[...]) constraint, or a projection with a computed field]
+    postconditions:
+      - A model or projection's dbt meta owner/contact reflects its effective ownership (T03), not the domain default, when an `ownership` declaration overrides it.
+      - A field-level @unique constraint emits a column-level {type: unique} dbt constraint; a declaration-level composite @unique(fields:[...]) emits a model-level {type: unique, columns:[...]} constraint.
+      - A computed projection field's dbt column `data_type` reflects its actual resolved type, never a blanket "text" fallback.
+      - A non-optional (required) field on the plan-based projection path emits a {type: not_null} dbt constraint, matching the direct model path's existing guarantee.
+    invariants:
+      - A physical secondary index's own unique flag (storage mapping territory) is unaffected and remains entirely independent of this business-uniqueness constraint.
+      - The direct model-emission path's existing primary_key/not_null constraint logic is unmodified in shape, only extended with the new unique entry.
+    failure_modes: [OwnershipConflictError, PlanProtocolError]
+components:
+  - id: dbt-yaml-ownership-uniqueness-and-type-fidelity-unit
+    version: "0.1"
+    status: specified
+    description: T15 dbt-yaml ownership/uniqueness/type-fidelity slice ahead of 3.0 G0 implementation.
+    provides: [dbt-yaml-ownership-uniqueness-and-type-fidelity]
+    source_paths:
+      - cli/src/modelable/emitters/dbt_yaml.py
+      - cli/src/modelable/emitters/dbt_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_dbt_yaml.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration resolution reusing already-reviewed resolvers (resolve_effective_ownership, effective_unique_constraints); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T15-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: dbt-yaml-ownership-uniqueness-and-type-fidelity
+    category: functional
+    criteria:
+      - "An `ownership` declaration overriding a model/projection's owner/contact is reflected in dbt meta and column meta, taking priority over the domain default."
+      - "A field-level @unique constraint emits a column-level unique dbt constraint; a composite @unique(fields:[...]) emits a model-level unique dbt constraint naming all its columns."
+      - "A computed projection field's dbt data_type reflects its actual resolved type instead of a blanket text fallback."
+      - "A required (non-optional) field on the plan-based projection path emits a not_null dbt constraint."
+  - id: MOD-30-T15-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t15-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: sql.py's own storage-mapping-aware naming (T13/T14) is not threaded into dbt-yaml's column names -- a mapping-renamed physical column still appears under its source MDL field name in the generated schema.yml, not its mapped storage name. Wiring that needs the same target-vocabulary correspondence gap T01/T06 already flagged (dbt has no canonical mapping target string of its own yet)."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory resolution reusing already-reviewed resolvers; add requirements and evidence for any that do."
+risks:
+  - id: t15-dbt-mapping-naming-gap
+    target: modelable-3.0-t15-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T15-02]
+    waives: verification-category
+    expires: verification
+evidence: []

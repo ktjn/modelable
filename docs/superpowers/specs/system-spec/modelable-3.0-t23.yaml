@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=./schema.json
+# Eighteenth slice of the Modelable 3.0 targets track (T23), bound
+# after T22. Bound to the requester-approved D1/D7 direction in
+# ../modelable-3.0-design.md. Found a real, confirmed bug: two
+# different projections sharing the same inline anonymous `object`
+# field path (e.g. both exposing an "address" field, with potentially
+# different shapes) silently collided in emitters/openapi.py's shared,
+# document-wide `components.schemas` dict -- the later-processed
+# projection's shape clobbered the earlier one's, corrupting the
+# earlier projection's rendered payload (a field the earlier projection
+# should expose could disappear entirely). Confirmed the row's other
+# required result (two status codes on one operation resolving to
+# distinct response components) was already correct.
+system: {id: modelable-3.0-t23-slice, version: "0.1", status: draft}
+capabilities:
+  - id: openapi-component-schema-isolation
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.openapi_plan.emit_openapi_projection_plan now namespaces
+      every anonymous inline `object` field's generated component
+      definition with its owning projection's own qualified name
+      (domain, projection, version) before registering it into the
+      shared, document-wide `components.schemas` dict. An anonymous
+      object has no identity beyond its own field path (unlike a named/
+      enum_ref type's domain-qualified name, which is correctly and
+      intentionally shared/de-duplicated across every reference to the
+      same semantic type) -- without this namespace, two different
+      projections with a same-path nested object field collided,
+      silently overwriting one projection's shape with another's and
+      corrupting its rendered payload. Confirmed, not reimplemented,
+      that two status codes on one API operation already resolve to
+      their own distinct response components correctly.
+    preconditions: [two or more projections exposing an anonymous inline object field at the same field-name path with potentially different shapes]
+    postconditions:
+      - Two different projections' same-named anonymous inline object fields never share or collide in the document's components.schemas dict, regardless of processing order.
+      - A field a projection is supposed to expose through a nested object never disappears from its rendered payload due to another projection's narrower shape winning a naming collision.
+      - Two status codes on one operation each resolve to their own distinct response component, confirmed via a regression test.
+    invariants:
+      - Named/enum_ref type component sharing/de-duplication across projections (intentional, since they represent the same semantic type everywhere) is unmodified.
+      - The request/response path-binding logic in emitters/openapi.py's _emit_paths is unmodified.
+    failure_modes: []
+components:
+  - id: openapi-component-schema-isolation-unit
+    version: "0.1"
+    status: specified
+    description: T23 openapi component-schema isolation slice ahead of 3.0 G0 implementation.
+    provides: [openapi-component-schema-isolation]
+    source_paths:
+      - cli/src/modelable/emitters/openapi_plan.py
+      - cli/src/modelable/emitters/openapi.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_openapi.py
+      - cli/tests/test_openapi_operations.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory JSON Schema definition naming/registration; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T23-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: openapi-component-schema-isolation
+    category: functional
+    criteria:
+      - "Two different projections' same-named anonymous inline object fields never collide in components.schemas, regardless of processing order."
+      - "Two status codes on one operation resolve to their own distinct response components."
+  - id: MOD-30-T23-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t23-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory JSON Schema naming logic; add requirements and evidence for any that do."
+risks: []
+evidence: []

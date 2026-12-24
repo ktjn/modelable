@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import cast
 
+from modelable.compat.mapping_diff import compute_target_representation_fingerprint
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
@@ -38,7 +39,14 @@ from modelable.parser.ir import (
     VersionSpec,
 )
 from modelable.planner.lineage import ProjectionLineage, build_projection_lineage
-from modelable.planner.protocol import PLAN_SCHEMA, PLAN_V1_SCHEMA, PlanDocument, facet_documents, serialize_plan
+from modelable.planner.protocol import (
+    PLAN_SCHEMA,
+    PLAN_V1_SCHEMA,
+    PlanDocument,
+    facet_documents,
+    serialize_plan,
+    validate_plan,
+)
 from modelable.registry.resolver import (
     ResolvedDeclaration,
     annotation_owner,
@@ -281,6 +289,7 @@ def _resolved_declaration_block(
                     else None,
                     "optional": optional,
                     "nullable": _resolve_projection_field_nullable(field, version, mdl),
+                    "default": _resolve_projection_field_default(field, version, mdl),
                     "constraints": [constraint.model_dump(mode="json") for constraint in field.constraints],
                     "annotations": [
                         annotation.model_dump(mode="json", exclude_none=True) for annotation in field.annotations
@@ -463,6 +472,48 @@ def _resolve_field_nullable(
     return _resolve_projection_field_nullable(projection_field, version, mdl, _visiting=_visiting)
 
 
+def _resolve_projection_field_default(
+    field: ProjectionField,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> str | None:
+    """A direct-mapped projection field inherits its default from its
+    ultimate source field, recursing through any number of chained
+    projections (T20) -- mirroring _resolve_projection_field_nullable, since
+    ProjectionField itself has no default concept of its own."""
+    if not isinstance(field.mapping, DirectMapping):
+        return None
+    key = (id(projection), field.name)
+    if key in _visiting:
+        return None
+    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
+    if resolved is None:
+        return None
+    return _resolve_field_default(resolved.version, field.mapping.source_field, mdl, _visiting=_visiting | {key})
+
+
+def _resolve_field_default(
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> str | None:
+    if isinstance(version, ModelVersion):
+        model_field: FieldDef | None = next(
+            (candidate for candidate in version.fields if candidate.name == field_name), None
+        )
+        return model_field.default if model_field is not None else None
+    projection_field: ProjectionField | None = next(
+        (candidate for candidate in version.fields if candidate.name == field_name), None
+    )
+    if projection_field is None or not isinstance(projection_field.mapping, DirectMapping):
+        return None
+    return _resolve_projection_field_default(projection_field, version, mdl, _visiting=_visiting)
+
+
 def _projection_governance_facts(
     field: ProjectionField, projection: ProjectionVersion, mdl: MdlFile
 ) -> dict[str, object]:
@@ -513,6 +564,38 @@ def _collect_revalidation_reasons(source_block: dict[str, object], joins_block: 
             reasons.append(f"{relation} {block['model']}@{block['resolved_version']} is marked breaking")
 
     return reasons
+
+
+def build_target_representation(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, object]:
+    """Resolve one target's effective mapping selection (C07) and
+    representation fingerprint (C13) into a `target_representations` entry
+    (C14, D8)."""
+    fingerprint = compute_target_representation_fingerprint(
+        mdl, domain_name, decl_name, version, target, mapping_selection=mapping_selection
+    )
+    return {"target": target, "mapping_selection": mapping_selection, "fingerprint": fingerprint}
+
+
+def attach_target_representations(
+    document: PlanDocument,
+    representations: Iterable[Mapping[str, object]],
+) -> PlanDocument:
+    """Return a copy of *document* carrying a `target_representations` entry,
+    one per configured target, validated through the same closed plan v1
+    schema as every other field (C14, D8) -- a malformed entry fails here
+    rather than silently serializing. Not yet called by `build_plan`/
+    `build_plan_documents`; supplying one entry per target a workspace
+    actually compiles to is deferred to the targets-track consumer."""
+    enriched = {**document, "target_representations": [dict(entry) for entry in representations]}
+    return validate_plan(enriched)
 
 
 def build_plan_documents(workspace: Workspace, *, schema: str = PLAN_V1_SCHEMA) -> list[PlanDocument]:

@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=./schema.json
+# Third implementable slice of the Modelable 3.0 targets track (T03), bound
+# after T01/T02. Bound to the requester-approved D7 direction in
+# ../modelable-3.0-design.md. A narrow first cut of the `ownership`
+# independent declaration (owner/contact override, exact-version or
+# unconditional selector only); the equivalent `access X { }` independent-
+# declaration form stays inline-only. Confirms, rather than reimplements,
+# that sensitivity checks already propagate through joins.
+system: {id: modelable-3.0-t03-slice, version: "0.1", status: draft}
+capabilities:
+  - id: ownership-declaration
+    version: "0.1"
+    status: specified
+    description: >-
+      `ownership Model [@ N] { owner: "..." contact: "..." }` parses into a
+      new OwnershipDecl IR node and overrides the domain's default
+      owner/contact for one model or projection. Omitting `@ N` applies to
+      every version of the target. governance.checker.resolve_effective_ownership
+      resolves the effective (owner, contact) for one declaration/version:
+      an exact-version override wins over an unconditional one, which wins
+      over the domain default; two declarations of equal specificity for
+      the same target raise OwnershipConflictError rather than silently
+      picking one. build_projection_governance_findings (and therefore
+      browser/governance.py, a thin wrapper with no logic of its own) now
+      reports missing_ownership/conflicting_ownership findings using this
+      resolution. Round-trips through compiler/render.py's render_mdl.
+    preconditions: [a domain body containing an `ownership` block]
+    postconditions:
+      - An ownership declaration's owner/contact override the domain default for the targeted model/projection and version.
+      - Omitting a version applies the override to every version of the target; an exact-version override wins over an unconditional one for that version.
+      - Two declarations of equal specificity for the same target raise OwnershipConflictError, never silently picking one.
+      - A projection whose effective ownership resolves to a non-null owner reports no missing_ownership/conflicting_ownership finding.
+      - Parsing, rendering, and reparsing an `ownership` declaration yields an identical OwnershipDecl.
+    invariants:
+      - An ownership declaration never mutates the domain's own owner/contact attributes; resolution is read-only and reconstructed from domain + declarations each call.
+      - access-block grant resolution (entity/field permissions, computed-field denial, PII/classification sensitivity through joins/filters) is unmodified by this slice.
+    failure_modes: [OwnershipConflictError]
+components:
+  - id: ownership-declaration-unit
+    version: "0.1"
+    status: specified
+    description: T03 ownership-declaration slice ahead of 3.0 G0 implementation.
+    provides: [ownership-declaration]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/parser/__init__.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/governance/checker.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_governance.py
+      - cli/tests/test_p0_governance_fail_closed.py
+      - cli/tests/test_model_evolution.py
+    formal_assessment:
+      applies: false
+      rationale: "Additive grammar/IR addition plus a pure in-memory resolution function; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T03-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: ownership-declaration
+    category: functional
+    criteria:
+      - An ownership declaration's owner/contact override the domain default for the exact targeted version; an unconditional declaration (no version) applies to every version.
+      - An exact-version override wins over an unconditional one for that version.
+      - Parsing, rendering, and reparsing an `ownership` declaration yields an identical OwnershipDecl.
+  - id: MOD-30-T03-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: ownership-declaration
+    category: semantic
+    criteria:
+      - Two ownership declarations of equal specificity for the same target raise OwnershipConflictError, surfaced as a conflicting_ownership governance finding rather than an uncaught exception from build_projection_governance_findings.
+      - A projection whose effective ownership resolves successfully (via override or domain default) reports no missing_ownership/conflicting_ownership finding.
+  - id: MOD-30-T03-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t03-slice
+    category: functional
+    criteria:
+      - "Joining on a sensitive (@pii or classified) field without a documented redaction grant is still flagged (sensitive_join_filter), confirming governance.checker._check_join_and_group_sensitivity's existing, unmodified guarantee holds."
+  - id: MOD-30-T03-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t03-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to an additive grammar/IR addition plus pure in-memory resolution; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up, not implemented in this slice: range/min version selectors for `ownership` (only exact version or no version is supported), and the equivalent `access X { }` independent-declaration form -- access remains inline-only inside a model/projection body."
+risks:
+  - id: t03-verification-category-gap
+    target: modelable-3.0-t03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T03-04]
+    waives: verification-category
+    expires: verification
+evidence: []

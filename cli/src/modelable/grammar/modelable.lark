@@ -25,10 +25,13 @@ domain_item: owner_attr
            | projection_decl
            | enum_projection_decl
            | auto_projections_decl
+           | projection_preset_decl
            | api_decl
            | generate_block
            | semantic_decl
            | index_decl
+           | mapping_decl
+           | ownership_decl
 
 owner_attr: "owner" ":" ESCAPED_STRING
 contact_attr: "contact" ":" ESCAPED_STRING
@@ -45,6 +48,13 @@ model_change: "(" change_kind ")"
 model_body_item: field_decl
                | access_block
                | reservation_block
+               | unique_clause
+
+// `@unique(fields: [a, b])` (3.0 D3): declaration-level composite business
+// uniqueness, independent of any physical index declared in a storage
+// mapping. A field-level `@unique` annotation is sugar for a one-element
+// composite instead.
+unique_clause: "@unique" "(" "fields" ":" "[" IDENT ("," IDENT)* "]" ")"
 
 // -- Model version deltas (evolution plan D1/D2/D3) ---------------------------
 // A model version authored as a delta against an exact prior version rather
@@ -63,6 +73,7 @@ evolution_item: add_operation
               | replace_operation
               | access_block
               | reservation_block
+              | unique_clause
 add_operation: "add" field_decl
 remove_operation: "remove" field_ident
 rename_operation: "rename" field_ident "->" field_ident
@@ -113,6 +124,7 @@ field_default: "=" EXPRESSION
 
 annotation: "@key"                                                -> ann_key
           | "@pii"                                                -> ann_pii
+          | "@unique"                                             -> ann_unique
           | "@classification" "(" ESCAPED_STRING ")"             -> ann_classification
           | "@deprecated" "(" "replacedBy" ":" ESCAPED_STRING ")" -> ann_deprecated
           | "@owner" "(" ESCAPED_STRING ")"                      -> ann_owner
@@ -247,9 +259,14 @@ api_operation_item: method_clause
                    | path_clause
                    | request_clause
                    | responses_block
+                   | api_mapping_clause
 method_clause: "method" ":" http_method
 path_clause: "path" ":" ESCAPED_STRING
 request_clause: "request" ":" dotted_ref "@" INT
+// Optional named mapping selection for this operation's representation
+// (3.0 D7): "Name" or "Name@version", the same selector format as
+// CompilationRequest.mapping_selection (C07).
+api_mapping_clause: "mapping" ":" ESCAPED_STRING
 responses_block: "responses" "{" response_decl* "}"
 response_decl: INT ":" dotted_ref "@" INT
 http_method: "GET"    -> http_get
@@ -316,6 +333,16 @@ pinned_import: "at" dotted_ref "@" INT "#" IDENT
 consumer_decl: "consumer" IDENT? "{" ignored_block_item* "}"
 auto_projections_decl: "auto" "projections" IDENT "@" INT "{" auto_projection_item* "}"
 
+// `projections for Model @ N { request ... reply ... event ... }` (3.0 D4):
+// the independent request/reply/event presets, replacing `auto projections`.
+// `db` moved to storage mappings and is not a valid preset_kind here, so
+// `db` inside this block is a parse error, not merely unsupported.
+projection_preset_decl: "projections" "for" IDENT "@" INT "{" projection_preset_item* "}"
+projection_preset_item: projection_preset_kind auto_projection_option*
+projection_preset_kind: "request" -> apk_request
+                       | "reply"   -> apk_reply
+                       | "event"   -> apk_event
+
 semantic_decl: wire_annotation* "semantic" IDENT semantic_header? ":" type_expr semantic_body?
 semantic_header: "@" INT semantic_change?
 
@@ -343,6 +370,28 @@ unique_item: "unique" ":" bool_literal
 sort_field: IDENT sort_dir?
 sort_dir: "asc"  -> sd_asc
         | "desc" -> sd_desc
+
+// -- Mappings (3.0 D1: representation separate from semantics) --------------
+mapping_decl: "mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"
+mapping_version: "@" INT
+mapping_for_clause: "for" dotted_ref "@" version_spec
+mapping_target_block: IDENT "{" mapping_item* "}"
+mapping_item: mapping_naming_item | mapping_decl_as_item | mapping_field_item
+mapping_naming_item: "naming" IDENT
+mapping_decl_as_item: "as" ESCAPED_STRING
+mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
+mapping_as_clause: "as" ESCAPED_STRING
+mapping_using_clause: "using" IDENT
+
+// `ownership Model @ N { owner: "..." contact: "..." }` (3.0 D7): an
+// independent declaration overriding the domain's default owner/contact
+// for one model or projection. Omitting `@ N` applies to every version.
+// A narrow first cut: only an exact version or no version is supported --
+// range/min selectors and the equivalent `access` independent-declaration
+// form are not yet implemented.
+ownership_decl: "ownership" IDENT ownership_version? "{" ownership_item* "}"
+ownership_version: "@" INT
+ownership_item: owner_attr | contact_attr
 
 auto_projection_item: auto_projection_kind auto_projection_option*
 auto_projection_kind: "db"      -> apk_db

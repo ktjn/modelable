@@ -598,3 +598,78 @@ def test_canonical_signature_matches_equivalent_hand_written_projection(tmp_path
     hand_signature = compute_version_signature("billing", "BillingCustomer", hand_pv)
 
     assert picked_signature == hand_signature
+
+
+def test_block_source_followed_by_inline_from_is_rejected():
+    """A legacy `{ from ... }` block plus a second inline `from ...` must fail
+
+    before either source is silently chosen (Modelable 3.0 roadmap C02).
+    """
+    text = """
+    domain orders {
+      owner: "test-team"
+      entity Order @ 1 (additive) {
+        @key orderId: uuid
+      }
+      entity Shipment @ 1 (additive) {
+        @key shipmentId: uuid
+      }
+      projection OrderView @ 1
+      {
+        from orders.Order @ 1 as o
+      }
+      from orders.Shipment @ 1 as s
+      {
+        orderId <- o.orderId
+      }
+    }
+    """
+    with pytest.raises(ParseError) as excinfo:
+        parse_text_to_ir(text)
+    assert "two sources" in str(excinfo.value) or "block source form" in str(excinfo.value)
+
+
+def test_single_block_source_still_parses():
+    text = """
+    domain orders {
+      owner: "test-team"
+      entity Order @ 1 (additive) {
+        @key orderId: uuid
+      }
+      projection OrderView @ 1
+      {
+        from orders.Order @ 1 as o
+      }
+      {
+        orderId <- o.orderId
+      }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    projection = mdl.domains[0].projections["OrderView"][0]
+    assert projection.source.model == "orders.Order"
+    assert projection.source.alias == "o"
+
+
+def test_single_inline_source_with_join_and_pick_still_parses():
+    text = """
+    domain orders {
+      owner: "test-team"
+      entity Order @ 1 (additive) {
+        @key orderId: uuid
+      }
+      entity Shipment @ 1 (additive) {
+        @key shipmentId: uuid
+        orderId: uuid
+      }
+      projection OrderView @ 1
+        from orders.Order @ 1 as o
+        join orders.Shipment @ 1 as s on "s.orderId == o.orderId"
+        pick(o.orderId)
+      { }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    projection = mdl.domains[0].projections["OrderView"][0]
+    assert projection.source.model == "orders.Order"
+    assert len(projection.joins) == 1

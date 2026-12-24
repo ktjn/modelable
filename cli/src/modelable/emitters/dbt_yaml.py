@@ -8,6 +8,7 @@ import yaml
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.dbt_plan import emit_dbt_projection_plan
+from modelable.governance.checker import resolve_effective_ownership
 from modelable.parser.ir import (
     ArrayType,
     DecimalType,
@@ -34,23 +35,33 @@ def emit_dbt_yaml(workspace: Workspace, out_dir: Path) -> list[EmittedArtifact]:
     for domain in workspace.mdl.domains:
         for model_name, versions in domain.models.items():
             for version in versions:
-                artifacts.append(_emit_model(domain, model_name, version, out_dir))
+                owner, contact = resolve_effective_ownership(domain, model_name, version.version)
+                artifacts.append(_emit_model(domain, model_name, version, out_dir, owner=owner, contact=contact))
         for projection_name, projection_versions in domain.projections.items():
             for projection_version in projection_versions:
                 plan = plans[(domain.name, projection_name, projection_version.version)]
+                owner, contact = resolve_effective_ownership(domain, projection_name, projection_version.version)
                 artifacts.append(
                     emit_dbt_projection_plan(
                         plan,
                         out_dir,
-                        domain_owner=domain.owner,
-                        domain_contact=domain.contact,
+                        domain_owner=owner,
+                        domain_contact=contact,
                         domain_description=domain.description,
                     )
                 )
     return artifacts
 
 
-def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_dir: Path) -> EmittedArtifact:
+def _emit_model(
+    domain: DomainDef,
+    model_name: str,
+    version: ModelVersion,
+    out_dir: Path,
+    *,
+    owner: str | None,
+    contact: str | None,
+) -> EmittedArtifact:
     artifact_id = f"{domain.name}.{model_name}.v{version.version}"
 
     meta: dict[str, Any] = {
@@ -60,10 +71,14 @@ def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_d
         "modelable_version": version.version,
         "modelable_change_kind": version.change_kind.value,
     }
-    if domain.owner:
-        meta["modelable_owner"] = domain.owner
-    if domain.contact:
-        meta["modelable_contact"] = domain.contact
+    if owner:
+        meta["modelable_owner"] = owner
+    if contact:
+        meta["modelable_contact"] = contact
+
+    unique_constraints = version.effective_unique_constraints()
+    single_field_unique = {fields[0] for fields in unique_constraints if len(fields) == 1}
+    composite_unique = [fields for fields in unique_constraints if len(fields) > 1]
 
     columns: list[dict[str, Any]] = []
     for field in version.fields:
@@ -78,6 +93,8 @@ def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_d
             constraints.append({"type": "primary_key"})
         if not field.optional:
             constraints.append({"type": "not_null"})
+        if field.name in single_field_unique:
+            constraints.append({"type": "unique"})
         if constraints:
             col["constraints"] = constraints
 
@@ -87,8 +104,8 @@ def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_d
             col_meta["modelable_pii"] = True
         if field.classification:
             col_meta["modelable_classification"] = field.classification.value
-        if domain.owner:
-            col_meta["modelable_owner"] = domain.owner
+        if owner:
+            col_meta["modelable_owner"] = owner
 
         if col_meta:
             col["meta"] = col_meta
@@ -106,6 +123,8 @@ def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_d
             }
         ],
     }
+    if composite_unique:
+        model_entry["constraints"] = [{"type": "unique", "columns": list(fields)} for fields in composite_unique]
 
     if domain.description:
         model_entry["description"] = domain.description

@@ -47,16 +47,19 @@ from modelable.parser.ir import (
 )
 from modelable.parser.parse import parse_text_to_ir_with_tree
 from modelable.planner.planner import expand_auto_projections, expand_projection_selections
+from modelable.registry.mapping_resolver import validate_mapping_options, validate_mapping_references
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
     validate_references,
 )
-from modelable.validation.deferred_syntax import find_deferred_syntax_diagnostics
+from modelable.validation.deferred_syntax import find_deferred_syntax_diagnostics, find_migration_diagnostics
 from modelable.validation.semantic import (
     _VALID_IDENTIFIER_RE,
     _validate_index_decls_against_evolved_versions,
     _validate_models,
+    _validate_unique_constraints_against_evolved_versions,
+    validate_api_mapping_selections,
     validate_diagnostics,
     validate_ref_type_field,
     validate_workspace_model_compatibility,
@@ -83,6 +86,11 @@ class Workspace:
     warnings: list[Diagnostic] = field(default_factory=list)
     facets: tuple[Facet, ...] = ()
     facet_registry: FacetRegistry | None = None
+    # Model-evolution-expanded domains captured before _apply_semantic_json_wire
+    # mutates mdl (C05, D5): 2.x wire lowering never reaches this view. Taken
+    # before auto-projection/enum-projection/pick-omit expansion, so projection
+    # field lists here reflect only what was authored, not expanded selections.
+    semantic_mdl: MdlFile = field(default_factory=MdlFile)
 
 
 @dataclass(frozen=True)
@@ -149,12 +157,15 @@ def _clone_domain_containers(domain: DomainDef) -> DomainDef:
                 for k, v in domain.projections.items()
             },
             "auto_projections": list(domain.auto_projections),
+            "projection_presets": list(domain.projection_presets),
             "apis": list(domain.apis),
             "generate_targets": list(domain.generate_targets),
             "semantic_types": list(domain.semantic_types),
             "enum_projections": list(domain.enum_projections),
             "index_decls": list(domain.index_decls),
             "model_evolutions": list(domain.model_evolutions),
+            "mappings": list(domain.mappings),
+            "ownership_decls": list(domain.ownership_decls),
         }
     )
 
@@ -196,8 +207,10 @@ def load_workspace_from_sources(
                 raw_mdl, path=source_location, check_compatibility=True, defer_cross_scope_compat=True
             )
             syntax_diags = find_deferred_syntax_diagnostics(tree, path=source_location)
+            migration_diags = find_migration_diagnostics(tree, path=source_location)
             source_errors.extend(d for d in syntax_diags if d.severity == "error")
             source_warnings = [d for d in syntax_diags if d.severity != "error"]
+            source_warnings.extend(migration_diags)
             cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
             mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
             ws_source = WorkspaceSource(
@@ -229,8 +242,10 @@ def load_workspace_from_sources(
         errors = [err for err in errors if not (err.code == "COMPAT" and err.message.startswith(multi_prefixes))]
 
     errors.extend(_expand_model_evolutions(merged))
+    validate_api_mapping_selections(merged, errors, "<workspace>")
     for domain in merged.domains:
         _validate_index_decls_against_evolved_versions(domain, errors, "<workspace>")
+        _validate_unique_constraints_against_evolved_versions(domain, errors, "<workspace>")
         # Evolves-declared versions are appended to domain.models above in
         # domain.model_evolutions' declaration order, which can leave a
         # model's version list out of ascending order whenever a full-form
@@ -244,6 +259,23 @@ def load_workspace_from_sources(
         # in each consumer.
         for versions in domain.models.values():
             versions.sort(key=lambda version: version.version)
+
+    errors.extend(validate_mapping_references(merged))
+    errors.extend(validate_mapping_options(merged))
+
+    # _apply_semantic_json_wire only ever mutates a model's fields when the
+    # workspace declares a semantic type carrying @wire(json: "number") (or an
+    # alias chain reaching one); skip the protective clone entirely when none
+    # exist, which is the common case and matters at 10k+ declarations.
+    if _workspace_may_need_semantic_json_wire_lowering(merged):
+        # Shallow-clone the containers _apply_semantic_json_wire replaces by
+        # reassignment, so semantic_mdl keeps pointing at the pre-mutation
+        # objects without deep-copying the whole tree on every load.
+        semantic_mdl = merged.model_copy(
+            update={"domains": [_clone_domain_containers(domain) for domain in merged.domains]}
+        )
+    else:
+        semantic_mdl = merged
 
     errors.extend(_apply_semantic_json_wire(merged))
 
@@ -294,11 +326,26 @@ def load_workspace_from_sources(
             warnings=warnings,
             facets=facets,
             facet_registry=facet_registry,
+            semantic_mdl=semantic_mdl,
         )
     )
 
 
 _SEMANTIC_JSON_NUMBER_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
+
+
+def _workspace_may_need_semantic_json_wire_lowering(merged: MdlFile) -> bool:
+    """Cheap upper-bound check: could any field end up with a lowered @wire(json) hint?
+
+    Scans only semantic type declarations (typically far fewer than model/field
+    counts), not every field, so the common zero-semantic-type workspace pays
+    nothing before ``_apply_semantic_json_wire`` proves it unconditionally.
+    """
+    return any(
+        declaration.wire_targets().get("json") is not None or isinstance(declaration.underlying, NamedType)
+        for domain in merged.domains
+        for declaration in domain.semantic_types
+    )
 
 
 def _semantic_json_number(merged: MdlFile, domain_name: str, name: str) -> bool:
@@ -1045,6 +1092,7 @@ def _expand_model_evolutions(merged: MdlFile) -> list[Diagnostic]:
                 annotations=evolution.annotations or copy.deepcopy(highest_lower.annotations),
                 access=copy.deepcopy(evolution.access) if evolution.access is not None else highest_lower.access,
                 protobuf_reservations=evolution.protobuf_reservations,
+                unique_constraints=evolution.unique_constraints or copy.deepcopy(highest_lower.unique_constraints),
             )
             _validate_models(
                 domain.name,

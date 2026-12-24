@@ -39,8 +39,8 @@
           "name"
         ]
       },
-      "Address": {
-        "title": "Address",
+      "CustomerCustomerEventV1Address": {
+        "title": "CustomerCustomerEventV1Address",
         "type": "object",
         "properties": {
           "line1": {
@@ -103,7 +103,7 @@
             }
           },
           "address": {
-            "$ref": "#/components/schemas/Address"
+            "$ref": "#/components/schemas/CustomerCustomerEventV1Address"
           },
           "favoriteProduct": {
             "type": "string",
@@ -131,6 +131,21 @@
           "tags",
           "metadata",
           "createdAt"
+        ]
+      },
+      "CustomerCustomerReplyV1Address": {
+        "title": "CustomerCustomerReplyV1Address",
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line1"
         ]
       },
       "customer.CustomerReply.v1": {
@@ -182,7 +197,7 @@
             }
           },
           "address": {
-            "$ref": "#/components/schemas/Address"
+            "$ref": "#/components/schemas/CustomerCustomerReplyV1Address"
           },
           "favoriteProduct": {
             "type": "string",
@@ -210,6 +225,21 @@
           "tags",
           "metadata",
           "createdAt"
+        ]
+      },
+      "CustomerCustomerRequestV1Address": {
+        "title": "CustomerCustomerRequestV1Address",
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line1"
         ]
       },
       "customer.CustomerRequest.v1": {
@@ -267,7 +297,7 @@
             }
           },
           "address": {
-            "$ref": "#/components/schemas/Address"
+            "$ref": "#/components/schemas/CustomerCustomerRequestV1Address"
           },
           "favoriteProduct": {
             "type": "string",

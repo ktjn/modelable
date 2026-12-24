@@ -100,6 +100,52 @@ domain platform {
     assert payload["contracts"][1]["registry_id"] == 7
 
 
+def test_registry_manifest_signature_unaffected_by_mapping_or_2x_wire_lowering(tmp_path):
+    """The published semantic ID (signature) must stay identical whether or
+    not a storage `mapping` exists, and whether or not a referenced semantic
+    type carries a 2.x `@wire(json: "number")` lowering hint -- neither
+    changes a declaration's true semantic identity (T24, D5)."""
+
+    def build(*, wired: bool, with_mapping: bool) -> str:
+        hint = '@wire(json: "number")\n  ' if wired else ""
+        mapping = (
+            """
+  mapping StorageNames for Customer @ 1 {
+    sql-postgres { as "customers_table" }
+  }
+"""
+            if with_mapping
+            else ""
+        )
+        return f"""
+domain customer {{
+  owner: "test-team"
+  {hint}semantic LoyaltyPoints: int
+  entity Customer @ 1 (additive) {{
+    @key id: uuid
+    points: LoyaltyPoints
+  }}{mapping}
+}}
+"""
+
+    signatures: dict[str, str] = {}
+    for label, wired, with_mapping in [
+        ("plain", False, False),
+        ("wired", True, False),
+        ("mapped", False, True),
+    ]:
+        (tmp_path / f"{label}.mdl").write_text(build(wired=wired, with_mapping=with_mapping), encoding="utf-8")
+        workspace = load_workspace(tmp_path / f"{label}.mdl")
+        assert workspace.errors == [], workspace.errors
+        artifact = emit_registry_manifest(workspace, tmp_path / "out", registry_ids=None)[0]
+        payload = json.loads(artifact.content)
+        entry = next(item for item in payload["contracts"] if item["ref"] == "customer.Customer@1")
+        signatures[label] = entry["signature"]
+
+    assert signatures["plain"] == signatures["wired"]
+    assert signatures["plain"] == signatures["mapped"]
+
+
 def test_postgres_duration_preserves_iso_wire_text_with_native_override(tmp_path):
     (tmp_path / "model.mdl").write_text(
         """

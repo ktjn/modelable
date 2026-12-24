@@ -19,6 +19,7 @@ from modelable.parser.ir import (
     AnnPii,
     AnnPitCutoff,
     AnnServer,
+    AnnUnique,
     AnnWire,
     ApiDecl,
     ApiOperation,
@@ -43,6 +44,9 @@ from modelable.parser.ir import (
     GenerateTarget,
     IndexDecl,
     JoinRef,
+    MappingDecl,
+    MappingFieldOption,
+    MappingTargetBlock,
     MapType,
     MdlFile,
     ModelEvolutionDecl,
@@ -50,9 +54,11 @@ from modelable.parser.ir import (
     ModelVersion,
     NamedType,
     ObjectType,
+    OwnershipDecl,
     PackageConfig,
     PrimitiveType,
     ProjectionField,
+    ProjectionPresetDecl,
     ProjectionVersion,
     ProtobufReservations,
     RefType,
@@ -66,6 +72,7 @@ from modelable.parser.ir import (
     SourceRef,
     UnionType,
     UnionVariant,
+    UniqueConstraint,
     ValueConstraint,
     VersionExact,
     VersionMin,
@@ -82,6 +89,7 @@ ANNOTATION_TYPES = (
     AnnDeprecated,
     AnnOwner,
     AnnServer,
+    AnnUnique,
     AnnWire,
     AnnPitCutoff,
     AnnLatestBefore,
@@ -114,6 +122,31 @@ def _build_selection_clause(mode: Literal["pick", "omit"], items: list[object]) 
         field_names=field_names,
         qualified_fields=qualified_fields,
         annotations=annotations,
+    )
+
+
+def _auto_projection_target_from_items(items: list[Any]) -> AutoProjectionTarget:
+    kind = items[0]
+    excluded_fields = []
+    excluded_annotations = []
+    operations = []
+    for option in items[1:]:
+        if option is None:
+            continue
+        opt_kind, opt_values = option
+        if opt_kind == "exclude":
+            for val in opt_values:
+                if isinstance(val, str):
+                    excluded_fields.append(val)
+                else:
+                    excluded_annotations.append(val)
+        elif opt_kind == "on":
+            operations.extend(opt_values)
+    return AutoProjectionTarget(
+        kind=kind,
+        excluded_fields=excluded_fields,
+        excluded_annotations=excluded_annotations,
+        operations=operations,
     )
 
 
@@ -183,12 +216,15 @@ class MdlTransformer(Transformer[list[object], Any]):
         models: dict[str, list[ModelVersion]] = {}
         projections: dict[str, list[ProjectionVersion]] = {}
         auto_projections: list[AutoProjectionDecl] = []
+        projection_presets: list[ProjectionPresetDecl] = []
         apis: list[ApiDecl] = []
         generate_targets: list[GenerateTarget] = []
         semantic_types: list[SemanticTypeDecl] = []
         enum_projections: list[EnumProjectionDecl] = []
         index_decls: list[IndexDecl] = []
         model_evolutions: list[ModelEvolutionDecl] = []
+        mappings: list[MappingDecl] = []
+        ownership_decls: list[OwnershipDecl] = []
 
         for tag, value in [item for item in items[1:] if isinstance(item, tuple)]:
             if tag == "owner":
@@ -205,6 +241,8 @@ class MdlTransformer(Transformer[list[object], Any]):
                 projections.setdefault(projection_name, []).append(projection_version)
             elif tag == "auto_projection":
                 auto_projections.append(value)
+            elif tag == "projection_preset":
+                projection_presets.append(value)
             elif tag == "api":
                 apis.append(value)
             elif tag == "generate":
@@ -217,6 +255,10 @@ class MdlTransformer(Transformer[list[object], Any]):
                 index_decls.append(value)
             elif tag == "model_evolution":
                 model_evolutions.append(value)
+            elif tag == "mapping":
+                mappings.append(value)
+            elif tag == "ownership":
+                ownership_decls.append(value)
 
         return DomainDef(
             name=name,
@@ -226,12 +268,15 @@ class MdlTransformer(Transformer[list[object], Any]):
             models=models,
             projections=projections,
             auto_projections=auto_projections,
+            projection_presets=projection_presets,
             apis=apis,
             generate_targets=generate_targets,
             semantic_types=semantic_types,
             enum_projections=enum_projections,
             index_decls=index_decls,
             model_evolutions=model_evolutions,
+            mappings=mappings,
+            ownership_decls=ownership_decls,
         )
 
     def domain_name(self, items: list[object]) -> str:
@@ -260,6 +305,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         has_change_kind = header[3] if header is not None else False
         access = next((item for item in items[body_start:] if isinstance(item, AccessBlock)), None)
         reservation = next((item for item in items[body_start:] if isinstance(item, ProtobufReservations)), None)
+        unique_constraints = [item for item in items[body_start:] if isinstance(item, UniqueConstraint)]
         model_kind = items[0] if isinstance(items[0], ModelKind) else ModelKind.entity
         model_version = ModelVersion(
             model_kind=model_kind,
@@ -271,6 +317,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             has_change_kind=has_change_kind,
             annotations=annotations,
             protobuf_reservations=reservation,
+            unique_constraints=unique_constraints,
         )
         return ("model", (name, model_version))
 
@@ -321,6 +368,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         ]
         access = next((item for item in body if isinstance(item, AccessBlock)), None)
         reservation = next((item for item in body if isinstance(item, ProtobufReservations)), None)
+        unique_constraints = [item for item in body if isinstance(item, UniqueConstraint)]
         return (
             "model_evolution",
             ModelEvolutionDecl(
@@ -334,6 +382,7 @@ class MdlTransformer(Transformer[list[object], Any]):
                 annotations=annotations,
                 access=access,
                 protobuf_reservations=reservation,
+                unique_constraints=unique_constraints,
             ),
         )
 
@@ -485,6 +534,76 @@ class MdlTransformer(Transformer[list[object], Any]):
             "index",
             IndexDecl(model=model, version=version, primary=primary, secondary=secondary),
         )
+
+    def mapping_decl(self, items: list[object]) -> tuple[str, MappingDecl]:
+        name = str(items[0])
+        version: int | None = None
+        for_declaration: str | None = None
+        for_version: object | None = None
+        targets: list[MappingTargetBlock] = []
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "mapping_version":
+                version = cast(int, item[1])
+            elif isinstance(item, tuple) and item[0] == "mapping_for":
+                _, for_declaration, for_version = item
+            elif isinstance(item, MappingTargetBlock):
+                targets.append(item)
+        return (
+            "mapping",
+            MappingDecl(
+                name=name,
+                version=version,
+                for_declaration=for_declaration,
+                for_version=for_version,  # type: ignore[arg-type]
+                targets=targets,
+            ),
+        )
+
+    def mapping_version(self, items: list[object]) -> tuple[str, int]:
+        return ("mapping_version", int(cast(int | str, items[0])))
+
+    def mapping_for_clause(self, items: list[object]) -> tuple[str, str, object]:
+        return ("mapping_for", str(items[0]), items[1])
+
+    def mapping_target_block(self, items: list[object]) -> MappingTargetBlock:
+        target = str(items[0])
+        naming: str | None = None
+        as_name: str | None = None
+        fields: list[MappingFieldOption] = []
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "naming":
+                naming = cast(str, item[1])
+            elif isinstance(item, tuple) and item[0] == "decl_as":
+                as_name = cast(str, item[1])
+            elif isinstance(item, MappingFieldOption):
+                fields.append(item)
+        return MappingTargetBlock(target=target, naming=naming, as_name=as_name, fields=fields)
+
+    def mapping_item(self, items: list[object]) -> object:
+        return items[0]
+
+    def mapping_naming_item(self, items: list[object]) -> tuple[str, str]:
+        return ("naming", str(items[0]))
+
+    def mapping_decl_as_item(self, items: list[object]) -> tuple[str, str]:
+        return ("decl_as", _str(items[0]))
+
+    def mapping_field_item(self, items: list[object]) -> MappingFieldOption:
+        field_path = str(items[0])
+        as_name: str | None = None
+        using: str | None = None
+        for item in items[1:]:
+            if isinstance(item, tuple) and item[0] == "mapping_as":
+                as_name = cast(str, item[1])
+            elif isinstance(item, tuple) and item[0] == "mapping_using":
+                using = cast(str, item[1])
+        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using)
+
+    def mapping_as_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_as", _str(items[0]))
+
+    def mapping_using_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_using", str(items[0]))
 
     def fi_ident(self, items: list[object]) -> Token:
         return items[0]  # type: ignore[return-value]
@@ -658,6 +777,12 @@ class MdlTransformer(Transformer[list[object], Any]):
 
     def ann_pii(self, _items: list[object]) -> AnnPii:
         return AnnPii()
+
+    def ann_unique(self, _items: list[object]) -> AnnUnique:
+        return AnnUnique()
+
+    def unique_clause(self, items: list[object]) -> UniqueConstraint:
+        return UniqueConstraint(fields=[str(item) for item in items])
 
     def ann_classification(self, items: list[object]) -> AnnClassification:
         return AnnClassification(level=_str(items[0]))
@@ -1013,9 +1138,19 @@ class MdlTransformer(Transformer[list[object], Any]):
         responses: list[ApiResponse] = next(
             (item[1] for item in items[1:] if isinstance(item, tuple) and item[0] == "responses"), []
         )
+        mapping_selection = next(
+            (item[1] for item in items[1:] if isinstance(item, tuple) and item[0] == "mapping_selection"), None
+        )
         if method is None or path is None:
             raise ValueError("API operation requires method and path")
-        return ApiOperation(name=_str(items[0]), method=method, path=path, request=request, responses=responses)
+        return ApiOperation(
+            name=_str(items[0]),
+            method=method,
+            path=path,
+            request=request,
+            responses=responses,
+            mapping_selection=mapping_selection,
+        )
 
     def api_operation_item(self, items: list[Any]) -> Any:
         return items[0]
@@ -1028,6 +1163,9 @@ class MdlTransformer(Transformer[list[object], Any]):
 
     def request_clause(self, items: list[Any]) -> tuple[str, tuple[str, int]]:
         return ("request", (str(items[0]), int(items[1])))
+
+    def api_mapping_clause(self, items: list[Any]) -> tuple[str, str]:
+        return ("mapping_selection", _str(items[0]))
 
     def responses_block(self, items: list[Any]) -> tuple[str, list[ApiResponse]]:
         return ("responses", list(items))
@@ -1100,6 +1238,37 @@ class MdlTransformer(Transformer[list[object], Any]):
             ),
         )
 
+    def projection_preset_decl(self, items: list[Any]) -> tuple[str, ProjectionPresetDecl]:
+        return (
+            "projection_preset",
+            ProjectionPresetDecl(
+                model=str(items[0]),
+                version=int(items[1]),
+                targets=[item for item in items[2:] if isinstance(item, AutoProjectionTarget)],
+            ),
+        )
+
+    def ownership_item(self, items: list[Any]) -> object:
+        return items[0]
+
+    def ownership_decl(self, items: list[Any]) -> tuple[str, OwnershipDecl]:
+        model = str(items[0])
+        version: int | None = None
+        owner: str | None = None
+        contact: str | None = None
+        for item in items[1:]:
+            if isinstance(item, int):
+                version = item
+            elif isinstance(item, tuple):
+                if item[0] == "owner":
+                    owner = item[1]
+                elif item[0] == "contact":
+                    contact = item[1]
+        return ("ownership", OwnershipDecl(model=model, version=version, owner=owner, contact=contact))
+
+    def ownership_version(self, items: list[Any]) -> int:
+        return int(items[0])
+
     def access_block(self, items: list[Any]) -> AccessBlock:
         entity = []
         properties: dict[str, list[AccessGrant]] = {}
@@ -1160,28 +1329,10 @@ class MdlTransformer(Transformer[list[object], Any]):
         return "redact"
 
     def auto_projection_item(self, items: list[Any]) -> AutoProjectionTarget:
-        kind = items[0]
-        excluded_fields = []
-        excluded_annotations = []
-        operations = []
-        for option in items[1:]:
-            if option is None:
-                continue
-            opt_kind, opt_values = option
-            if opt_kind == "exclude":
-                for val in opt_values:
-                    if isinstance(val, str):
-                        excluded_fields.append(val)
-                    else:
-                        excluded_annotations.append(val)
-            elif opt_kind == "on":
-                operations.extend(opt_values)
-        return AutoProjectionTarget(
-            kind=kind,
-            excluded_fields=excluded_fields,
-            excluded_annotations=excluded_annotations,
-            operations=operations,
-        )
+        return _auto_projection_target_from_items(items)
+
+    def projection_preset_item(self, items: list[Any]) -> AutoProjectionTarget:
+        return _auto_projection_target_from_items(items)
 
     def auto_projection_kind(self, items: list[Any]) -> Any:
         return items[0]

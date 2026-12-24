@@ -69,12 +69,13 @@ def emit_dbt_projection_plan(
 
 def _column(value: object, domain_owner: str | None) -> dict[str, object]:
     field = _mapping_value(value, "field")
-    kind = _string(field, "kind")
     field_type = field.get("type")
     column: dict[str, object] = {
         "name": _string(field, "name"),
-        "data_type": "text" if kind != "direct" else _type_to_dbt(field_type),
+        "data_type": _type_to_dbt(field_type),
     }
+    if field.get("optional") is False:
+        column["constraints"] = [{"type": "not_null"}]
     column_meta: dict[str, object] = {}
     lineage = _list(field, "lineage")
     if lineage:

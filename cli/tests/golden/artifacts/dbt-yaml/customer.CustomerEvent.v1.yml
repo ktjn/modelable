@@ -15,30 +15,40 @@ models:
     columns:
     - name: customerId
       data_type: uuid
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#customerId
         modelable_owner: customer-team
     - name: displayName
       data_type: text
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#displayName
         modelable_owner: customer-team
     - name: status
       data_type: text
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#status
         modelable_owner: customer-team
     - name: tags
       data_type: text[]
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#tags
         modelable_owner: customer-team
     - name: metadata
       data_type: text
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#metadata
@@ -57,6 +67,8 @@ models:
         modelable_owner: customer-team
     - name: createdAt
       data_type: timestamp
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - customer.Customer@1#createdAt

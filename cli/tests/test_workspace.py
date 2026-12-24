@@ -3,12 +3,14 @@ from pathlib import Path
 
 import pytest
 
+from modelable.compiler.render import render_mdl
 from modelable.compiler.workspace import (
     WorkspaceDocumentSource,
     discover_mdl_files,
     load_workspace,
     load_workspace_from_sources,
 )
+from modelable.parser.parse import parse_text_to_ir
 
 
 def _write_model(path: Path, domain: str, model: str) -> None:
@@ -474,6 +476,283 @@ binding cart-codec {
     assert not [w for w in workspace.warnings if w.code == "POSTCARD"]
 
 
+def test_named_versioned_mapping_with_as_and_using_parses():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          id as "customer_id"
+          createdAt as "joined_at" using epochMicros
+        }
+      }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    domain = mdl.domains[0]
+    assert len(domain.mappings) == 1
+    mapping = domain.mappings[0]
+    assert mapping.name == "Legacy"
+    assert mapping.version == 3
+    assert mapping.for_declaration == "customer.Customer"
+    assert mapping.for_version.kind == "exact"
+    assert mapping.for_version.version == 1
+    assert len(mapping.targets) == 1
+    target = mapping.targets[0]
+    assert target.target == "json"
+    assert target.naming is None
+    assert [f.field_path for f in target.fields] == ["id", "createdAt"]
+    assert target.fields[0].as_name == "customer_id"
+    assert target.fields[0].using is None
+    assert target.fields[1].as_name == "joined_at"
+    assert target.fields[1].using == "epochMicros"
+
+
+def test_unnamed_default_mapping_with_naming_parses():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping defaults {
+        json {
+          naming snake_case
+        }
+      }
+    }
+    """
+    mdl = parse_text_to_ir(text)
+    mapping = mdl.domains[0].mappings[0]
+    assert mapping.name == "defaults"
+    assert mapping.version is None
+    assert mapping.for_declaration is None
+    assert mapping.for_version is None
+    assert mapping.targets[0].naming == "snake_case"
+    assert mapping.targets[0].fields == []
+
+
+def test_mapping_round_trips_through_render_and_reparse():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          naming snake_case
+          id as "customer_id"
+          createdAt as "joined_at" using epochMicros
+        }
+      }
+    }
+    """
+    first = parse_text_to_ir(text)
+    rendered = render_mdl(first)
+    second = parse_text_to_ir(rendered)
+
+    assert first.domains[0].mappings == second.domains[0].mappings
+    # Reproducible: rendering the reparsed tree again yields the same text.
+    assert rendered == render_mdl(second)
+
+
+def _mapping_sources(mapping_first: bool) -> list[WorkspaceDocumentSource]:
+    entity_text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        createdAt: timestamp
+      }
+    }
+    """
+    mapping_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Legacy @ 3 for customer.Customer @ 1 {
+        json {
+          id as "customer_id"
+        }
+      }
+    }
+    """
+    entity_source = WorkspaceDocumentSource(path=Path("entity.mdl"), uri="file:///entity.mdl", text=entity_text)
+    mapping_source = WorkspaceDocumentSource(path=Path("mapping.mdl"), uri="file:///mapping.mdl", text=mapping_text)
+    return [mapping_source, entity_source] if mapping_first else [entity_source, mapping_source]
+
+
+def test_mapping_resolves_across_files_regardless_of_order():
+    for sources in (_mapping_sources(mapping_first=True), _mapping_sources(mapping_first=False)):
+        workspace = load_workspace_from_sources(sources)
+        map_errors = [e for e in workspace.errors if e.code.startswith("MAP-")]
+        assert map_errors == [], map_errors
+
+
+def test_mapping_unqualified_and_qualified_local_reference_both_resolve():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+        legalName: string
+      }
+      mapping Unqualified for Customer @ 1 {
+        json { id as "customer_id" }
+      }
+      mapping Qualified for customer.Customer @ 1 {
+        json { legalName as "legal_name" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_mapping_cross_domain_qualified_reference_resolves():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+    }
+    domain billing {
+      owner: "test-team"
+      mapping External for customer.Customer @ 1 {
+        json { id as "cust_id" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("workspace.mdl"), uri="file:///workspace.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_mapping_unknown_declaration_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Ghost for Missing @ 1 {
+        json { id as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-001"]
+    assert len(map_errors) == 1
+    assert "customer.Missing" in map_errors[0].message
+
+
+def test_mapping_unknown_field_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Legacy for Customer @ 1 {
+        json { nope as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-001"]
+    assert len(map_errors) == 1
+    assert "nope" in map_errors[0].message
+
+
+def test_mapping_unmatched_version_selector_is_rejected():
+    text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      mapping Legacy for Customer @ 2 {
+        json { id as "x" }
+      }
+    }
+    """
+    source = WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+    workspace = load_workspace_from_sources([source])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-005"]
+    assert len(map_errors) == 1
+
+
+def _overlapping_range_sources(reversed_order: bool) -> list[WorkspaceDocumentSource]:
+    entity_text = """
+    domain customer {
+      owner: "test-team"
+      entity Customer @ 1 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 2 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 3 (additive) {
+        @key id: uuid
+      }
+      entity Customer @ 4 (additive) {
+        @key id: uuid
+      }
+    }
+    """
+    first_range_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Early for Customer @ >=1<5 {
+        json { id as "a" }
+      }
+    }
+    """
+    second_range_text = """
+    domain customer {
+      owner: "test-team"
+      mapping Late for Customer @ >=3<7 {
+        json { id as "b" }
+      }
+    }
+    """
+    entity_source = WorkspaceDocumentSource(path=Path("entity.mdl"), uri="file:///entity.mdl", text=entity_text)
+    first_source = WorkspaceDocumentSource(path=Path("early.mdl"), uri="file:///early.mdl", text=first_range_text)
+    second_source = WorkspaceDocumentSource(path=Path("late.mdl"), uri="file:///late.mdl", text=second_range_text)
+    return (
+        [entity_source, second_source, first_source] if reversed_order else [entity_source, first_source, second_source]
+    )
+
+
+def test_mapping_overlapping_noncontaining_ranges_are_rejected_in_either_file_order():
+    for sources in (_overlapping_range_sources(False), _overlapping_range_sources(True)):
+        workspace = load_workspace_from_sources(sources)
+        map_errors = [e for e in workspace.errors if e.code == "MAP-003"]
+        assert len(map_errors) == 1, workspace.errors
+        assert "Early" in map_errors[0].message
+        assert "Late" in map_errors[0].message
+
+
+def test_removed_mapping_file_leaves_no_stale_rule():
+    sources = _mapping_sources(mapping_first=False)
+    first = load_workspace_from_sources(sources)
+    assert [e for e in first.errors if e.code.startswith("MAP-")] == []
+
+    cached_sources = {source.uri: ws_source for source, ws_source in zip(sources, first.sources, strict=True)}
+    remaining = [sources[0]]  # drop the mapping-only file
+    second = load_workspace_from_sources(remaining, cached_sources=cached_sources)
+    assert second.mdl.domains[0].mappings == []
+
+
 def test_load_workspace_postcard_warning_resolves_indirect_connector_binding(tmp_path):
     """The postcard warning must resolve two-level bindings the same way the
     Rust emitter does (a model binding referencing a connector binding's
@@ -509,3 +788,121 @@ binding cart-row {
     postcard_warnings = [w for w in workspace.warnings if w.code == "POSTCARD"]
     assert len(postcard_warnings) == 1
     assert "orders.Wishlist" in postcard_warnings[0].message
+
+
+def _scope_source(text: str) -> WorkspaceDocumentSource:
+    return WorkspaceDocumentSource(path=Path("customer.mdl"), uri="file:///customer.mdl", text=text)
+
+
+_SCOPE_FIXTURE = """
+domain customer {{
+  owner: "test-team"
+  entity Customer @ 1 (additive) {{
+    @key id: uuid
+    legalName: string
+  }}
+{mappings}
+}}
+"""
+
+
+def test_field_override_wins_over_domain_naming_convention_which_wins_over_builtin():
+    """Remove each winning override successively; only that option falls back (C06, D1)."""
+    with_both = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping defaults {
+    json { naming snake_case }
+  }
+  mapping Legacy for Customer @ 1 {
+    json { legalName as "legal_name_override" }
+  }
+"""
+    )
+    with_domain_only = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping defaults {
+    json { naming snake_case }
+  }
+"""
+    )
+    with_neither = _SCOPE_FIXTURE.format(mappings="")
+
+    from modelable.registry.mapping_resolver import resolve_field_representation
+    from modelable.registry.resolver import _iter_candidates_for_name
+
+    def resolved_name(text: str) -> str:
+        workspace = load_workspace_from_sources([_scope_source(text)])
+        assert workspace.errors == []
+        domain = workspace.mdl.domains[0]
+        candidate = next(
+            c for c in _iter_candidates_for_name(workspace.mdl, "customer", "Customer") if c.version_number == 1
+        )
+        values, _ = resolve_field_representation(workspace.mdl, domain, candidate, "json", "legalName")
+        return values["name"]
+
+    assert resolved_name(with_both) == "legal_name_override"
+    assert resolved_name(with_domain_only) == "legal_name"
+    assert resolved_name(with_neither) == "legalName"
+
+
+def test_conflicting_domain_naming_conventions_are_rejected_in_either_order():
+    first = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping A { json { naming snake_case } }
+  mapping B { json { naming camelCase } }
+"""
+    )
+    second = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping B { json { naming camelCase } }
+  mapping A { json { naming snake_case } }
+"""
+    )
+    for text in (first, second):
+        workspace = load_workspace_from_sources([_scope_source(text)])
+        map_errors = [e for e in workspace.errors if e.code == "MAP-002"]
+        assert len(map_errors) == 1, workspace.errors
+        assert "'A'" in map_errors[0].message
+        assert "'B'" in map_errors[0].message
+
+
+def test_identical_domain_naming_conventions_are_accepted():
+    text = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping A { json { naming snake_case } }
+  mapping B { json { naming snake_case } }
+"""
+    )
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []
+
+
+def test_unsupported_using_representation_is_rejected():
+    text = _SCOPE_FIXTURE.format(
+        mappings="""
+  mapping Legacy for Customer @ 1 {
+    json { legalName using epochMicros }
+  }
+"""
+    )
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    map_errors = [e for e in workspace.errors if e.code == "MAP-002"]
+    assert len(map_errors) == 1
+    assert "epochMicros" in map_errors[0].message
+
+
+def test_supported_using_representation_for_value_family_is_accepted():
+    text = """
+domain customer {
+  owner: "test-team"
+  entity Customer @ 1 (additive) {
+    @key id: uuid
+    createdAt: timestamp
+  }
+  mapping Legacy for Customer @ 1 {
+    json { createdAt using epochMicros }
+  }
+}
+"""
+    workspace = load_workspace_from_sources([_scope_source(text)])
+    assert [e for e in workspace.errors if e.code.startswith("MAP-")] == []

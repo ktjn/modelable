@@ -18,14 +18,14 @@
 
 ## Fields
 
-| Field | Lineage | Annotations | Classification |
-|---|---|---|---|
-| customerId | direct: customer.customerId (customer.Customer) | — | — |
-| displayName | direct: customer.displayName (customer.Customer) | — | — |
-| status | direct: customer.status (customer.Customer) | — | — |
-| tags | direct: customer.tags (customer.Customer) | — | — |
-| metadata | direct: customer.metadata (customer.Customer) | — | — |
-| address | direct: customer.address (customer.Customer) | — | — |
-| favoriteProduct | direct: customer.favoriteProduct (customer.Customer) | — | — |
-| createdAt | direct: customer.createdAt (customer.Customer) | @server | — |
-| updatedAt | direct: customer.updatedAt (customer.Customer) | @server | — |
+| Field | Type | Lineage | Annotations | Classification |
+|---|---|---|---|---|
+| customerId | uuid | direct: customer.customerId (customer.Customer) | — | — |
+| displayName | string | direct: customer.displayName (customer.Customer) | — | — |
+| status | enum(active, suspended, deleted) | direct: customer.status (customer.Customer) | — | — |
+| tags | array<string> | direct: customer.tags (customer.Customer) | — | — |
+| metadata | map<string,int> | direct: customer.metadata (customer.Customer) | — | — |
+| address | object | direct: customer.address (customer.Customer) | — | — |
+| favoriteProduct | ref<catalog.ProductReply> | direct: customer.favoriteProduct (customer.Customer) | — | — |
+| createdAt | timestamp | direct: customer.createdAt (customer.Customer) | @server | — |
+| updatedAt | timestamp | direct: customer.updatedAt (customer.Customer) | @server | — |

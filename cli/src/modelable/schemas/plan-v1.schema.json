@@ -19,6 +19,7 @@
     "where": {"type": ["string", "null"], "minLength": 1},
     "group_by": {"type": "array", "items": {"type": "string"}},
     "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+    "target_representations": {"type": "array", "items": {"$ref": "#/$defs/targetRepresentation"}},
     "planner_metadata": {
       "type": "object",
       "additionalProperties": false,
@@ -97,6 +98,7 @@
     },
     "directField": {"allOf": [{"$ref": "#/$defs/fieldCommon"}, {"type": "object", "required": ["kind", "source_alias", "source_field"], "properties": {"kind": {"const": "direct"}, "source_alias": {"type": "string", "minLength": 1}, "source_field": {"type": "string", "minLength": 1}}}]},
     "computedField": {"allOf": [{"$ref": "#/$defs/fieldCommon"}, {"type": "object", "required": ["kind", "expression"], "properties": {"kind": {"const": "computed"}, "expression": {"type": "string", "minLength": 1}}}]},
-    "governanceFinding": {"type": "object", "additionalProperties": false, "required": ["code", "subject", "message"], "properties": {"code": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "message": {"type": "string", "minLength": 1}}}
+    "governanceFinding": {"type": "object", "additionalProperties": false, "required": ["code", "subject", "message"], "properties": {"code": {"type": "string", "minLength": 1}, "subject": {"type": "string", "minLength": 1}, "message": {"type": "string", "minLength": 1}}},
+    "targetRepresentation": {"type": "object", "additionalProperties": false, "required": ["target", "mapping_selection", "fingerprint"], "properties": {"target": {"type": "string", "minLength": 1}, "mapping_selection": {"type": ["string", "null"], "minLength": 1}, "fingerprint": {"type": "string", "minLength": 1}}}
   }
 }

@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=./schema.json
+# Ninth "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T14), bound after T13. Bound to the requester-approved D7
+# direction in ../modelable-3.0-design.md. Investigation found the row's
+# three failing cases -- preserved ORDER BY key ordering, explicit
+# unsupported-uniqueness reporting, and postgres/clickhouse mapping
+# isolation -- already hold under T13's dialect-aware resolution and
+# pre-existing ClickHouse DDL code; confirmed with regression tests
+# rather than reimplemented.
+system: {id: modelable-3.0-t14-slice, version: "0.1", status: draft}
+capabilities:
+  - id: sql-clickhouse-mapping-aware-storage-naming
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.sql's ClickHouse dialect dispatch (target sql-clickhouse)
+      already resolves a storage mapping's declaration-level and
+      field-level `as` overrides through the same dialect-parameterized
+      helpers T13 built for sql-postgres (_resolve_table_name,
+      _resolve_column_name, _resolve_projection_column, each called with
+      dialect="clickhouse"), so a renamed column stays consistent across
+      CREATE TABLE, the ORDER BY key clause and a secondary index's
+      inline data-skipping-index clause. A mapping's sql-postgres target
+      block never applies when emitting sql-clickhouse for the same
+      declaration (and vice versa), since each dialect resolves only its
+      own target=f"sql-{dialect}" string. A declared `unique: true`
+      secondary index on ClickHouse already emits an explicit type_loss
+      warning ("ClickHouse MergeTree tables cannot enforce uniqueness")
+      rather than silently dropping or misrepresenting the guarantee,
+      unaffected by whether the column was renamed through a mapping.
+    preconditions: [a model or projection with a storage `mapping` overriding table/column names for target sql-clickhouse, or a secondary index declaring unique: true]
+    postconditions:
+      - A mapping's declaration-level `as` renames the ClickHouse CREATE TABLE's table name.
+      - A mapping's field-level `as` renames a column consistently in CREATE TABLE, the ORDER BY key clause, and secondary index clauses.
+      - A mapping's sql-postgres target block does not affect sql-clickhouse emission for the same declaration; the binding/overlay/default name applies instead.
+      - A secondary index with unique: true on ClickHouse still emits the existing "cannot enforce uniqueness" warning regardless of mapping-driven renames.
+    invariants:
+      - The legacy overlay mechanism and binding-based table resolution are unmodified.
+      - The plan-based projection path (sql_plan.py) is unmodified, same gap as T06-T08/T10/T12/T13.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError, LookupError]
+components:
+  - id: sql-clickhouse-mapping-aware-storage-naming-unit
+    version: "0.1"
+    status: specified
+    description: T14 sql-clickhouse mapping-aware storage-naming regression slice ahead of 3.0 G0 implementation.
+    provides: [sql-clickhouse-mapping-aware-storage-naming]
+    source_paths:
+      - cli/src/modelable/emitters/sql.py
+      - cli/src/modelable/registry/mapping_resolver.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_sql.py
+      - cli/tests/test_workspace.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds regression test coverage confirming T13's dialect-parameterized resolution and pre-existing ClickHouse DDL code already satisfy this row."
+requirements:
+  - id: MOD-30-T14-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: sql-clickhouse-mapping-aware-storage-naming
+    category: functional
+    criteria:
+      - A mapping's declaration-level and field-level `as` renames the table/columns consistently across CREATE TABLE, ORDER BY and secondary index clauses on ClickHouse.
+      - A mapping's sql-postgres target block never applies when emitting sql-clickhouse for the same declaration.
+      - A unique: true secondary index on ClickHouse still reports the existing explicit uniqueness-not-enforced warning.
+  - id: MOD-30-T14-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t14-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: the plan-based projection path (sql_plan.py) is unaffected, same reason as T06-T08/T10/T12/T13's gaps."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a regression-test-only slice with no production code change; add requirements and evidence for any that do."
+risks:
+  - id: t14-verification-category-gap
+    target: modelable-3.0-t14-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T14-02]
+    waives: verification-category
+    expires: verification
+evidence: []

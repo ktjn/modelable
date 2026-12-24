@@ -7,7 +7,9 @@ from typing import cast
 from modelable.planner.protocol import PlanDocument, validate_plan
 
 
-def emit_openmetadata_projection_plan(plan: PlanDocument) -> tuple[dict[str, object], list[dict[str, str]]]:
+def emit_openmetadata_projection_plan(
+    plan: PlanDocument, *, owner: str | None = None
+) -> tuple[dict[str, object], list[dict[str, str]]]:
     """Build one OpenMetadata projection asset from a validated plan document."""
     plan = validate_plan(plan)
     domain = _plan_string(plan, "domain")
@@ -79,6 +81,8 @@ def emit_openmetadata_projection_plan(plan: PlanDocument) -> tuple[dict[str, obj
         "source": {"model": source_model, "version": source_version, "alias": source_alias},
         "fields": fields,
     }
+    if owner:
+        asset["owner"] = owner
     joins = _plan_list(plan, "joins")
     if joins:
         asset["joins"] = [

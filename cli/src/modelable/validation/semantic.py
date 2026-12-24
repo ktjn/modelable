@@ -36,8 +36,10 @@ from modelable.parser.ir import (
     SemanticTypeDecl,
     SourceRef,
     UnionType,
+    ValueConstraint,
     WireTargetHint,
 )
+from modelable.registry.mapping_resolver import MappingSelectionError, validate_mapping_selection
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration, resolve_ref_type
 
 _VALID_CLASSIFICATION_LEVELS = {level.value for level in ClassificationLevel}
@@ -279,6 +281,7 @@ def validate_diagnostics(
         _validate_projections(domain.name, domain.projections, diagnostics, path, mdl)
         _validate_semantic_types(domain, mdl, diagnostics, path)
         _validate_index_decls(domain, diagnostics, path)
+        _validate_unique_constraints(domain, diagnostics, path)
         _validate_api_declarations(domain, diagnostics, path)
     return diagnostics
 
@@ -346,6 +349,24 @@ def _validate_api_declarations(
                     diagnostics.append(
                         _diag("SEM", f"{operation_fqn}: invalid response status code {status_code}", path)
                     )
+
+
+def validate_api_mapping_selections(mdl: MdlFile, diagnostics: list[Diagnostic], path: str | Path | None) -> None:
+    """Reject an API operation's mapping selection (T05, D7) that names no
+    mapping declared anywhere in the merged workspace. Runs against the
+    fully merged MdlFile, not per-source, since the referenced `mapping`
+    declaration may live in a different file than the API operation (C04's
+    file-independence guarantee)."""
+    for domain in mdl.domains:
+        for api in domain.apis:
+            for operation in api.operations:
+                if operation.mapping_selection is None:
+                    continue
+                operation_fqn = f"{domain.name}.{api.model}@{api.version} operation '{operation.name}'"
+                try:
+                    validate_mapping_selection(mdl, operation.mapping_selection)
+                except MappingSelectionError as exc:
+                    diagnostics.append(_diag("SEM", f"{operation_fqn}: {exc}", path))
 
 
 def _validate_enum_members(
@@ -1272,6 +1293,72 @@ def _validate_json_wire_hint(
         )
 
 
+# Modelable's unsized `int` has no declared bit width; every existing emitter
+# (including the default, unhinted Rust mapping) treats it as a signed 64-bit
+# value, so that is the source value domain a `rust.type` override narrows from.
+_UNSIZED_INT_DEFAULT_BOUNDS = _INTEGER_BOUNDS["i64"]
+
+
+def _constrained_value_domain_bounds(
+    default_bounds: tuple[int, int], constraints: list[ValueConstraint]
+) -> tuple[int, int]:
+    """Narrow a default [min, max] value domain by explicit `constraint { min, max }` (D3)."""
+    low, high = default_bounds
+    for constraint in constraints:
+        if (
+            constraint.kind == "min"
+            and isinstance(constraint.value, (int, float))
+            and not isinstance(constraint.value, bool)
+        ):
+            low = max(low, int(constraint.value))
+        elif (
+            constraint.kind == "max"
+            and isinstance(constraint.value, (int, float))
+            and not isinstance(constraint.value, bool)
+        ):
+            high = min(high, int(constraint.value))
+    return low, high
+
+
+def _validate_rust_integer_representation_losslessness(
+    fqn: str,
+    field: FieldDef | ProjectionField,
+    hint: WireTargetHint,
+    path: str | Path | None,
+    *,
+    label: str,
+    field_type: FieldType | None = None,
+) -> list[Diagnostic]:
+    """Reject a `rust.type` override that cannot losslessly hold the field's declared
+    value domain (C09, D3). Never infers a narrower domain from the target: only an
+    explicit `constraint { min, max }` on the field can justify a narrowing override.
+    Scoped to the field's own unsized `int` type, the only kind this hint accepts.
+    """
+    if hint.type not in _INTEGER_BOUNDS:
+        return []
+    if not (isinstance(field, FieldDef) and isinstance(field_type, PrimitiveType) and field_type.kind == "int"):
+        # A projection's direct-mapped field does not carry the source model
+        # field's constraints (no inheritance step exists yet); scoping to
+        # model fields avoids a false "lossy" report where the real
+        # constraint is simply invisible here, at the cost of not yet
+        # catching the same mismatch on a projection's own wire override.
+        return []
+    target_low, target_high = _INTEGER_BOUNDS[hint.type]
+    source_low, source_high = _constrained_value_domain_bounds(_UNSIZED_INT_DEFAULT_BOUNDS, field.constraints)
+    if source_low < target_low or source_high > target_high:
+        return [
+            _diag(
+                "SEM",
+                f"{fqn}: field '{label}' maps to Rust {hint.type}, which cannot represent every value in the "
+                f"declared domain [{source_low}, {source_high}] without loss; add a constraint narrowing the "
+                f"field to fit inside {hint.type}'s range [{target_low}, {target_high}], or choose a wider or "
+                "differently-signed rust.type",
+                path,
+            )
+        ]
+    return []
+
+
 def _validate_rust_wire_hint(
     fqn: str,
     field: FieldDef | ProjectionField,
@@ -1317,6 +1404,9 @@ def _validate_rust_wire_hint(
                 path,
             )
         )
+    diagnostics.extend(
+        _validate_rust_integer_representation_losslessness(fqn, field, hint, path, label=label, field_type=field_type)
+    )
     if hint.case is not None and hint.case not in _VALID_RUST_CASE_VALUES:
         diagnostics.append(
             _diag(
@@ -1435,7 +1525,7 @@ def _resolve_field_type_from_version(
             return None
         try:
             source_domain, source_model = version.source.model.rsplit(".", 1)
-        except ValueError, AttributeError:
+        except (ValueError, AttributeError):  # fmt: skip
             return None
         try:
             resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", version.source.version)
@@ -1483,6 +1573,33 @@ def _validate_index_decls(
             continue
 
         _validate_index_decl_against_version(domain.name, decl, model_version, diagnostics, path)
+
+
+def _validate_unique_constraints(
+    domain: DomainDef,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    """Reject a declaration-level `@unique(fields: [...])` naming a field not
+    present on the declaration (3.0, D3). Field-level `@unique` sugar always
+    names an existing field by construction and needs no check here."""
+    for model_name, versions in domain.models.items():
+        for version in versions:
+            if not version.unique_constraints:
+                continue
+            fqn = f"{domain.name}.{model_name}@{version.version}"
+            field_names = {field.name for field in version.fields}
+            for constraint in version.unique_constraints:
+                unknown = [name for name in constraint.fields if name not in field_names]
+                if unknown:
+                    diagnostics.append(
+                        _diag(
+                            "SEM",
+                            f"{fqn}: @unique(fields: [{', '.join(constraint.fields)}]) references "
+                            f"unknown field(s) {', '.join(sorted(unknown))}",
+                            path,
+                        )
+                    )
 
 
 def _validate_index_decl_against_version(
@@ -1566,6 +1683,35 @@ def _validate_index_decls_against_evolved_versions(
         if model_version is None:
             continue
         _validate_index_decl_against_version(domain.name, decl, model_version, diagnostics, path)
+
+
+def _validate_unique_constraints_against_evolved_versions(
+    domain: DomainDef,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    """Complete the field-based checks `_validate_unique_constraints` skipped
+    for any evolves-declared version, now that
+    workspace.py::_expand_model_evolutions has populated domain.models with
+    that version's full field list and inherited/own unique_constraints."""
+    evolved_versions = {(evolution.name, evolution.version) for evolution in domain.model_evolutions}
+    for model_name, versions in domain.models.items():
+        for version in versions:
+            if (model_name, version.version) not in evolved_versions or not version.unique_constraints:
+                continue
+            fqn = f"{domain.name}.{model_name}@{version.version}"
+            field_names = {field.name for field in version.fields}
+            for constraint in version.unique_constraints:
+                unknown = [name for name in constraint.fields if name not in field_names]
+                if unknown:
+                    diagnostics.append(
+                        _diag(
+                            "SEM",
+                            f"{fqn}: @unique(fields: [{', '.join(constraint.fields)}]) references "
+                            f"unknown field(s) {', '.join(sorted(unknown))}",
+                            path,
+                        )
+                    )
 
 
 def _type_has_cross_scope_compat_deps(field_type: FieldType) -> bool:

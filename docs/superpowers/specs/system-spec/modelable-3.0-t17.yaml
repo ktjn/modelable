@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=./schema.json
+# Twelfth slice of the Modelable 3.0 targets track (T17), bound after
+# T16. Bound to the requester-approved D7 direction in
+# ../modelable-3.0-design.md. Like T15/T16, this row depends on T02/T03
+# rather than the `mapping` system. Found that neither openmetadata.py's
+# model asset nor openmetadata_plan.py's projection asset carried any
+# per-asset owner at all (only the domain-level default and each
+# field's own @owner annotation existed), so an `ownership` declaration
+# override never reached an asset's own owner field.
+system: {id: modelable-3.0-t17-slice, version: "0.1", status: draft}
+capabilities:
+  - id: openmetadata-asset-ownership-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.openmetadata and emitters.openmetadata_plan now resolve
+      each model/projection asset's own owner through
+      governance.checker.resolve_effective_ownership (T03) and attach it
+      as that asset's `owner` field, mirroring T15/T16's dbt/markdown
+      fix. Previously only the domain-level `owner` key and each field's
+      own `@owner` annotation existed -- an `ownership` declaration
+      overriding one specific model or projection never reached that
+      asset's own representation at all, only the domain-wide default.
+      emit_openmetadata_projection_plan gained an owner keyword
+      parameter (defaulting to None, omitted from the asset when absent)
+      so existing callers passing no owner are unaffected.
+    preconditions: [a model/projection with an ownership declaration overriding the domain default]
+    postconditions:
+      - A model or projection's OpenMetadata asset carries its own effective owner (T03), distinct from and taking priority over the domain-level default, when an `ownership` declaration overrides it.
+      - An asset with no applicable ownership override omits the owner key entirely, exactly as before this slice (verified via the existing plan-fixture equality test).
+      - Field-level classification/PII/lineage resolution (already correct) is unmodified.
+    invariants:
+      - A field's own @owner annotation (registry.resolver.annotation_owner) remains entirely independent of asset-level ownership; neither overrides the other.
+      - The domain-level `owner` key on the top-level OpenMetadata document is unmodified.
+    failure_modes: [OwnershipConflictError]
+components:
+  - id: openmetadata-asset-ownership-resolution-unit
+    version: "0.1"
+    status: specified
+    description: T17 openmetadata asset-ownership slice ahead of 3.0 G0 implementation.
+    provides: [openmetadata-asset-ownership-resolution]
+    source_paths:
+      - cli/src/modelable/emitters/openmetadata.py
+      - cli/src/modelable/emitters/openmetadata_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_openmetadata.py
+      - cli/tests/test_emit_openmetadata_openlineage_enum_types.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration resolution reusing an already-reviewed resolver (resolve_effective_ownership); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T17-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: openmetadata-asset-ownership-resolution
+    category: functional
+    criteria:
+      - "A model or projection's OpenMetadata asset carries its own effective owner when an `ownership` declaration overrides the domain default, distinct from that default."
+      - "An asset with no applicable ownership override continues to omit the owner key exactly as before."
+  - id: MOD-30-T17-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t17-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: emit_openmetadata_projection_plan's field dicts carry no resolved `type` at all (unlike the model path's _type_name), so a projection field's qualified enum/semantic identity is absent from OpenMetadata projection assets -- out of this row's explicit scope (owners and classifications), not fixed here."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t17-projection-type-fidelity-gap
+    target: modelable-3.0-t17-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T17-02]
+    waives: verification-category
+    expires: verification
+evidence: []

@@ -95,7 +95,7 @@ def impact(
     output_format: str,
 ) -> None:
     """Report compatibility consequences for a version change."""
-    workspace = load_workspace_or_exit(source)
+    workspace = load_workspace_or_exit(source, quiet=output_format == "json")
     if snapshot_path is not None:
         try:
             workspace = load_workspace_with_snapshot(workspace, snapshot_path)

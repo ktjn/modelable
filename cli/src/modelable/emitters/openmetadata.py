@@ -5,6 +5,7 @@ from pathlib import Path
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.openmetadata_plan import emit_openmetadata_projection_plan
+from modelable.governance.checker import resolve_effective_ownership
 from modelable.parser.ir import (
     ArrayType,
     DecimalType,
@@ -47,12 +48,14 @@ def emit_openmetadata(workspace: Workspace, out_dir: Path) -> list[EmittedArtifa
 
         for model_name, model_versions in sorted(domain.models.items()):
             for version in sorted(model_versions, key=lambda item: item.version):
-                assets.append(_model_asset(domain, model_name, version))
+                owner, _contact = resolve_effective_ownership(domain, model_name, version.version)
+                assets.append(_model_asset(domain, model_name, version, owner=owner))
 
         for projection_name, projection_versions in sorted(domain.projections.items()):
             for projection_version in sorted(projection_versions, key=lambda item: item.version):
                 plan = plans[(domain.name, projection_name, projection_version.version)]
-                projection_asset, projection_lineage = emit_openmetadata_projection_plan(plan)
+                owner, _contact = resolve_effective_ownership(domain, projection_name, projection_version.version)
+                projection_asset, projection_lineage = emit_openmetadata_projection_plan(plan, owner=owner)
                 assets.append(projection_asset)
                 lineage.extend(projection_lineage)
 
@@ -72,8 +75,8 @@ def emit_openmetadata(workspace: Workspace, out_dir: Path) -> list[EmittedArtifa
     return artifacts
 
 
-def _model_asset(domain: DomainDef, model_name: str, version: ModelVersion) -> dict[str, object]:
-    return {
+def _model_asset(domain: DomainDef, model_name: str, version: ModelVersion, *, owner: str | None) -> dict[str, object]:
+    asset: dict[str, object] = {
         "name": model_name,
         "kind": version.model_kind.value,
         "version": version.version,
@@ -81,6 +84,9 @@ def _model_asset(domain: DomainDef, model_name: str, version: ModelVersion) -> d
         "fullyQualifiedName": _asset_fqn(domain.name, model_name, version.version),
         "fields": [_model_field(field) for field in version.fields],
     }
+    if owner:
+        asset["owner"] = owner
+    return asset
 
 
 def _model_field(field: FieldDef) -> dict[str, object]:

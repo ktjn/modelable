@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./schema.json
+# Fifth implementable slice of the Modelable 3.0 roadmap (C05). Bound to the
+# requester-approved D3/D5 direction in ../modelable-3.0-design.md. Isolates the
+# 2.x @wire(json: "number") semantic-type lowering from a new representation-free
+# semantic view (Workspace.semantic_mdl), so a mapping's presence provably does
+# not change semantic identity. Does not add the `document` value type or
+# single/composite @unique (deferred from C03; real emitter blast radius, needs
+# its own slice alongside T02).
+system: {id: modelable-3.0-c05-slice, version: "0.1", status: draft}
+capabilities:
+  - id: semantic-view-isolation
+    version: "0.1"
+    status: specified
+    description: >-
+      Workspace.semantic_mdl is the merged, model-evolution-expanded workspace
+      captured before _apply_semantic_json_wire mutates fields with the 2.x
+      @wire(json: "number") lowering. Constraints, nested object field shape,
+      projection lineage and field resolution are identical whether or not a
+      3.0 `mapping` declaration targets the same model, in both semantic_mdl
+      and the legacy mdl view, and the legacy view's lowering is unchanged.
+    preconditions: [merged MdlFile after domain merge and model-evolution expansion]
+    postconditions:
+      - semantic_mdl's fields never carry the lowered @wire(json) annotation, even when mdl's do.
+      - A model's constraints, a nested object field's resolved type, and a chained projection's lineage are byte-identical whether or not an unrelated mapping targets the same declaration.
+      - Model-evolution-expanded fields (add/remove/rename/replace) are present in semantic_mdl exactly as in mdl.
+      - Cycle detection and existing wire-lowering behavior for the legacy mdl view are unchanged (regression).
+    invariants:
+      - The protective clone only runs when the workspace could possibly need wire lowering (at least one semantic type carries @wire(json) or an alias chain); a workspace with none pays no extra cost.
+    failure_modes: [ValueError]
+components:
+  - id: semantic-view-isolation-unit
+    version: "0.1"
+    status: specified
+    description: C05 semantic/representation isolation slice ahead of 3.0 G0 implementation.
+    provides: [semantic-view-isolation]
+    source_paths:
+      - cli/src/modelable/compiler/workspace.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_model_evolution.py
+      - cli/tests/test_semantic_json_wire.py
+      - cli/tests/test_projection_fields.py
+      - cli/tests/test_lineage.py
+      - cli/tests/test_constraints.py
+      - cli/tests/test_p2_boundaries_perf_and_cleanup.py
+    formal_assessment:
+      applies: false
+      rationale: "A conditional shallow snapshot taken once per load; no concurrency or persisted state."
+requirements:
+  - id: MOD-30-C05-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-view-isolation
+    category: functional
+    criteria:
+      - "A field whose semantic type carries @wire(json: \"number\") has the lowered annotation in mdl but not in semantic_mdl."
+      - A model's constraints are identical between a workspace with and without an unrelated mapping targeting that model, in both mdl and semantic_mdl.
+  - id: MOD-30-C05-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-view-isolation
+    category: semantic
+    criteria:
+      - A nested object field's resolved type/optionality and a chained projection's lineage are identical whether or not an unrelated mapping exists for the same model.
+      - semantic_mdl reflects model-evolution expansion (add/remove/rename/replace) exactly as mdl does.
+  - id: MOD-30-C05-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-view-isolation
+    kind: non-functional
+    category: performance
+    criteria:
+      - A workspace with zero semantic types carrying @wire(json) (or an alias chain to one) pays no additional clone cost for semantic_mdl; the existing 10k-declaration incremental-sync budget test governs this, and its result in this environment is not attributable to this change (verified by reproducing the same result against the pre-change commit).
+  - id: MOD-30-C05-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c05-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: document value type and single/composite @unique remain deferred from C03/C05 pending a coordinated emitter-compatible rollout alongside T02; semantic_mdl does not yet run auto-projection/enum-projection/selection expansion, so projection field lists there reflect only authored fields, not pick/omit expansions."
+risks:
+  - id: c05-verification-category-gap
+    target: modelable-3.0-c05-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C05-04]
+    waives: verification-category
+    expires: verification
+evidence: []

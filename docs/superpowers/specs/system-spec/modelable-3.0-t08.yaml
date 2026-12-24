@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=./schema.json
+# Third "built-in target inventory" slice of the Modelable 3.0 targets
+# track (T08), bound after T07. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md. Resolves the model-emission
+# path of the csharp target's JSON attribute choice for wide-integer
+# fields through the mapping system's `using` option, mirroring T07's
+# typescript pattern. Same decimal-vocabulary and plan-path gaps as T07.
+system: {id: modelable-3.0-t08-slice, version: "0.1", status: draft}
+capabilities:
+  - id: csharp-mapping-aware-json-attributes
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.csharp._emit_model resolves each field's effective `using`
+      option through registry.mapping_resolver.explain_target_mapping
+      (target "json") and passes it into _csharp_json_attrs, which now
+      prioritizes an explicit `using` over the legacy @wire(json: ...)
+      encoding hint when deciding whether to emit
+      [JsonNumberHandling(AllowReadingFromString | WriteAsString)] for a
+      wide-integer (i64/u64/i128/u128) field. `using: number` suppresses
+      the attribute for only the field it names; the field's own emitted
+      C# type (ulong, long, UInt128, ...) is unaffected -- only the
+      serialization attribute changes. A field with no mapping override
+      is unaffected by this slice.
+    preconditions: [a model version with a wide-integer field, optionally overridden by a mapping's `using` for target json]
+    postconditions:
+      - "A wide-integer field with a mapping `using: number` override omits the JsonNumberHandling attribute; `using: string` (or no override) keeps it."
+      - A nullable wide-integer field with an override gets the correct (present or absent) attribute exactly once, never duplicated.
+      - A sibling wide-integer field with no override is unaffected by another field's override.
+      - A workspace with no applicable mapping behaves exactly as before this slice.
+    invariants:
+      - DecimalType's JsonConverter attribute choice is unmodified by this slice; no `using` vocabulary exists for the decimal family yet.
+      - The plan-based projection path (csharp_plan.py) is unmodified; same gap as T06/T07.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError, MappingRepresentationError]
+components:
+  - id: csharp-mapping-aware-json-attributes-unit
+    version: "0.1"
+    status: specified
+    description: T08 csharp mapping-aware JSON-attribute slice ahead of 3.0 G0 implementation.
+    provides: [csharp-mapping-aware-json-attributes]
+    source_paths:
+      - cli/src/modelable/emitters/csharp.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_csharp.py
+      - cli/tests/test_emit_csharp_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field-option resolution reusing an already-reviewed mapping resolver; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T08-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: csharp-mapping-aware-json-attributes
+    category: functional
+    criteria:
+      - "A wide-integer field's mapping `using: number` override omits the JsonNumberHandling attribute for that field only; a sibling field without an override keeps its default attribute."
+      - A nullable wide-integer field with an override gets the correct attribute presence exactly once, not duplicated.
+  - id: MOD-30-T08-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t08-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, unresolved gap: the decimal value family has no registered `using` vocabulary, so DecimalType's JsonConverter attribute choice is not yet mapping-aware; the plan-based projection path (csharp_plan.py) is unaffected, same reason as T06/T07's plan-path gap."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a pure in-memory resolution reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks:
+  - id: t08-verification-category-gap
+    target: modelable-3.0-t08-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T08-02]
+    waives: verification-category
+    expires: verification
+evidence: []

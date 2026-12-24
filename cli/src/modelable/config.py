@@ -89,6 +89,23 @@ class ModelableConfig:
             raise ValueError("[targets.typescript].legacy_numbers must be a boolean")
         return configured.value
 
+    def mapping_selection_for(self, target: str) -> str | None:
+        """Return the project-level named mapping selection for a target
+        (``[mappings]`` in modelable.toml, D8's CLI -> project -> unnamed
+        MDL mapping -> built-in default precedence). A ``[mappings]`` entry
+        selects one declaration by name/version only; it never carries
+        representation rules (naming/as/using) -- those belong in an MDL
+        `mapping` declaration."""
+        configured = self.values.get(f"mappings.{target}")
+        if configured is None:
+            return None
+        if not isinstance(configured.value, str) or not configured.value:
+            raise ValueError(
+                f'[mappings].{target} must select a mapping by name (e.g. "PublicApi" or "PublicApi@2"); '
+                "representation rules (naming, as, using) belong in an MDL `mapping` declaration, not [mappings]"
+            )
+        return configured.value
+
     def blocked_registry_actions(self) -> tuple[str, ...]:
         configured = self.values.get("registry.blocked_actions")
         if configured is None:
@@ -134,6 +151,17 @@ def load_config(path: str | Path) -> ModelableConfig:
                     values[f"targets.{target_name}.{name}"] = ConfigValue(
                         value, f"{config_path} [targets.{target_name}]"
                     )
+
+    mappings = data.get("mappings", {})
+    if not isinstance(mappings, dict):
+        raise ValueError("[mappings] in modelable.toml must be a table")
+    for target_name, selection in mappings.items():
+        if isinstance(selection, dict):
+            raise ValueError(
+                f"[mappings].{target_name} must select a mapping by name, not a table; "
+                "representation rules (naming, as, using) belong in an MDL `mapping` declaration, not [mappings]"
+            )
+        values[f"mappings.{target_name}"] = ConfigValue(selection, f"{config_path} [mappings]")
     registry = data.get("registry", {})
     if not isinstance(registry, dict):
         raise ValueError("[registry] in modelable.toml must be a table")

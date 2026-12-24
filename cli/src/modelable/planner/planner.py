@@ -6,6 +6,7 @@ from modelable.parser.ir import (
     Annotation,
     AnnPii,
     AnnServer,
+    AutoProjectionDecl,
     AutoProjectionTarget,
     ClassificationLevel,
     DirectMapping,
@@ -14,6 +15,7 @@ from modelable.parser.ir import (
     MdlFile,
     ModelVersion,
     ProjectionField,
+    ProjectionPresetDecl,
     ProjectionVersion,
     SelectionClause,
     SourceRef,
@@ -35,7 +37,8 @@ def expand_auto_projections(mdl: MdlFile) -> list[str]:
 
 def _expand_domain_auto_projections(domain: DomainDef) -> list[str]:
     errors: list[str] = []
-    for decl in domain.auto_projections:
+    decls: list[AutoProjectionDecl | ProjectionPresetDecl] = [*domain.auto_projections, *domain.projection_presets]
+    for decl in decls:
         model_versions = domain.models.get(decl.model)
         if model_versions is None:
             errors.append(f"{domain.name}: auto projections references unknown model '{decl.model}'")

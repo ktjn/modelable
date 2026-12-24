@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=./schema.json
+# Fourth implementable slice of the Modelable 3.0 roadmap (C04). Bound to the
+# requester-approved D1 direction in ../modelable-3.0-design.md. Resolves a C03
+# mapping's `for` target against the merged workspace (identity and field-path
+# existence only) and rejects conflicting overlapping version selectors. Does
+# not yet apply a mapping's options anywhere (C06) or consume them in an
+# emitter (T01+).
+system: {id: modelable-3.0-c04-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-target-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping's `for <target> @ <version selector>` resolves to an actual
+      model or projection declared anywhere in the merged workspace, whether
+      unqualified (same domain as the mapping) or qualified across domains,
+      and regardless of file order, combined/split files, or cache reuse. Its
+      field-path options are validated against the resolved target's fields.
+      Two mappings whose version selectors overlap without one containing the
+      other are rejected.
+    preconditions: [merged MdlFile after domain merge and model-evolution expansion]
+    postconditions:
+      - An unqualified or qualified mapping target that exists resolves with no MAP-00x error, in any source file order and under cached-source reuse.
+      - A mapping targeting an unknown declaration, an unmatched version, or an unknown field path produces a located MAP-00x error naming the offending reference.
+      - Two mappings covering overlapping, non-containing version ranges of the same target (e.g. >=1<5 and >=3<7) produce a MAP-003 error naming both mapping names.
+      - Removing a workspace file that declared a mapping leaves no resolved rule for it on the next load.
+    invariants:
+      - Resolution runs once, on the freshly merged workspace, never from stale per-file cache state.
+      - No mapping option is applied to any declaration's effective representation yet (C06's job).
+    failure_modes: [LookupError]
+components:
+  - id: mapping-target-resolution-unit
+    version: "0.1"
+    status: specified
+    description: C04 mapping target/field resolution and version-selector conflict detection ahead of 3.0 G0 implementation.
+    provides: [mapping-target-resolution]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/scripts/build_browser_wheel.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_workspace.py
+      - cli/tests/test_identity.py
+      - cli/tests/test_browser_packaging.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure resolution over an already-merged, in-memory workspace; no concurrency, persisted state or protocol surface."
+requirements:
+  - id: MOD-30-C04-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-target-resolution
+    category: functional
+    criteria:
+      - A mapping's for-target resolves identically whether the mapping and its target are combined in one file, split across two files in either order, or reloaded through cached_sources.
+      - Both an unqualified same-domain reference and a qualified cross-domain reference resolve to the correct target.
+  - id: MOD-30-C04-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-target-resolution
+    category: semantic
+    criteria:
+      - An unknown target declaration, an unmatched version selector, and an unknown field path each produce a distinct located MAP-00x error naming the offending reference.
+      - Two mappings covering overlapping, non-containing version ranges for the same target are rejected with both mapping names in the message, in either file order.
+  - id: MOD-30-C04-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-target-resolution
+    kind: non-functional
+    category: resilience
+    criteria:
+      - Removing a source file that declared a mapping, then reloading with the remaining files' cached sources, leaves zero mappings for the removed file's declarations (no stale rule).
+  - id: MOD-30-C04-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c04-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, security and observability verification categories apply to a pure in-memory resolution pass; add requirements and evidence for any that do."
+      - "Record as an explicit follow-up: applying a resolved mapping's as/using/naming options to any declaration's effective representation (C06) and consuming them in an emitter (T01+) are not yet implemented; conflict diagnostics name mapping identities, not source line/column, since MappingDecl does not yet carry source position."
+risks:
+  - id: c04-verification-category-gap
+    target: modelable-3.0-c04-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C04-04]
+    waives: verification-category
+    expires: verification
+evidence: []

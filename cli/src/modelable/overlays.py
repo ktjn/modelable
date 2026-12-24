@@ -140,6 +140,40 @@ def parse_overlay(data: Mapping[str, Any], *, path: Path | None = None) -> Overl
     )
 
 
+def merge_scope_layers(
+    base: Mapping[str, Any],
+    layers: list[list[tuple[Mapping[str, Any], str]]],
+    *,
+    conflict_error: type[ValueError] = OverlayConflictError,
+    label: str = "overlay",
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Merge ascending-specificity option layers (D1, reused by 3.0 mapping scope resolution).
+
+    Each layer is a list of (values, origin_label) pairs that apply at the
+    same specificity; two entries in the same layer disagreeing on a key
+    raise ``conflict_error`` naming both origins (REQ: conflicting peers fail
+    in either order with both locations). Identical duplicate values within a
+    layer are accepted. Disjoint keys merge. Later layers override earlier
+    ones, including ``base``.
+    """
+    values: dict[str, Any] = dict(base)
+    provenance: dict[str, str] = dict.fromkeys(values, "defaults")
+    for layer in layers:
+        supplied: dict[str, tuple[Any, str]] = {}
+        for entry_values, origin in layer:
+            for key, value in entry_values.items():
+                previous = supplied.get(key)
+                if previous is not None and previous[0] != value:
+                    raise conflict_error(
+                        f"equal-specificity {label} conflict for {key!r}: {previous[1]!r} and {origin!r}"
+                    )
+                supplied[key] = (value, origin)
+        for key, (value, origin) in supplied.items():
+            values[key] = value
+            provenance[key] = origin
+    return values, provenance
+
+
 def resolve_overlay(
     document: OverlayDocument,
     identity: str,
@@ -154,27 +188,16 @@ def resolve_overlay(
             raise OverlayError(f"semantic path {semantic_path!r} does not belong to declaration {identity!r}")
         requested_path = semantic_path.partition("#")[2]
 
-    values: dict[str, Any] = dict(document.defaults)
-    provenance = dict.fromkeys(values, "defaults")
     matching = [
         entry
         for entry in document.entries
         if entry._parsed is not None and entry._parsed.matches(declaration, version, requested_path)
     ]
-    for specificity in sorted({entry.specificity for entry in matching}):
-        layer = [entry for entry in matching if entry.specificity == specificity]
-        supplied: dict[str, tuple[Any, str]] = {}
-        for entry in layer:
-            for key, value in entry.values.items():
-                previous = supplied.get(key)
-                if previous is not None and previous[0] != value:
-                    raise OverlayConflictError(
-                        f"equal-specificity overlay conflict for {key!r}: {previous[1]!r} and {entry.selector!r}"
-                    )
-                supplied[key] = (value, entry.selector)
-        for key, (value, selector) in supplied.items():
-            values[key] = value
-            provenance[key] = selector
+    layers = [
+        [(entry.values, entry.selector) for entry in matching if entry.specificity == specificity]
+        for specificity in sorted({entry.specificity for entry in matching})
+    ]
+    values, provenance = merge_scope_layers(document.defaults, layers)
     return OverlayResolution(MappingProxyType(values), MappingProxyType(provenance))
 
 

@@ -10,6 +10,7 @@ from click.testing import CliRunner
 from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
+from modelable.migration_manifest import build_migration_manifest, migration_manifest_path, write_migration_manifest
 from modelable.registry.snapshot import resolve_workspace_snapshot
 
 
@@ -64,6 +65,12 @@ domain customer {
     assert {entry["path"] for entry in manifest["artifacts"]} == {"customer.Customer.v1.ts"}
     assert all(entry["sha256"] for entry in manifest["artifacts"])
     assert all("content" in entry for entry in manifest["artifacts"])
+
+    # The manifest's claimed identity must match the bytes actually written
+    # to disk -- not just be present (T27, D8).
+    for entry in manifest["artifacts"]:
+        written = (output / entry["path"]).read_bytes()
+        assert hashlib.sha256(written).hexdigest() == entry["sha256"], entry["path"]
 
 
 def test_compile_carries_verified_extension_pins_into_manifest(tmp_path: Path) -> None:
@@ -149,3 +156,100 @@ table = "customers"
         "path": "postgres.toml",
         "sha256": hashlib.sha256(overlay.read_bytes()).hexdigest(),
     }
+
+
+def _write_order_workspace(tmp_path: Path) -> Path:
+    source = tmp_path / "orders.mdl"
+    source.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key
+    orderId: uuid
+    total: int
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    return source
+
+
+def test_build_migration_manifest_captures_required_fields(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    manifest = build_migration_manifest(source, targets=("typescript",))
+
+    assert manifest["format"] == "modelable.migration-manifest/v1"
+    assert manifest["compiler_revision"]
+    assert manifest["sources"] == [{"path": "orders.mdl", "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}]
+    assert manifest["source_fingerprint"]
+    assert manifest["config_fingerprint"] is None
+    assert manifest["overlay_fingerprint"] is None
+    assert manifest["target_selections"] == ["typescript"]
+    assert manifest["registry_identities"] == {}
+    assert manifest["protobuf_assignments"] == {}
+    assert manifest["resolved_semantics"] == {
+        "orders.Order@1": manifest["resolved_semantics"]["orders.Order@1"],
+    }
+    assert manifest["representation_names"]["typescript"][0].endswith("orders.Order.v1.ts")
+    assert manifest["artifact_fingerprints"]["typescript"][0]["path"].endswith("orders.Order.v1.ts")
+    assert manifest["artifact_fingerprints"]["typescript"][0]["sha256"]
+    assert manifest["receipt_id"]
+    # Preview-only capture: no destination output or registry state was written.
+    assert not (tmp_path / "generated").exists()
+    assert not (tmp_path / ".modelable").exists()
+
+
+def test_build_migration_manifest_is_repeatable_on_unchanged_workspace(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    first = build_migration_manifest(source, targets=("typescript",))
+    second = build_migration_manifest(source, targets=("typescript",))
+
+    first.pop("created_at")
+    second.pop("created_at")
+    assert first == second
+    assert first["receipt_id"] == second["receipt_id"]
+
+
+def test_build_migration_manifest_rejects_no_targets(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    with pytest.raises(Exception, match="--target"):
+        build_migration_manifest(source, targets=())
+
+
+def test_write_migration_manifest_is_atomic_and_under_migration_dir(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+    manifest = build_migration_manifest(source, targets=("typescript",))
+
+    destination = write_migration_manifest(tmp_path, manifest)
+
+    assert destination == migration_manifest_path(tmp_path)
+    assert destination == tmp_path / ".modelable" / "migration" / "manifest.json"
+    assert not any(tmp_path.joinpath(".modelable", "migration").glob(".manifest.json.tmp-*"))
+    on_disk = json.loads(destination.read_text(encoding="utf-8"))
+    assert on_disk["receipt_id"] == manifest["receipt_id"]
+
+
+def test_cli_migrate_prepare_writes_manifest(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    result = CliRunner().invoke(cli, ["migrate", str(source), "--prepare", "--target", "typescript"])
+
+    assert result.exit_code == 0, result.output
+    manifest_path = tmp_path / ".modelable" / "migration" / "manifest.json"
+    assert manifest_path.is_file()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["format"] == "modelable.migration-manifest/v1"
+
+
+def test_cli_migrate_without_prepare_is_rejected(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    result = CliRunner().invoke(cli, ["migrate", str(source), "--target", "typescript"])
+
+    assert result.exit_code != 0
+    assert "--prepare" in result.output

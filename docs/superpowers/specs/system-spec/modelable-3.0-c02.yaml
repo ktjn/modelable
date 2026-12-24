@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=./schema.json
+# Second implementable slice of the Modelable 3.0 roadmap (C02), bound to the
+# requester-approved D6 direction in ../modelable-3.0-design.md. Scope is narrow:
+# reject a projection with both a legacy block source and an inline `from`,
+# ahead of any grammar or runtime-behavior change. See
+# ../../plans/modelable-3.0-roadmap.md and ../../plans/modelable-3.0-compiler.md.
+system: {id: modelable-3.0-c02-slice, version: "0.1", status: draft}
+capabilities:
+  - id: single-projection-source
+    version: "0.1"
+    status: specified
+    description: >-
+      A projection combining the legacy block source form (`{ from ... }`) with a
+      second inline `from ...` fails to parse before either source is chosen (C02).
+      A single block, a single inline source, and inline sources with joins and
+      `pick`/`omit` continue to parse exactly as before.
+    preconditions: [workspace or standalone text parsed via parse_text_to_ir_with_tree]
+    postconditions:
+      - A projection declaring both a block source and an inline `from` raises a located ParseError naming the conflict.
+      - A projection declaring exactly one source form (block, or inline with joins/pick/omit) parses unchanged.
+    invariants:
+      - Neither source is silently chosen when both forms are present.
+      - The existing F-013 top-level-projection-outside-domain diagnostic is unaffected.
+    failure_modes: [ParseError]
+components:
+  - id: single-projection-source-unit
+    version: "0.1"
+    status: specified
+    description: C02 duplicate-projection-source rejection slice ahead of 3.0 G0 implementation.
+    provides: [single-projection-source]
+    source_paths:
+      - cli/src/modelable/parser/parse.py
+      - cli/src/modelable/validation/deferred_syntax.py
+      - cli/src/modelable/operations/compilation.py
+    test_scope: integration
+    test_paths:
+      - cli/tests/test_projection_selection.py
+      - cli/tests/test_diagnostics.py
+      - cli/tests/test_p0_security_and_parser_fixes.py
+      - cli/tests/test_rereview_hardening.py
+    formal_assessment:
+      applies: false
+      rationale: "A single pre-transform tree scan with no concurrent or stateful behavior."
+requirements:
+  - id: MOD-30-C02-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: single-projection-source
+    category: functional
+    criteria:
+      - A projection with a block source (`{ from ... }`) followed by an inline `from ...` raises ParseError naming the conflict, instead of silently keeping the first source.
+      - The error is raised before MdlTransformer.projection_decl would otherwise pick a source, for both direct parser-level calls and workspace loading.
+  - id: MOD-30-C02-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: single-projection-source
+    category: semantic
+    criteria:
+      - A single legacy block source alone still parses, preserving the source model/alias (needed for migration conversion).
+      - A single inline source with joins and `pick`/`omit` still parses unchanged.
+      - The existing F-013 diagnostic for a top-level projection outside `domain {}` is unaffected.
+  - id: MOD-30-C02-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-c02-slice
+    category: functional
+    criteria:
+      - Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a single pre-transform parse-tree scan with no runtime or persisted state; add requirements and evidence for any that do.
+risks:
+  - id: c02-verification-category-gap
+    target: modelable-3.0-c02-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C02-03]
+    waives: verification-category
+    expires: verification
+evidence: []

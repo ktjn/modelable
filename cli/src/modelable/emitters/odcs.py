@@ -8,6 +8,7 @@ import yaml
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.odcs_plan import emit_odcs_projection_plan
+from modelable.governance.checker import resolve_effective_ownership
 from modelable.parser.ir import (
     ArrayType,
     DecimalType,
@@ -43,17 +44,21 @@ def emit_odcs(workspace: Workspace, out_dir: Path) -> list[EmittedArtifact]:
     for domain in workspace.mdl.domains:
         for model_name, versions in domain.models.items():
             for version in versions:
-                artifacts.append(_emit_model(domain, model_name, version, out_dir, workspace.mdl))
+                owner, contact = resolve_effective_ownership(domain, model_name, version.version)
+                artifacts.append(
+                    _emit_model(domain, model_name, version, out_dir, workspace.mdl, owner=owner, contact=contact)
+                )
         for projection_name, projection_versions in domain.projections.items():
             for projection_version in projection_versions:
                 plan = plans[(domain.name, projection_name, projection_version.version)]
+                owner, contact = resolve_effective_ownership(domain, projection_name, projection_version.version)
                 artifacts.append(
                     emit_odcs_projection_plan(
                         plan,
                         out_dir,
                         domain_description=domain.description,
-                        domain_owner=domain.owner,
-                        domain_contact=domain.contact,
+                        domain_owner=owner,
+                        domain_contact=contact,
                     )
                 )
 
@@ -61,7 +66,14 @@ def emit_odcs(workspace: Workspace, out_dir: Path) -> list[EmittedArtifact]:
 
 
 def _emit_model(
-    domain: DomainDef, model_name: str, version: ModelVersion, out_dir: Path, mdl: MdlFile
+    domain: DomainDef,
+    model_name: str,
+    version: ModelVersion,
+    out_dir: Path,
+    mdl: MdlFile,
+    *,
+    owner: str | None,
+    contact: str | None,
 ) -> EmittedArtifact:
     artifact_id = _artifact_id(domain.name, model_name, version.version)
     ref = f"{domain.name}.{model_name}@{version.version}"
@@ -76,7 +88,7 @@ def _emit_model(
         )
         for field in version.fields
     ]
-    custom_properties = _base_custom_properties(domain, ref, version.model_kind.value)
+    custom_properties = _base_custom_properties(ref, version.model_kind.value, owner=owner, contact=contact)
     custom_properties["modelableChangeKind"] = version.change_kind.value
 
     doc = _contract_document(
@@ -241,15 +253,15 @@ def _apply_governance(prop: dict[str, Any], pii: bool, classification: str | Non
     prop["customProperties"].extend(_custom_properties(custom_properties))
 
 
-def _base_custom_properties(domain: DomainDef, ref: str, kind: str) -> dict[str, Any]:
+def _base_custom_properties(ref: str, kind: str, *, owner: str | None, contact: str | None) -> dict[str, Any]:
     custom_properties: dict[str, Any] = {
         "modelableRef": ref,
         "modelableKind": kind,
     }
-    if domain.owner:
-        custom_properties["modelableOwner"] = domain.owner
-    if domain.contact:
-        custom_properties["modelableContact"] = domain.contact
+    if owner:
+        custom_properties["modelableOwner"] = owner
+    if contact:
+        custom_properties["modelableContact"] = contact
     return custom_properties
 
 

@@ -18,15 +18,21 @@ def emit_protobuf_projection_plan(
     out_dir: Path,
     *,
     modelable_signature: str | None = None,
+    version_numbers: dict[str, int] | None = None,
+    allocator_reservations: tuple[tuple[str, int], ...] = (),
 ) -> tuple[EmittedArtifact, EmittedArtifact]:
     """Emit one scalar projection message and manifest from validated plan facts."""
     document = validate_plan(plan)
     domain = _string(document, "domain")
     projection = _string(document, "projection")
     version = _integer(document, "version")
-    fields = [_field(document, field, index) for index, field in enumerate(_mappings(document.get("fields")), start=1)]
+    field_numbers = version_numbers or {}
+    fields = [
+        _field(document, field, field_numbers.get(_string(field, "name"), index))
+        for index, field in enumerate(_mappings(document.get("fields")), start=1)
+    ]
     package = f"modelable.{proto_domain_segment(domain)}.v{version}"
-    proto_content = _render_proto(package, projection, fields)
+    proto_content = _render_proto(package, projection, fields, allocator_reservations)
     signature = modelable_signature or compute_content_hash(serialize_plan(document))
     manifest_content = _render_manifest(domain, projection, version, signature, fields)
     base_path = out_dir / domain / f"{projection}.v{version}"
@@ -144,11 +150,21 @@ def _primitive_to_proto(kind: str) -> tuple[str, int | None]:
     }.get(kind, "string"), None
 
 
-def _render_proto(package: str, message: str, fields: list[dict[str, Any]]) -> str:
+def _render_proto(
+    package: str,
+    message: str,
+    fields: list[dict[str, Any]],
+    reserved: tuple[tuple[str, int], ...] = (),
+) -> str:
     lines = ['syntax = "proto3";', "", f"package {package};", ""]
     if any(field["type"] == "google.protobuf.Timestamp" for field in fields):
         lines.extend(['import "google/protobuf/timestamp.proto";', ""])
     lines.append(f"message {message} {{")
+    if reserved:
+        numbers = ", ".join(str(number) for _, number in reserved)
+        names = ", ".join(json.dumps(name) for name, _ in reserved)
+        lines.append(f"  reserved {numbers};")
+        lines.append(f"  reserved {names};")
     lines.extend(f"  {field['type']} {field['proto_name']} = {field['number']};" for field in fields)
     lines.extend(["}", ""])
     return "\n".join(lines)

@@ -113,6 +113,17 @@ def test_lowering_leaves_the_pristine_parse_untouched_so_cached_reloads_stay_cor
     assert all("json" not in f.wire_targets() for f in raw.domains[0].models["Probe"][0].fields)
 
 
+def test_semantic_mdl_excludes_the_json_wire_lowering(tmp_path: Path) -> None:
+    """3.0 semantic identity must not depend on the 2.x json-wire lowering (C05, D5)."""
+    workspace = _workspace(tmp_path)
+    assert workspace.errors == []
+    semantic_fields = {f.name: f for f in workspace.semantic_mdl.domains[0].models["Probe"][0].fields}
+    assert all("json" not in field.wire_targets() for field in semantic_fields.values())
+    # The legacy mdl view keeps the lowering unchanged -- no regression.
+    legacy_fields = {f.name: f for f in workspace.mdl.domains[0].models["Probe"][0].fields}
+    assert legacy_fields["a"].wire_targets()["json"].encoding == "number"
+
+
 def test_semantic_with_hint_inside_collection_is_rejected(tmp_path: Path) -> None:
     workspace = _workspace(
         tmp_path,

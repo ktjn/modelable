@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=./schema.json
+# Thirteenth slice of the Modelable 3.0 targets track (T18), bound
+# after T17. Bound to the requester-approved D4 direction in
+# ../modelable-3.0-design.md. Found that emitters/openlineage_plan.py's
+# column-lineage resolution silently dropped every inputFields entry
+# for a field sourced through a chained projection (a projection
+# sourced from another projection): the plan's `lineage` list already
+# carries the fully transitively-resolved ultimate source path (T02),
+# but that dataset was never one of the plan's own direct source/join
+# relations, so the existence check against datasets_by_ref always
+# failed and silently produced an empty inputFields list.
+system: {id: modelable-3.0-t18-slice, version: "0.1", status: draft}
+capabilities:
+  - id: openlineage-chained-projection-column-lineage
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.openlineage_plan's _lineage_input now derives an
+      OpenLineage column-lineage reference (namespace, dataset name,
+      field) directly from the plan field's canonical semantic path via
+      identity.parse_declaration_id, instead of requiring that
+      declaration to already be present in datasets_by_ref (built only
+      from the plan's own direct source/join relations). A chained
+      projection's upstream dataset is often several hops beyond its own
+      immediate relations -- the `lineage` list (T02's transitively-
+      resolved ultimate source) already names it correctly; the fix is
+      independent of whether that dataset happens to also be a direct
+      input of this specific job.
+    preconditions: [a projection sourced from another projection (a chained projection), direct or computed field]
+    postconditions:
+      - A direct or computed field sourced through a chained projection resolves a non-empty columnLineage inputFields entry naming the ultimate upstream dataset and field, never silently empty.
+      - A field renamed anywhere along the chain still resolves correctly, since the lineage path describes the source identity, independent of the field's own (possibly renamed) output name.
+      - A single-hop projection (sourced directly from a model) is unaffected -- its immediate relation and its lineage-resolved ultimate source are the same declaration either way.
+    invariants:
+      - The `inputs` list (this job's own direct source/join relations with full schema facets) is unmodified; only the columnLineage facet's inputFields resolution changed.
+      - datasets_by_ref is still built and used for the inputs list exactly as before.
+    failure_modes: []
+components:
+  - id: openlineage-chained-projection-column-lineage-unit
+    version: "0.1"
+    status: specified
+    description: T18 openlineage chained-projection column-lineage slice ahead of 3.0 G0 implementation.
+    provides: [openlineage-chained-projection-column-lineage]
+    source_paths:
+      - cli/src/modelable/emitters/openlineage_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_openlineage.py
+      - cli/tests/test_emit_openmetadata_openlineage_enum_types.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory string parsing of an already-canonical semantic path (identity.parse_declaration_id); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T18-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: openlineage-chained-projection-column-lineage
+    category: functional
+    criteria:
+      - "A field (direct or computed) sourced through a chained projection resolves a correct, non-empty columnLineage inputFields entry naming the ultimate upstream dataset and field."
+      - "A single-hop projection's column lineage is unaffected."
+  - id: MOD-30-T18-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t18-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory string parsing; add requirements and evidence for any that do."
+risks: []
+evidence: []

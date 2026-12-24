@@ -9,6 +9,7 @@ from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.naming import proto_package_name
 from modelable.emitters.protobuf import emit_protobuf
 from modelable.registry.enum_numbers import EnumNumberAllocation
+from modelable.registry.protobuf_numbers import ProtobufFieldAllocation
 
 
 def emit_grpc(
@@ -17,6 +18,7 @@ def emit_grpc(
     *,
     registry_ids: dict[str, int] | None = None,
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
+    protobuf_numbers: dict[str, ProtobufFieldAllocation] | None = None,
 ) -> list[EmittedArtifact]:
     """Emit the Scalable gRPC profile beside generated protobuf payload schemas."""
     artifacts: list[EmittedArtifact] = []
@@ -25,6 +27,7 @@ def emit_grpc(
         out_dir,
         registry_ids=registry_ids,
         enum_numbers=enum_numbers,
+        protobuf_numbers=protobuf_numbers,
     )
     artifacts.extend(_retarget_payload_artifacts(protobuf_artifacts))
 

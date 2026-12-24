@@ -9,7 +9,7 @@ from click.testing import CliRunner
 
 import modelable.emitters.rust as rust_emitter
 from modelable.cli import cli
-from modelable.compiler.workspace import load_workspace
+from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.rust_plan import emit_rust_projection_plan
 from modelable.parser.parse import parse_text_to_ir
@@ -3052,3 +3052,82 @@ def test_emit_rust_optional_json_string_helper_keeps_option_tag(tmp_path):
 
     assert "Some(v) => serializer.serialize_some(&v.to_string())," in content
     assert "serializer.serialize_str(&v.to_string())" not in content
+
+
+def test_resolve_projection_field_shape_resolves_through_a_chained_projection():
+    """Mirrors the T02 fix for emitters.projection_shapes -- rust.py had the
+    same isinstance(src_field, FieldDef)-narrowing bug in its own private
+    duplicate, plus a broken `except ValueError, LookupError:` that never
+    actually caught LookupError (T11)."""
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://rust_chain.mdl",
+                text="""
+domain orders {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    status?: string
+  }
+  projection OrderBase @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    status <- o.status
+  }
+  projection OrderDerived @ 1 from orders.OrderBase @ 1 as b {
+    orderId <- b.orderId
+    status <- b.status
+  }
+}
+""",
+            )
+        ]
+    )
+    assert workspace.errors == []
+    derived = workspace.mdl.domains[0].projections["OrderDerived"][0]
+    status_field = next(f for f in derived.fields if f.name == "status")
+
+    shape = rust_emitter._resolve_projection_field_shape(status_field, derived, workspace.mdl)
+
+    assert shape is not None
+    assert shape.kind == "primitive"
+    assert shape.ref == "string"
+    assert shape.optional is True
+
+
+def test_resolve_merged_projection_wire_resolves_through_a_chained_projection():
+    workspace = load_workspace_from_sources(
+        [
+            WorkspaceDocumentSource(
+                path=None,
+                uri="memory://rust_chain_wire.mdl",
+                text="""
+domain orders {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    @wire(json: "string")
+    amount: int constraint { min: 0 }
+  }
+  projection OrderBase @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    amount <- o.amount
+  }
+  projection OrderDerived @ 1 from orders.OrderBase @ 1 as b {
+    orderId <- b.orderId
+    amount <- b.amount
+  }
+}
+""",
+            )
+        ]
+    )
+    assert workspace.errors == []
+    derived = workspace.mdl.domains[0].projections["OrderDerived"][0]
+    amount_field = next(f for f in derived.fields if f.name == "amount")
+
+    wire = rust_emitter._resolve_merged_projection_wire(amount_field, derived, workspace.mdl)
+
+    assert wire.get("json") is not None
+    assert wire["json"].encoding == "string"

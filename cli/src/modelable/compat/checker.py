@@ -667,7 +667,7 @@ def _trace_transitive_source_fields(
             up_domain, up_name = up_ref.rsplit(".", 1)
             try:
                 up_pv = _find_projection_version(mdl, up_domain, up_name, int(up_ver_str))
-            except LookupError, ValueError:
+            except (LookupError, ValueError):  # fmt: skip
                 continue
             up_key = (up_domain, up_name, up_pv.version)
             expanded = False

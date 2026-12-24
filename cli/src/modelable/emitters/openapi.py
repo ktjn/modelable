@@ -14,8 +14,10 @@ from modelable.emitters.diagnostics import validation_failed
 from modelable.emitters.openapi_plan import emit_openapi_projection_plan
 from modelable.parser.ir import (
     ApiOperation,
+    AutoProjectionDecl,
     DomainDef,
     MdlFile,
+    ProjectionPresetDecl,
     ProjectionVersion,
 )
 from modelable.planner.plans import build_plan_documents
@@ -172,7 +174,8 @@ def _response_description(status_code: int) -> str:
 
 def _projection_kind_lookup(domain: DomainDef) -> dict[str, str]:
     lookup: dict[str, str] = {}
-    for decl in domain.auto_projections:
+    decls: list[AutoProjectionDecl | ProjectionPresetDecl] = [*domain.auto_projections, *domain.projection_presets]
+    for decl in decls:
         for target in decl.targets:
             name = f"{decl.model}{_AUTO_PROJECTION_SUFFIXES[target.kind]}"
             lookup[name] = target.kind

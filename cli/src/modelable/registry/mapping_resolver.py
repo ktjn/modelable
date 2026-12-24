@@ -1,0 +1,573 @@
+"""Resolve `mapping ... for <target>` references against workspace declarations (C04, D1).
+
+Runs after domain merge and model-evolution expansion, over the fresh merged
+`MdlFile`, so file order never matters and a removed source file leaves no
+stale rule. Resolves only identity and field-path existence; applying a
+mapping's options at the correct scope is C06's job.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from modelable.diagnostics.model import Diagnostic
+from modelable.emitters.naming import apply_case_style
+from modelable.overlays import merge_scope_layers
+from modelable.parser.ir import (
+    DomainDef,
+    EnumRefType,
+    EnumType,
+    FieldDef,
+    FieldType,
+    FixedBinaryType,
+    MappingDecl,
+    MdlFile,
+    ModelVersion,
+    ObjectType,
+    PrimitiveType,
+    ProjectionField,
+    ProjectionVersion,
+    VersionExact,
+    VersionMin,
+    VersionPinned,
+    VersionRange,
+    VersionSpec,
+)
+from modelable.registry.resolver import (
+    _DeclarationCandidate,
+    _format_version_spec,
+    _iter_candidates_for_name,
+    _matches_declaration,
+)
+
+
+class MappingOptionConflictError(ValueError):
+    """Two mappings at the same scope disagree on an option for the same field."""
+
+
+class MappingRepresentationError(ValueError):
+    """A mapping requests a `using` representation unsupported for the field's value family."""
+
+
+class MappingSelectionError(ValueError):
+    """An explicit mapping selection is unknown or ambiguous, or one is required but missing (C07, D8)."""
+
+
+def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
+    diagnostics: list[Diagnostic] = []
+    by_target: dict[tuple[str, str], list[tuple[str, MappingDecl]]] = {}
+
+    for domain in mdl.domains:
+        for mapping in domain.mappings:
+            if mapping.for_declaration is None:
+                continue
+            target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+            candidates = _iter_candidates_for_name(
+                mdl, target_domain, target_name, allowed_kinds=frozenset({"model", "projection"})
+            )
+            if not candidates:
+                diagnostics.append(
+                    Diagnostic(
+                        code="MAP-001",
+                        message=(
+                            f"mapping {mapping.name!r} targets unknown declaration "
+                            f"{target_domain}.{target_name}: no model or projection with that name exists"
+                        ),
+                        severity="error",
+                        path=path,
+                    )
+                )
+                continue
+
+            assert mapping.for_version is not None  # for_declaration implies for_version (grammar)
+            matching = [
+                candidate
+                for candidate in candidates
+                if _matches_declaration(candidate, mapping.for_version, target_domain, target_name)
+            ]
+            if not matching:
+                diagnostics.append(
+                    Diagnostic(
+                        code="MAP-005",
+                        message=(
+                            f"mapping {mapping.name!r} targets {target_domain}.{target_name} "
+                            f"@ {_format_version_spec(mapping.for_version)}, but no declared version matches"
+                        ),
+                        severity="error",
+                        path=path,
+                    )
+                )
+                continue
+
+            for candidate in matching:
+                fields = _declaration_fields(candidate.declaration)
+                for target_block in mapping.targets:
+                    for field_option in target_block.fields:
+                        if not _field_path_exists(fields, field_option.field_path.split(".")):
+                            diagnostics.append(
+                                Diagnostic(
+                                    code="MAP-001",
+                                    message=(
+                                        f"mapping {mapping.name!r} target {target_block.target!r} references "
+                                        f"unknown field {field_option.field_path!r} on "
+                                        f"{target_domain}.{target_name}@{candidate.version_number}"
+                                    ),
+                                    severity="error",
+                                    path=path,
+                                )
+                            )
+
+            by_target.setdefault((target_domain, target_name), []).append((domain.name, mapping))
+
+    diagnostics.extend(_reject_conflicting_overlaps(by_target, path))
+    return diagnostics
+
+
+_WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
+_TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
+_USING_VOCABULARY: dict[str, frozenset[str]] = {
+    "wide_integer": frozenset({"string", "number"}),
+    "temporal": frozenset({"iso8601", "epochMillis", "epochMicros", "epochSeconds"}),
+    "enum": frozenset({"string", "int"}),
+    "uuid": frozenset({"string", "binary"}),
+    "binary": frozenset({"base64", "hex"}),
+}
+
+
+def _value_family(field_type: FieldType) -> str | None:
+    if isinstance(field_type, PrimitiveType):
+        if field_type.kind in _WIDE_INTEGER_KINDS:
+            return "wide_integer"
+        if field_type.kind in _TEMPORAL_KINDS:
+            return "temporal"
+        if field_type.kind == "uuid":
+            return "uuid"
+        if field_type.kind == "binary":
+            return "binary"
+        return None
+    if isinstance(field_type, FixedBinaryType):
+        return "binary"
+    if isinstance(field_type, (EnumType, EnumRefType)):
+        return "enum"
+    return None
+
+
+def _named_mapping_candidates(
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+) -> list[MappingDecl]:
+    """Named (declaration-scoped) mappings whose `for` resolves to `candidate` and
+    which carry a block for `target`."""
+    candidates: list[MappingDecl] = []
+    for mapping in domain.mappings:
+        if mapping.for_declaration is None or mapping.for_version is None:
+            continue
+        target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+        if target_domain != candidate.domain_name or target_name != candidate.name:
+            continue
+        if not _matches_declaration(candidate, mapping.for_version, target_domain, target_name):
+            continue
+        if any(block.target == target for block in mapping.targets):
+            candidates.append(mapping)
+    return candidates
+
+
+def _parse_mapping_selector(value: str) -> tuple[str, int | None]:
+    name, separator, version_text = value.partition("@")
+    if not separator:
+        return value, None
+    if not version_text.isdigit():
+        raise MappingSelectionError(f"invalid mapping selector: {value!r}")
+    return name, int(version_text)
+
+
+def validate_mapping_selection(mdl: MdlFile, mapping_selection: str | None) -> None:
+    """Fail fast when a requested mapping selection (C07, D8) names no mapping
+    declared anywhere in the workspace (T01).
+
+    This is a coarse, workspace-wide existence check -- independent of which
+    declaration or codegen target a compilation ultimately targets -- since a
+    mapping's own `target` block name (e.g. ``json``) and a codegen target's
+    name (e.g. ``json-schema``) are not the same vocabulary and no canonical
+    mapping between them exists yet. It still catches the common real
+    mistake (an unknown mapping name or version) before any output is
+    staged, which is the guarantee this check exists to provide; it does
+    not prove the selection is reachable for the specific target being
+    compiled.
+    """
+    if mapping_selection is None:
+        return
+    name, version = _parse_mapping_selector(mapping_selection)
+    matches = [
+        mapping
+        for domain in mdl.domains
+        for mapping in domain.mappings
+        if mapping.name == name and (version is None or mapping.version == version)
+    ]
+    if not matches:
+        raise MappingSelectionError(f"unknown mapping selection {mapping_selection!r}")
+    if version is None and len({mapping.version for mapping in matches}) > 1:
+        raise MappingSelectionError(f"mapping selection {mapping_selection!r} is ambiguous; specify an exact version")
+
+
+def select_named_mapping(
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+    *,
+    requested: str | None = None,
+) -> MappingDecl | None:
+    """Select the one named mapping to apply for one target (C07, D1/D8).
+
+    `None` means no named mapping applies (built-in/domain defaults only).
+    With `requested` given (CLI/config selection), only an exact name, or
+    name@version when more than one version of that name targets `candidate`,
+    matches; an unknown name, unknown version or ambiguous bare name fails
+    without substituting a different mapping. With no `requested`, a single
+    candidate auto-selects; two or more require an explicit selection.
+    """
+    candidates = _named_mapping_candidates(domain, candidate, target)
+    subject = f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} target {target!r}"
+    if requested is not None:
+        name, version = _parse_mapping_selector(requested)
+        matches = [
+            mapping
+            for mapping in candidates
+            if mapping.name == name and (version is None or mapping.version == version)
+        ]
+        if not matches:
+            raise MappingSelectionError(f"unknown mapping selection {requested!r} for {subject}")
+        if len(matches) > 1:
+            raise MappingSelectionError(
+                f"mapping selection {requested!r} is ambiguous for {subject}; specify an exact version"
+            )
+        return matches[0]
+    if not candidates:
+        return None
+    if len(candidates) == 1:
+        return candidates[0]
+    names = sorted({mapping.name for mapping in candidates})
+    raise MappingSelectionError(f"multiple named mappings ({', '.join(names)}) target {subject}; selection required")
+
+
+def resolve_field_representation(
+    mdl: MdlFile,
+    domain: DomainDef,
+    candidate: _DeclarationCandidate,
+    target: str,
+    field_path: str,
+    *,
+    mapping_selection: str | None = None,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Resolve one field's effective name/using for one target (C06/C07, D1/D8).
+
+    Scope order, broadest to narrowest: built-in default name, then a
+    domain-level unnamed mapping's naming convention, then the selected
+    declaration-scoped named mapping's explicit per-field ``as``/``using``.
+    Semantic-type and workspace scope have no grammar yet, so only the scopes
+    that exist today are resolved. Raises :class:`MappingOptionConflictError`
+    when two mappings at the same scope disagree, :class:`MappingSelectionError`
+    when ``mapping_selection`` is unknown or required but missing/ambiguous,
+    and :class:`MappingRepresentationError` when the resolved ``using`` is
+    unsupported for the field's value family.
+    """
+    fields = _declaration_fields(candidate.declaration)
+    source_name = field_path.rsplit(".", 1)[-1]
+    built_in_layer: list[tuple[Mapping[str, Any], str]] = [({"name": source_name}, "built-in")]
+
+    domain_layer: list[tuple[Mapping[str, Any], str]] = [
+        ({"name": apply_case_style(source_name, target_block.naming)}, mapping.name)
+        for mapping in domain.mappings
+        if mapping.for_declaration is None
+        for target_block in mapping.targets
+        if target_block.target == target and target_block.naming is not None
+    ]
+
+    field_layer: list[tuple[Mapping[str, Any], str]] = []
+    selected = select_named_mapping(domain, candidate, target, requested=mapping_selection)
+    if selected is not None:
+        for target_block in selected.targets:
+            if target_block.target != target:
+                continue
+            for field_option in target_block.fields:
+                if field_option.field_path != field_path:
+                    continue
+                values: dict[str, Any] = {}
+                if field_option.as_name is not None:
+                    values["name"] = field_option.as_name
+                if field_option.using is not None:
+                    values["using"] = field_option.using
+                if values:
+                    field_layer.append((values, selected.name))
+
+    values, provenance = merge_scope_layers(
+        {},
+        [built_in_layer, domain_layer, field_layer],
+        conflict_error=MappingOptionConflictError,
+        label="mapping",
+    )
+
+    if "using" in values:
+        field_type = _field_type_at_path(fields, field_path.split("."))
+        family = _value_family(field_type) if field_type is not None else None
+        vocabulary = _USING_VOCABULARY.get(family) if family is not None else None
+        if vocabulary is None or values["using"] not in vocabulary:
+            raise MappingRepresentationError(
+                f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
+                f"target {target!r} requests unsupported representation {values['using']!r}"
+            )
+
+    return values, provenance
+
+
+def resolve_target_declaration_name(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> str | None:
+    """Resolve a declaration-level rename (`as "name"`) for one target (T13,
+    D7) -- e.g. a storage mapping's SQL table name. Returns ``None`` when no
+    selected mapping's target block for ``target`` declares an `as`
+    override; the caller then falls back to its own default naming. An
+    unknown/ambiguous ``mapping_selection`` still raises
+    :class:`MappingSelectionError`, matching :func:`select_named_mapping`.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        raise LookupError(f"unknown domain {domain_name!r}")
+    candidates = [
+        candidate
+        for candidate in _iter_candidates_for_name(
+            mdl, domain_name, decl_name, allowed_kinds=frozenset({"model", "projection"})
+        )
+        if candidate.version_number == version
+    ]
+    if not candidates:
+        raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
+    candidate = candidates[0]
+    selected = select_named_mapping(domain, candidate, target, requested=mapping_selection)
+    if selected is None:
+        return None
+    for target_block in selected.targets:
+        if target_block.target == target:
+            return target_block.as_name
+    return None
+
+
+def explain_target_mapping(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, tuple[dict[str, Any], dict[str, str]]]:
+    """Return every top-level field's effective name/using and origin for one target (C07, D8).
+
+    The underlying query for `modelable explain` and the browser (not yet
+    built as a command); resolves exactly as compilation would with the same
+    `mapping_selection`. Only top-level field paths are enumerated; nested
+    object paths resolve correctly through :func:`resolve_field_representation`
+    but are not auto-discovered here.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        raise LookupError(f"unknown domain {domain_name!r}")
+    candidates = [
+        candidate
+        for candidate in _iter_candidates_for_name(
+            mdl, domain_name, decl_name, allowed_kinds=frozenset({"model", "projection"})
+        )
+        if candidate.version_number == version
+    ]
+    if not candidates:
+        raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
+    candidate = candidates[0]
+    fields = _declaration_fields(candidate.declaration)
+    return {
+        field.name: resolve_field_representation(
+            mdl, domain, candidate, target, field.name, mapping_selection=mapping_selection
+        )
+        for field in fields
+    }
+
+
+def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
+    """Resolve every mapping field's effective name/using, reporting conflicts and
+    unsupported representations (C06, D1). Runs after :func:`validate_mapping_references`
+    has already confirmed every target and field path exists.
+    """
+    diagnostics: list[Diagnostic] = []
+    for domain in mdl.domains:
+        diagnostics.extend(_validate_domain_naming_conflicts(domain, path))
+        for mapping in domain.mappings:
+            if mapping.for_declaration is None or mapping.for_version is None:
+                continue
+            target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
+            candidates = [
+                candidate
+                for candidate in _iter_candidates_for_name(
+                    mdl, target_domain, target_name, allowed_kinds=frozenset({"model", "projection"})
+                )
+                if _matches_declaration(candidate, mapping.for_version, target_domain, target_name)
+            ]
+            for candidate in candidates:
+                for target_block in mapping.targets:
+                    for field_option in target_block.fields:
+                        try:
+                            resolve_field_representation(
+                                mdl, domain, candidate, target_block.target, field_option.field_path
+                            )
+                        except MappingSelectionError:
+                            # Multiple named mappings legitimately coexist as alternatives;
+                            # an explicit selection is only required when actually compiling
+                            # or explaining a specific target (C07), not at load/validate time.
+                            continue
+                        except (MappingOptionConflictError, MappingRepresentationError) as error:
+                            diagnostics.append(
+                                Diagnostic(code="MAP-002", message=str(error), severity="error", path=path)
+                            )
+    return diagnostics
+
+
+def _validate_domain_naming_conflicts(domain: DomainDef, path: str) -> list[Diagnostic]:
+    """Two domain-level unnamed mappings disagreeing on one target's naming convention
+    conflict even before any field is resolved through them (equal scope, no override)."""
+    diagnostics: list[Diagnostic] = []
+    by_target: dict[str, list[tuple[str, str]]] = {}
+    for mapping in domain.mappings:
+        if mapping.for_declaration is not None:
+            continue
+        for target_block in mapping.targets:
+            if target_block.naming is not None:
+                by_target.setdefault(target_block.target, []).append((mapping.name, target_block.naming))
+    for target, entries in by_target.items():
+        conventions = {naming for _, naming in entries}
+        if len(conventions) > 1:
+            names = ", ".join(f"{mapping_name!r} ({naming!r})" for mapping_name, naming in entries)
+            diagnostics.append(
+                Diagnostic(
+                    code="MAP-002",
+                    message=f"domain {domain.name!r} target {target!r} has conflicting naming conventions: {names}",
+                    severity="error",
+                    path=path,
+                )
+            )
+    return diagnostics
+
+
+def _field_type_at_path(fields: list[FieldDef] | list[ProjectionField], segments: list[str]) -> FieldType | None:
+    current: list[FieldDef] | list[ProjectionField] = fields
+    for index, segment in enumerate(segments):
+        field = next((item for item in current if item.name == segment), None)
+        if field is None:
+            return None
+        field_type = getattr(field, "type", None)
+        if index == len(segments) - 1:
+            return field_type
+        if not isinstance(field_type, ObjectType):
+            return None
+        current = field_type.fields
+    return None
+
+
+def _qualify(domain_name: str, declaration_ref: str) -> tuple[str, str]:
+    if "." in declaration_ref:
+        domain, _, name = declaration_ref.partition(".")
+        return domain, name
+    return domain_name, declaration_ref
+
+
+def _declaration_fields(declaration: object) -> list[FieldDef] | list[ProjectionField]:
+    if isinstance(declaration, ModelVersion):
+        return declaration.fields
+    if isinstance(declaration, ProjectionVersion):
+        return declaration.fields
+    return []
+
+
+def _field_path_exists(fields: list[FieldDef] | list[ProjectionField], segments: list[str]) -> bool:
+    if not segments or not segments[0]:
+        return False
+    current: list[FieldDef] | list[ProjectionField] = fields
+    for index, segment in enumerate(segments):
+        field = next((item for item in current if item.name == segment), None)
+        if field is None:
+            return False
+        if index == len(segments) - 1:
+            return True
+        field_type = getattr(field, "type", None)
+        if not isinstance(field_type, ObjectType):
+            return False
+        current = field_type.fields
+    return False
+
+
+def _version_bounds(version_spec: VersionSpec) -> tuple[int, int | None]:
+    """Return (inclusive low, inclusive high or None for unbounded)."""
+    if isinstance(version_spec, (VersionExact, VersionPinned)):
+        return version_spec.version, version_spec.version
+    if isinstance(version_spec, VersionRange):
+        return version_spec.min_inclusive, version_spec.max_exclusive - 1
+    if isinstance(version_spec, VersionMin):
+        return version_spec.min_inclusive, None
+    raise TypeError(f"unsupported version selector: {version_spec!r}")
+
+
+def _ranges_overlap(a: VersionSpec, b: VersionSpec) -> bool:
+    a_low, a_high = _version_bounds(a)
+    b_low, b_high = _version_bounds(b)
+    low = max(a_low, b_low)
+    if a_high is None and b_high is None:
+        return True
+    high = min(h for h in (a_high, b_high) if h is not None)
+    return low <= high
+
+
+def _contains(outer: VersionSpec, inner: VersionSpec) -> bool:
+    outer_low, outer_high = _version_bounds(outer)
+    inner_low, inner_high = _version_bounds(inner)
+    if outer_high is None:
+        return inner_low >= outer_low
+    if inner_high is None:
+        return False
+    return outer_low <= inner_low and inner_high <= outer_high
+
+
+def _reject_conflicting_overlaps(
+    by_target: dict[tuple[str, str], list[tuple[str, MappingDecl]]],
+    path: str,
+) -> list[Diagnostic]:
+    diagnostics: list[Diagnostic] = []
+    for (target_domain, target_name), entries in by_target.items():
+        for i in range(len(entries)):
+            for j in range(i + 1, len(entries)):
+                _, mapping_a = entries[i]
+                _, mapping_b = entries[j]
+                version_a = mapping_a.for_version
+                version_b = mapping_b.for_version
+                if version_a is None or version_b is None or not _ranges_overlap(version_a, version_b):
+                    continue
+                if _contains(version_a, version_b) or _contains(version_b, version_a):
+                    continue
+                diagnostics.append(
+                    Diagnostic(
+                        code="MAP-003",
+                        message=(
+                            f"mappings {mapping_a.name!r} ({_format_version_spec(version_a)}) and "
+                            f"{mapping_b.name!r} ({_format_version_spec(version_b)}) both target "
+                            f"{target_domain}.{target_name} with overlapping version ranges where neither "
+                            "contains the other; narrow or reorder the selectors."
+                        ),
+                        severity="error",
+                        path=path,
+                    )
+                )
+    return diagnostics

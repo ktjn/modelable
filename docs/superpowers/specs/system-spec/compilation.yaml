@@ -238,7 +238,7 @@ evidence:
   # The failed Windows MOD-COMP-10 record (ev-mod-comp-10-skipped) is archived in
   # evidence/compilation-before-2.0.0-refresh.yaml: its artifact hashes describe a past source state.
   - id: ev-mod-comp-01-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Direct compilation writes registry/plans/artifacts for supported targets and no conversational audit.
     requirement_id: MOD-COMP-01
@@ -248,27 +248,27 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_execute_direct_writes_registry_plans_and_rust_artifacts
     subject_id: direct-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: &id001
-      docs/superpowers/specs/system-spec/evidence/refresh-2.0.0-r2-characterization.txt: 18a4f54cf9499d757d045ce3626b03b4f7ae041a33a19e5f023e3b7aeb5e45d9
-      docs/superpowers/specs/system-spec/evidence/refresh-2.0.0-r2-characterization.xml: 9c00c9d377bee7efd7bb3071ff05aa4cc1e39c81e01be221ca701567a747e62f
-      docs/superpowers/specs/system-spec/evidence/refresh-2.0.0-r2-environment.json: 4dfb36d8526835b627236ea6fcd51f19c31bfd6e76c165d18b7eeefae94c18db
+      docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.txt: 85288b64fce0cf8169fd7baebbb7c425b89559505749f8826edb601ec4a3a82b
+      docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.xml: 3ea2fbed174c60612554da86ce7e4333aa751a6e04b90f33b506f00c8597d763
+      docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-environment.json: 0f8b454c78cb5a42564f9df08afae7ce5a6245c8203daa4d721c65f998fec6e5
       cli/tests/test_browser_api.py: 34dbe97dde4cd288ee84733907545a3134fb7aa1f8b34f1951cc00fb10291e93
       cli/tests/test_capabilities.py: 70d2572771f53141a4efc0d7012d9bff74f1751fb4e7c43b38b85950138c61b5
       cli/tests/test_cli.py: eaa0278a6186ddda68c9e919eee1ba97a8685abef18f610a1ac6fa20bda16c5d
       cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
       cli/tests/test_cli_compile.py: 3164d38c223d34f1598e7a77b9a959a75d0c817fb0d534033810f400b008a152
       cli/tests/test_compilation_cleanup_outcome.py: 0443e8fd77a9617755e79641724377b8b3c6b3481ad898a566e8cba7c7dc5be4
-      cli/tests/test_compilation_service.py: bf6a1919e907190833727fe6358c6036f5a115ad4e32a0c7b9260f0a2dda770f
+      cli/tests/test_compilation_service.py: 17c8d0c667a2a59ebf988247493f3cfa03ec47b7d4fb41c0edbdac65efe481f0
       cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
       cli/tests/test_identity.py: 22138094941bb277a130e94c2f9ef6104e3c1b6b6bd2ddb39ec5a054f7da8fe0
-      cli/tests/test_plan_protocol.py: 10b6fd79bbf3d8e8d5d2165d07ddd5b777f0a427dc3c3705dedd4cc432cfca2e
+      cli/tests/test_plan_protocol.py: 46f452f4b4795808f34ab58832cd556f6098b53d9e79910ece26ef057d6b0b97
       cli/tests/test_spec_tracking.py: 5a2044f09780bfe421ee66269cb513cc5e97f5de2d1f9d7c83b8a1383df1bee6
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-02-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Preview stages file changes without mutating workspace destinations.
     requirement_id: MOD-COMP-02
@@ -278,13 +278,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_preview_stages_exact_files_without_mutating_workspace
     subject_id: preview-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-03-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Apply rejects stale inputs and tampering and promotes the confirmed staged bytes without recompilation.
     requirement_id: MOD-COMP-03
@@ -294,13 +294,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_apply_promotes_stage_without_recompiling
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-04-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Waiting apply rechecks freshness under the workspace lock.
     requirement_id: MOD-COMP-04
@@ -310,13 +310,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_waiting_apply_rechecks_freshness_under_workspace_lock
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-05-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Injected audit promotion failure rolls back destination files; committed cleanup failures remain distinguishable from uncommitted failures.
     requirement_id: MOD-COMP-05
@@ -326,13 +326,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_audit_promotion_failure_rolls_back_compilation_files
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-06-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Preview rejects prohibited and overlapping control/output paths before publication; full symlink coverage is separately tracked.
     requirement_id: MOD-COMP-06
@@ -342,13 +342,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_preview_rejects_prohibited_output_paths
     subject_id: preview-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-07-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Discard is idempotent and surfaces incomplete cleanup.
     requirement_id: MOD-COMP-07
@@ -358,13 +358,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_discard_is_idempotent_and_surfaces_incomplete_cleanup
     subject_id: discard-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-08-recovery
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Successful apply writes audit schemaVersion 1 with the pending manifest fingerprint and without prompt contents.
     requirement_id: MOD-COMP-08
@@ -374,13 +374,13 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_apply_writes_exact_stage_and_private_audit
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-05-staging-cleanup
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1"
     criteria:
       - Injected audit promotion failure rolls back destination files; committed cleanup failures remain distinguishable from uncommitted failures.
     requirement_id: MOD-COMP-05
@@ -390,11 +390,11 @@ evidence:
     provenance: cli/tests/test_compilation_cleanup_outcome.py::test_successful_promotion_keeps_committed_outcome_when_staging_cleanup_fails
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *id001
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2); 335 passed, 0 skipped"
-    bounds: "Clean checkout at HEAD 6a12aee1; no uncommitted edits. Linux (WSL2) only, so no Windows claim: the 1.16.0 Windows run (448 passed, 6 skipped at 5c82de6f) is retained as historical. Modelable 2.0.0 removed the conversation and LSP-conversation test modules, so this run covers 11 test modules, not 16. Second 2.0.0 refresh: operations/compilation.py changed (Rust temporal_wire plumbing), so this run supersedes refresh-2.0.0-characterization."
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
+    bounds: "Clean checkout at HEAD 36a516b6; no uncommitted edits. Windows only, so no Linux/WSL2 claim for this refresh: the 2.0.0-r2 Linux run (335 passed, 0 skipped at 6a12aee1) is retained as historical. Refresh after the Modelable 3.0 targets track (T01-T27): operations/compilation.py gained protobuf_numbers_path staging/locking/validation (T21); registry/ids.py and test_compilation_service.py/test_plan_protocol.py also changed during this track. Still covers the same 11 test modules; the 8 skips are the same Windows-only symlink/POSIX-metadata/os.kill cases as the historical 1.16.0 Windows run, not a regression."
   - id: ev-mod-comp-10-recovery-linux
     environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1"
     criteria:
@@ -475,20 +475,20 @@ evidence:
 subject_bindings:
   direct-compilation:
     version: '1.0'
-    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: &compilation-source
-      cli/src/modelable/operations/compilation.py: 155818250c7f3d85d969e9722c8865088ae1835a35cbdd4d139de8ef0779f6c9
+      cli/src/modelable/operations/compilation.py: f4ede2f96524d5b0c9f7d4339c3540e602bac4c8684e2f316d9fa244223de708
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
       cli/src/modelable/operations/compilation_audit.py: b85a6e5460ba07ca2bf560f00eb76939a11c851e59057d49bd60669b64d5cc51
   preview-compilation:
     version: '1.0'
-    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *compilation-source
   apply-compilation:
     version: '1.0'
-    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *compilation-source
   discard-compilation:
     version: '1.0'
-    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    revision: 36a516b69768bafdd0af971241e58852c86b3332
     artifacts: *compilation-source
