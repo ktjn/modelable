@@ -1,0 +1,13 @@
+........................................................................ [ 20%]
+........................................................................ [ 41%]
+..................................s...................................s. [ 61%]
+......................................................sss............... [ 82%]
+.........sss.................................................            [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_compilation_service.py:574: directory symlinks are unavailable
+SKIPPED [1] tests\test_compilation_service.py:1288: directory symlinks are unavailable
+SKIPPED [1] tests\test_file_transaction.py:290: POSIX file metadata semantics
+SKIPPED [1] tests\test_file_transaction.py:308: POSIX file metadata semantics
+SKIPPED [1] tests\test_file_transaction.py:333: POSIX file metadata semantics
+SKIPPED [3] tests\test_file_transaction.py:881: POSIX os.kill liveness probe
+341 passed, 8 skipped in 16.10s
