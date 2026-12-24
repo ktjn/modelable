@@ -5,9 +5,9 @@ from pathlib import Path
 
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
-from modelable.parser.ir import MdlFile, ModelVersion, NamedType, SemanticTypeDecl
+from modelable.parser.ir import MdlFile, ModelVersion, NamedType, ProjectionVersion, SemanticTypeDecl
 from modelable.registry.resolver import latest_semantic_type_declarations
-from modelable.registry.signature import compute_version_signature
+from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
 
 
 def emit_registry_manifest(
@@ -27,7 +27,7 @@ def emit_registry_manifest(
                         name,
                         model_version.version,
                         "model",
-                        compute_version_signature(domain.name, name, model_version),
+                        _signature(workspace, domain.name, name, model_version),
                         registry_id=_model_registry_id(workspace.mdl, domain.name, model_version, registry_ids),
                     )
                 )
@@ -39,7 +39,7 @@ def emit_registry_manifest(
                         name,
                         projection_version.version,
                         "projection",
-                        compute_version_signature(domain.name, name, projection_version),
+                        _signature(workspace, domain.name, name, projection_version),
                         registry_id=None,
                     )
                 )
@@ -67,6 +67,26 @@ def emit_registry_manifest(
             content_hash=compute_content_hash(content),
         )
     ]
+
+
+def _signature(
+    workspace: Workspace,
+    domain_name: str,
+    name: str,
+    version: ModelVersion | ProjectionVersion,
+) -> str:
+    """Prefer the representation-independent signature (C10, D5), resolved
+    against `Workspace.semantic_mdl` so a 2.x wire-lowering hint or a
+    storage `mapping`'s presence never changes a published semantic ID.
+    Falls back to the legacy signature when `semantic_mdl` has no matching
+    domain/declaration -- notably `registry.snapshot.load_snapshot_workspace`
+    never populates it, since a snapshot's stored contract is already the
+    final, already-representation-expanded published shape with no live
+    wire-lowering/mapping state left to protect against."""
+    try:
+        return compute_semantic_only_signature(workspace.semantic_mdl, domain_name, name, version.version)
+    except LookupError:
+        return compute_version_signature(domain_name, name, version)
 
 
 def _entry(

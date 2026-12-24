@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=./schema.json
+# Nineteenth slice of the Modelable 3.0 targets track (T24), bound
+# after T23. Bound to the requester-approved D5 direction in
+# ../modelable-3.0-design.md. Found a real gap: emitters/registry_manifest.py
+# published its "signature" field using the legacy, representation-
+# sensitive compute_version_signature, which changes when a referenced
+# semantic type's 2.x `@wire(json: "number")` lowering hint changes --
+# even though a declaration's true semantic identity hasn't changed.
+# Confirmed that adding a storage `mapping` already left the signature
+# unchanged (mappings are separate sibling declarations that never
+# mutate a model's own fields), and that C11's migration-links system
+# needs no integration here, since this emitter enumerates the current
+# live registry state rather than resolving any reference against a
+# retired identity.
+system: {id: modelable-3.0-t24-slice, version: "0.1", status: draft}
+capabilities:
+  - id: registry-manifest-semantic-only-signature
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.registry_manifest.emit_registry_manifest now publishes
+      each model/projection contract's "signature" via C10's
+      compute_semantic_only_signature, resolved against
+      Workspace.semantic_mdl, instead of the legacy, representation-
+      sensitive compute_version_signature -- so a published semantic ID
+      never changes due to a 2.x wire-lowering hint on a referenced
+      semantic type, matching the already-true guarantee for a storage
+      `mapping`'s presence. New _signature helper falls back to the
+      legacy function when semantic_mdl has no matching domain/
+      declaration -- notably registry.snapshot.load_snapshot_workspace
+      never populates semantic_mdl at all, since a snapshot's stored
+      contract is already the final, already-representation-expanded
+      published shape with no live wire-lowering/mapping state left to
+      protect against, so the legacy function is exactly correct there.
+    preconditions: [a model/projection referencing a semantic type that carries a 2.x @wire(json:"number") lowering hint, or a storage mapping, or a workspace loaded from an offline registry snapshot]
+    postconditions:
+      - A model/projection's published registry-manifest signature is identical whether or not a referenced semantic type carries a 2.x wire-lowering hint.
+      - A model/projection's published registry-manifest signature is identical whether or not a storage mapping exists for it (already true, now explicitly guaranteed by the new signature function rather than incidentally).
+      - A workspace loaded from an offline registry snapshot (whose semantic_mdl is never populated) still emits a correct registry manifest via the legacy-signature fallback, without raising.
+    invariants:
+      - registry_id allocation and the semantic-kind entries' own fields are unmodified.
+      - registry.identity_links' migration-link resolution is unmodified and not integrated here, since this emitter never resolves a reference against a retired identity.
+    failure_modes: []
+components:
+  - id: registry-manifest-semantic-only-signature-unit
+    version: "0.1"
+    status: specified
+    description: T24 registry-manifest semantic-only-signature slice ahead of 3.0 G0 implementation.
+    provides: [registry-manifest-semantic-only-signature]
+    source_paths:
+      - cli/src/modelable/emitters/registry_manifest.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_showcase_feature_requests.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory signature resolution reusing an already-reviewed C10 function; no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T24-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: registry-manifest-semantic-only-signature
+    category: functional
+    criteria:
+      - "A model/projection's registry-manifest signature is unaffected by a referenced semantic type's 2.x wire-lowering hint."
+      - "A model/projection's registry-manifest signature is unaffected by a storage mapping's presence."
+      - "A snapshot-loaded workspace still emits a correct registry manifest without raising."
+  - id: MOD-30-T24-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t24-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory signature resolution reusing an already-reviewed function; add requirements and evidence for any that do."
+risks: []
+evidence: []
