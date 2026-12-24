@@ -15,12 +15,16 @@ models:
     columns:
     - name: productId
       data_type: uuid
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - catalog.Product@1#productId
         modelable_owner: catalog-team
     - name: name
       data_type: text
+      constraints:
+      - type: not_null
       meta:
         modelable_lineage:
         - catalog.Product@1#name
