@@ -129,6 +129,43 @@ domain customer {
     }
 
 
+def test_chained_projection_column_lineage_connects_to_ultimate_source(tmp_path):
+    """A field sourced through a chained projection (a projection sourced from
+    another projection) must still resolve its column-lineage input, since the
+    plan's own `lineage` list already carries the fully-resolved ultimate
+    source path (T02) -- even though that dataset is never one of this plan's
+    own direct `source`/`joins` relations (T18)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) { @key orderId: uuid total: int }
+  projection OrderBase @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    total <- o.total
+  }
+  projection OrderChained @ 1 from orders.OrderBase @ 1 as b {
+    orderId <- b.orderId
+    total <- b.total
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_openlineage(workspace, tmp_path / "out")
+
+    chained = next(a for a in artifacts if a.ref == "orders.OrderChained@1")
+    lineage_fields = chained.content["outputs"][0]["facets"]["columnLineage"]["fields"]
+
+    assert lineage_fields["orderId"]["inputFields"] == [
+        {"namespace": "modelable://orders", "name": "orders.Order.v1", "field": "orderId"}
+    ]
+    assert lineage_fields["total"]["inputFields"] == [
+        {"namespace": "modelable://orders", "name": "orders.Order.v1", "field": "total"}
+    ]
+
+
 def test_compile_openlineage_writes_json_artifact(tmp_path):
     mdl = tmp_path / "customer.mdl"
     mdl.write_text(
