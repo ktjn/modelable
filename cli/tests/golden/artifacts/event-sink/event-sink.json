@@ -1,7 +1,7 @@
 {
   "components": {
     "schemas": {
-      "Address": {
+      "CustomerCustomerEventV1Address": {
         "properties": {
           "line1": {
             "type": "string"
@@ -13,13 +13,13 @@
         "required": [
           "line1"
         ],
-        "title": "Address",
+        "title": "CustomerCustomerEventV1Address",
         "type": "object"
       },
       "customer.CustomerEvent.v1": {
         "properties": {
           "address": {
-            "$ref": "#/components/schemas/Address"
+            "$ref": "#/components/schemas/CustomerCustomerEventV1Address"
           },
           "createdAt": {
             "format": "date-time",

@@ -406,3 +406,48 @@ domain orders {
         "type": "string",
         "enum": ["active", "blocked"],
     }
+
+
+def test_emit_openapi_namespaces_inline_object_components_per_projection(tmp_path):
+    """Two different projections with a same-named, differently-shaped
+    anonymous inline `object` field must not collide in the shared,
+    document-wide `components.schemas` dict -- one projection's shape must
+    never silently clobber another's (T23, D1/D7)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    address: object { street: string secretNote: string }
+  }
+  entity Shipment @ 1 (additive) {
+    @key shipmentId: uuid
+    address: object { street: string }
+  }
+  projection OrderRequest @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    address <- o.address
+  }
+  projection ShipmentRequest @ 1 from orders.Shipment @ 1 as s {
+    shipmentId <- s.shipmentId
+    address <- s.address
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_openapi(workspace, tmp_path / "out")
+    doc = artifacts[0].content
+
+    order_request = doc["components"]["schemas"]["orders.OrderRequest.v1"]
+    shipment_request = doc["components"]["schemas"]["orders.ShipmentRequest.v1"]
+    order_address_ref = order_request["properties"]["address"]["$ref"]
+    shipment_address_ref = shipment_request["properties"]["address"]["$ref"]
+    assert order_address_ref != shipment_address_ref
+
+    order_address = doc["components"]["schemas"][order_address_ref.rsplit("/", 1)[-1]]
+    shipment_address = doc["components"]["schemas"][shipment_address_ref.rsplit("/", 1)[-1]]
+    assert set(order_address["properties"]) == {"street", "secretNote"}
+    assert set(shipment_address["properties"]) == {"street"}

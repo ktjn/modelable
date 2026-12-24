@@ -30,6 +30,14 @@ def emit_openapi_projection_plan(
     fields = _list(document, "fields")
     definitions: dict[str, dict[str, object]] = {}
     properties: dict[str, object] = {}
+    # An anonymous inline `object` field has no identity beyond its own field
+    # path, unlike a named/enum_ref type's domain-qualified name -- without a
+    # per-projection namespace prefix, two different projections with a
+    # same-shaped (or differently-shaped) nested object at the same field
+    # path would collide in the shared, document-wide `components` dict,
+    # silently clobbering one projection's payload shape with another's
+    # (T23, D1/D7).
+    namespace = [domain, projection, f"v{version}"]
     for value in fields:
         field = _mapping_value(value, "field")
         field_type = _mapping_or_none(field.get("type"))
@@ -41,11 +49,11 @@ def emit_openapi_projection_plan(
             field,
             field_type,
             definitions,
-            [_string(field, "name")],
+            [*namespace, _string(field, "name")],
             inherited_constraints=[],
         )
     for name, definition in definitions.items():
-        components[name] = cast(dict[str, Any], _rewrite_refs(definition))
+        components.setdefault(name, cast(dict[str, Any], _rewrite_refs(definition)))
     required = [
         _string(_mapping_value(field, "field"), "name")
         for field in fields
