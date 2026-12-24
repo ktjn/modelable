@@ -41,7 +41,14 @@ def register_migrate_commands(cli_group: click.Group) -> None:
     "enum_numbers_path",
     type=click.Path(path_type=Path),
     default=None,
-    help="Path to the enum number / Protobuf allocation ledger. Defaults beside the source workspace.",
+    help="Path to the enum number allocation ledger. Defaults beside the source workspace.",
+)
+@click.option(
+    "--protobuf-numbers",
+    "protobuf_numbers_path",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Path to the Protobuf message field number allocation ledger. Defaults beside the source workspace.",
 )
 @click.option(
     "--overlay",
@@ -63,6 +70,7 @@ def migrate(
     targets: tuple[str, ...],
     registry_ids_path: Path | None,
     enum_numbers_path: Path | None,
+    protobuf_numbers_path: Path | None,
     overlay_path: Path | None,
     domains: tuple[str, ...],
 ) -> None:
@@ -81,6 +89,7 @@ def migrate(
             targets=targets,
             registry_ids_path=registry_ids_path,
             enum_numbers_path=enum_numbers_path,
+            protobuf_numbers_path=protobuf_numbers_path,
             overlay_path=overlay_path,
             domains=domains,
         )

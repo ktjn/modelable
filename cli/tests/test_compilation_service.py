@@ -68,6 +68,7 @@ domain platform {
 
 def request_for(tmp_path: Path, source: Path, target: str, **kwargs: object) -> CompilationRequest:
     kwargs.setdefault("enum_numbers_path", tmp_path / "enum-numbers.lock")
+    kwargs.setdefault("protobuf_numbers_path", tmp_path / "protobuf-numbers.lock")
     return CompilationRequest(
         source=source,
         target=target,

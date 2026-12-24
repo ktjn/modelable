@@ -56,6 +56,15 @@ def default_enum_numbers_path(workspace_root: Path) -> Path:
     )
 
 
+def default_protobuf_numbers_path(workspace_root: Path) -> Path:
+    """Default path, relative to ``workspace_root``, as required by the preview policy."""
+    return (
+        Path("protobuf-numbers.lock")
+        if (workspace_root / "protobuf-numbers.lock").exists()
+        else Path(".modelable/protobuf-numbers.lock")
+    )
+
+
 def _as_workspace_relative(path: Path, workspace_root: Path) -> Path:
     if not path.is_absolute():
         return path
@@ -98,6 +107,7 @@ def build_migration_manifest(
     targets: tuple[str, ...],
     registry_ids_path: Path | None = None,
     enum_numbers_path: Path | None = None,
+    protobuf_numbers_path: Path | None = None,
     overlay_path: Path | None = None,
     domains: tuple[str, ...] = (),
 ) -> dict[str, Any]:
@@ -115,8 +125,14 @@ def build_migration_manifest(
         if enum_numbers_path is None
         else _as_workspace_relative(enum_numbers_path, workspace_root)
     )
+    protobuf_numbers_relative = (
+        default_protobuf_numbers_path(workspace_root)
+        if protobuf_numbers_path is None
+        else _as_workspace_relative(protobuf_numbers_path, workspace_root)
+    )
     registry_ids_absolute = workspace_root / registry_ids_relative
     enum_numbers_absolute = workspace_root / enum_numbers_relative
+    protobuf_numbers_absolute = workspace_root / protobuf_numbers_relative
     overlay_relative = _as_workspace_relative(overlay_path, workspace_root) if overlay_path is not None else None
 
     service = CompilationService()
@@ -132,6 +148,7 @@ def build_migration_manifest(
                 target=target,
                 registry_ids_path=registry_ids_relative,
                 enum_numbers_path=enum_numbers_relative,
+                protobuf_numbers_path=protobuf_numbers_relative,
                 domains=domains,
                 overlay_path=overlay_relative,
             ),
@@ -164,13 +181,17 @@ def build_migration_manifest(
     )
 
     protobuf_assignments: dict[str, Any] = {}
-    if enum_numbers_absolute.is_file():
-        protobuf_assignments = json.loads(enum_numbers_absolute.read_text(encoding="utf-8"))
+    if protobuf_numbers_absolute.is_file():
+        protobuf_assignments = json.loads(protobuf_numbers_absolute.read_text(encoding="utf-8"))
 
     resolved_semantics = _resolve_semantic_signatures(source)
 
     dependency_locks: dict[str, Any] = {}
-    for name, path in (("registry_ids", registry_ids_absolute), ("enum_numbers", enum_numbers_absolute)):
+    for name, path in (
+        ("registry_ids", registry_ids_absolute),
+        ("enum_numbers", enum_numbers_absolute),
+        ("protobuf_numbers", protobuf_numbers_absolute),
+    ):
         dependency_locks[name] = (
             {"path": _relative(path, workspace_root), "sha256": _sha256_file(path)} if path.is_file() else None
         )

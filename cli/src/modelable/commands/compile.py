@@ -86,9 +86,16 @@ def register_compile_commands(cli_group: click.Group) -> None:
     type=click.Path(path_type=Path),
     default=None,
     help=(
-        "Path to the enum number allocation ledger, used for Protobuf field numbers and Rust "
+        "Path to the enum number allocation ledger, used for Protobuf enum numbers and Rust "
         "enum discriminants. Defaults beside the source workspace."
     ),
+)
+@click.option(
+    "--protobuf-numbers",
+    "protobuf_numbers_path",
+    type=click.Path(path_type=Path),
+    default=None,
+    help=("Path to the Protobuf message field number allocation ledger. Defaults beside the source workspace."),
 )
 @click.option(
     "--domain",
@@ -136,6 +143,7 @@ def compile(
     registry_ids_path: Path | None,
     allow_orphaned_registry_ids: bool,
     enum_numbers_path: Path | None,
+    protobuf_numbers_path: Path | None,
     domains: tuple[str, ...],
     descriptor_set: bool,
     package: str | None,
@@ -158,6 +166,11 @@ def compile(
         if enum_numbers_path is None:
             legacy_enums = source_root / "enum-numbers.lock"
             enum_numbers_path = legacy_enums if legacy_enums.exists() else cache_dir / "enum-numbers.lock"
+        if protobuf_numbers_path is None:
+            legacy_protobuf_numbers = source_root / "protobuf-numbers.lock"
+            protobuf_numbers_path = (
+                legacy_protobuf_numbers if legacy_protobuf_numbers.exists() else cache_dir / "protobuf-numbers.lock"
+            )
         with use_legacy_numeric_json(True if legacy_ts_numbers else None):
             result = CompilationService().execute_direct(
                 CompilationRequest(
@@ -169,6 +182,7 @@ def compile(
                     registry_ids_path=registry_ids_path,
                     allow_orphaned_registry_ids=allow_orphaned_registry_ids,
                     enum_numbers_path=enum_numbers_path,
+                    protobuf_numbers_path=protobuf_numbers_path,
                     domains=domains,
                     descriptor_set=descriptor_set,
                     package=package,

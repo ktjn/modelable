@@ -98,6 +98,7 @@ INCLUDE_FILES = (
     "registry/enum_numbers.py",
     "registry/identity_links.py",
     "registry/mapping_resolver.py",
+    "registry/protobuf_numbers.py",
     "registry/resolver.py",
     "registry/signature.py",
     "registry/usage_protocol.py",

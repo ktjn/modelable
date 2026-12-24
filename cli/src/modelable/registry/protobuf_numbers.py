@@ -40,6 +40,7 @@ import json
 import os
 import uuid
 from dataclasses import dataclass
+from dataclasses import field as _dataclass_field
 from pathlib import Path
 from typing import cast
 
@@ -63,15 +64,25 @@ class ProtobufFieldAllocation:
 
     Attributes
         name: Qualified declaration name (``"domain.Name"``).
-        fields: Currently-live fields with their allocated numbers, ordered
-            by number.
+        fields: Currently-live fields (at the latest declared version) with
+            their allocated numbers, ordered by number.
         reservations: Fields removed from every currently-declared version;
             their numbers (and names) can never be reused.
+        by_version: Each declared version's own field-name -> number
+            mapping, resolved against that version's own names rather than
+            the latest version's -- a field rendered under an older,
+            still-emitted version must keep its own name and number even
+            after a later version renames or retires it (T21). Recomputed
+            fresh on every allocation call; never persisted to the lock
+            file (read_lock_file/write_lock_file round-trip only `fields`
+            and `reservations`, which is all an incremental reallocation
+            needs).
     """
 
     name: str
     fields: tuple[tuple[str, int], ...] = ()
     reservations: tuple[tuple[str, int], ...] = ()
+    by_version: dict[int, tuple[tuple[str, int], ...]] = _dataclass_field(default_factory=dict)
 
     @property
     def field_numbers(self) -> dict[str, int]:
@@ -80,6 +91,12 @@ class ProtobufFieldAllocation:
     @property
     def reserved_numbers(self) -> dict[str, int]:
         return dict(self.reservations)
+
+    def numbers_for_version(self, version: int) -> dict[str, int]:
+        """That specific version's own field-name -> number mapping, falling
+        back to the latest-version mapping if `by_version` wasn't populated
+        (e.g. an allocation read back from a lock file without recomputing)."""
+        return dict(self.by_version.get(version, self.fields))
 
 
 def _declarations_by_name(mdl: MdlFile) -> dict[str, list[_Declared]]:
@@ -164,6 +181,7 @@ def _allocate_one(
 
     identity_of: dict[str, str] = {}
     seen_explicit_reserved_names: set[str] = set()
+    root_by_version: dict[int, dict[str, str]] = {}
     for version in versions:
         new_identity_of: dict[str, str] = {}
         for field in version.fields:
@@ -188,6 +206,13 @@ def _allocate_one(
         identity_of = new_identity_of
         if version.protobuf_reservations is not None:
             seen_explicit_reserved_names |= set(version.protobuf_reservations.names)
+        # Capture this version's own field-name -> identity root now, while
+        # every field it declares is guaranteed to already have a number
+        # allocated against that root (just assigned above if new).
+        # Consumers rendering a non-latest version must resolve numbers per
+        # that version's own names, since a later rename/removal must never
+        # change what an earlier version renders (T21).
+        root_by_version[version.version] = dict(new_identity_of)
 
     latest = versions[-1]
     latest_name_by_root = {identity_of[field.name]: field.name for field in latest.fields}
@@ -196,6 +221,12 @@ def _allocate_one(
         if root not in latest_name_by_root:
             reserved_by_identity[root] = number_by_identity.pop(root)
 
+    root_numbers = {**number_by_identity, **reserved_by_identity}
+    by_version = {
+        version_number: tuple(sorted(((name, root_numbers[root]) for name, root in roots.items())))
+        for version_number, roots in root_by_version.items()
+    }
+
     fields = tuple(
         sorted(
             ((latest_name_by_root[root], number) for root, number in number_by_identity.items()),
@@ -203,7 +234,7 @@ def _allocate_one(
         )
     )
     reservations = tuple(sorted(reserved_by_identity.items(), key=lambda item: item[1]))
-    return ProtobufFieldAllocation(name=qualified, fields=fields, reservations=reservations)
+    return ProtobufFieldAllocation(name=qualified, fields=fields, reservations=reservations, by_version=by_version)
 
 
 def allocate_protobuf_field_numbers(

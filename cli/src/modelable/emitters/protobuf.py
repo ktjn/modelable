@@ -36,6 +36,7 @@ from modelable.parser.ir import (
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA, PlanDocument
 from modelable.registry.enum_numbers import EnumNumberAllocation
+from modelable.registry.protobuf_numbers import ProtobufFieldAllocation
 from modelable.registry.resolver import latest_semantic_type_declarations, resolve_model_ref, resolve_named_declaration
 from modelable.registry.signature import compute_version_signature
 
@@ -122,6 +123,7 @@ def emit_protobuf(
     *,
     registry_ids: dict[str, int] | None = None,
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
+    protobuf_numbers: dict[str, ProtobufFieldAllocation] | None = None,
 ) -> list[EmittedArtifact]:
     """Emit Protocol Buffers schema artifacts for semantic types, models, and projections."""
     semantic_index = _build_semantic_index(workspace.mdl, registry_ids)
@@ -142,6 +144,7 @@ def emit_protobuf(
                     workspace.mdl,
                     semantic_index,
                     enum_index,
+                    (protobuf_numbers or {}).get(f"{domain.name}.{model_name}"),
                 )
                 artifacts.extend([proto, manifest])
         for projection_name, projection_versions in domain.projections.items():
@@ -154,10 +157,38 @@ def emit_protobuf(
                     workspace.mdl,
                     semantic_index,
                     enum_index,
+                    (protobuf_numbers or {}).get(f"{domain.name}.{projection_name}"),
                     plan=plans.get((domain.name, projection_name, projection_version.version)),
                 )
                 artifacts.extend([proto, manifest])
     return artifacts
+
+
+def _field_number(version_numbers: dict[str, int], field_name: str, fallback: int) -> int:
+    """Resolve a field's durable Protobuf number from that specific
+    version's own name -> number mapping (T21, D5), falling back to its
+    positional index when no allocation is supplied -- matching
+    _build_enum_index's own fallback for an unallocated enum (not
+    guaranteed stable across edits, but never silently wrong)."""
+    return version_numbers.get(field_name, fallback)
+
+
+def _version_reservations(
+    allocation: ProtobufFieldAllocation | None, version_numbers: dict[str, int]
+) -> tuple[tuple[str, int], ...]:
+    """The allocator's globally-retired identities that do NOT collide with
+    this specific version's own live fields -- a field this version still
+    declares must never also appear in that same message's `reserved`
+    statement, even if a later version has since retired it (T21)."""
+    if allocation is None:
+        return ()
+    live_numbers = set(version_numbers.values())
+    live_names = set(version_numbers)
+    return tuple(
+        (name, number)
+        for name, number in allocation.reservations
+        if number not in live_numbers and name not in live_names
+    )
 
 
 def _emit_model_version(
@@ -168,15 +199,17 @@ def _emit_model_version(
     mdl: MdlFile,
     semantic_index: _SemanticIndex,
     enum_index: _EnumIndex,
+    allocation: ProtobufFieldAllocation | None,
 ) -> tuple[EmittedArtifact, EmittedArtifact]:
     artifact_id = _artifact_id(domain.name, model_name, version.version)
+    version_numbers = allocation.numbers_for_version(version.version) if allocation is not None else {}
     proto_fields = [
         _field_to_proto(
             field,
             mdl,
             domain_name=domain.name,
             message_name=model_name,
-            field_number=index,
+            field_number=_field_number(version_numbers, field.name, index),
             semantic_index=semantic_index,
             enum_index=enum_index,
         )
@@ -193,6 +226,7 @@ def _emit_model_version(
         fields=proto_fields,
         reservations=version.protobuf_reservations,
         enum_imports=_referenced_enum_imports(proto_fields),
+        allocator_reservations=_version_reservations(allocation, version_numbers),
     )
     indexes = _manifest_indexes(_index_decl_for(domain, model_name, version.version))
     manifest_content = _manifest_json(
@@ -234,13 +268,17 @@ def _emit_projection_version(
     mdl: MdlFile,
     semantic_index: _SemanticIndex,
     enum_index: _EnumIndex,
+    allocation: ProtobufFieldAllocation | None,
     plan: PlanDocument | None = None,
 ) -> tuple[EmittedArtifact, EmittedArtifact]:
+    version_numbers = allocation.numbers_for_version(version.version) if allocation is not None else {}
     if plan is not None and _can_route_protobuf_projection_plan(plan, version):
         return emit_protobuf_projection_plan(
             plan,
             out_dir,
             modelable_signature=compute_version_signature(domain.name, projection_name, version),
+            version_numbers=version_numbers,
+            allocator_reservations=_version_reservations(allocation, version_numbers),
         )
     artifact_id = _artifact_id(domain.name, projection_name, version.version)
     proto_fields = [
@@ -250,7 +288,7 @@ def _emit_projection_version(
             mdl,
             domain_name=domain.name,
             message_name=projection_name,
-            field_number=index,
+            field_number=_field_number(version_numbers, field.name, index),
             semantic_index=semantic_index,
             enum_index=enum_index,
         )
@@ -267,6 +305,7 @@ def _emit_projection_version(
         fields=proto_fields,
         reservations=version.protobuf_reservations,
         enum_imports=_referenced_enum_imports(proto_fields),
+        allocator_reservations=_version_reservations(allocation, version_numbers),
     )
     manifest_content = _manifest_json(
         domain=domain.name,
@@ -850,15 +889,24 @@ def _validate_reservations(
             raise ValueError(f"{ref}: field {field.source_name} uses reserved protobuf field name {field.proto_name}")
 
 
-def _reservation_lines(reservations: ProtobufReservations | None) -> list[str]:
-    if reservations is None:
-        return []
+def _reservation_lines(
+    reservations: ProtobufReservations | None,
+    allocator_reservations: tuple[tuple[str, int], ...] = (),
+) -> list[str]:
+    """Render an author's explicit `reserved protobuf {}` block merged with
+    the allocator's own computed reservations already filtered to exclude
+    this specific version's own live fields -- so a retired field's number
+    and name stay reserved in the generated .proto even without an explicit
+    author reservation (T21, D5)."""
+    numbers = set(reservations.numbers) if reservations is not None else set()
+    names = set(reservations.names) if reservations is not None else set()
+    numbers |= {number for _, number in allocator_reservations}
+    names |= {name for name, _ in allocator_reservations}
     lines: list[str] = []
-    if reservations.numbers:
-        lines.append(f"  reserved {', '.join(str(number) for number in reservations.numbers)};")
-    if reservations.names:
-        names = ", ".join(json.dumps(name) for name in reservations.names)
-        lines.append(f"  reserved {names};")
+    if numbers:
+        lines.append(f"  reserved {', '.join(str(number) for number in sorted(numbers))};")
+    if names:
+        lines.append(f"  reserved {', '.join(json.dumps(name) for name in sorted(names))};")
     if lines:
         lines.append("")
     return lines
@@ -881,6 +929,7 @@ def _render_proto(
     fields: list[_ProtoField],
     reservations: ProtobufReservations | None = None,
     enum_imports: set[str] | None = None,
+    allocator_reservations: tuple[tuple[str, int], ...] = (),
 ) -> str:
     lines = ['syntax = "proto3";', "", f"package {package};", ""]
     imports: set[str] = set()
@@ -894,7 +943,7 @@ def _render_proto(
         lines.append("")
 
     lines.append(f"message {message_name} {{")
-    lines.extend(_reservation_lines(reservations))
+    lines.extend(_reservation_lines(reservations, allocator_reservations))
     for field in fields:
         lines.append(f"  {field.type_name} {field.proto_name} = {field.number};")
     lines.append("}")

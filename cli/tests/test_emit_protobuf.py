@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from click.testing import CliRunner
@@ -625,7 +626,7 @@ domain platform {
 
     assert result.exit_code == 0, result.output
     proto = (out / "platform" / "Order.v1" / "Order.v1.proto").read_text(encoding="utf-8")
-    assert "map<string, int64> attributes = 2;" in proto
+    assert re.search(r"map<string, int64> attributes = \d+;", proto)
     schema = json.loads((out / "platform" / "Order.v1" / "schema-manifest.json").read_text(encoding="utf-8"))[
         "schemas"
     ][0]

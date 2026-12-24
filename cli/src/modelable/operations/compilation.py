@@ -63,6 +63,14 @@ from modelable.registry.factory import get_registry
 from modelable.registry.ids import RegistryIdLock, allocate_registry_ids, read_lock_file, write_lock_file
 from modelable.registry.index import build_registry
 from modelable.registry.mapping_resolver import MappingSelectionError, validate_mapping_selection
+from modelable.registry.protobuf_numbers import (
+    MissingFieldNumberEvidenceError,
+    ProtobufFieldAllocation,
+    ProtobufFieldNumberConflictError,
+    allocate_protobuf_field_numbers,
+)
+from modelable.registry.protobuf_numbers import read_lock_file as read_protobuf_numbers_lock_file
+from modelable.registry.protobuf_numbers import write_lock_file as write_protobuf_numbers_lock_file
 from modelable.registry.resolver import resolve_model_ref, resolve_named_declaration
 from modelable.registry.snapshot import load_snapshot_extension_pins, load_workspace_with_snapshot
 from modelable.registry.usage import build_usage_manifest
@@ -134,6 +142,7 @@ class CompilationRequest:
     registry_ids_path: Path = Path("registry-ids.lock")
     allow_orphaned_registry_ids: bool = False
     enum_numbers_path: Path = Path("enum-numbers.lock")
+    protobuf_numbers_path: Path = Path("protobuf-numbers.lock")
     domains: tuple[str, ...] = ()
     descriptor_set: bool = False
     package: str | None = None
@@ -162,7 +171,9 @@ class FileFingerprint:
 
 @dataclass(frozen=True)
 class CompilationFilePreview:
-    category: Literal["registry_ids", "enum_numbers", "registry", "plan", "artifact", "descriptor", "manifest"]
+    category: Literal[
+        "registry_ids", "enum_numbers", "protobuf_numbers", "registry", "plan", "artifact", "descriptor", "manifest"
+    ]
     destination: Path
     staged_path: Path
     status: Literal["created", "changed", "unchanged"]
@@ -282,6 +293,7 @@ class CompilationService:
             with (
                 RegistryIdLock(_registry_ids_path(request, workspace_root)),
                 RegistryIdLock(_enum_numbers_path(request, workspace_root)),
+                RegistryIdLock(_protobuf_numbers_path(request, workspace_root)),
             ):
                 result = self._execute_direct_staged(
                     request,
@@ -310,6 +322,7 @@ class CompilationService:
         staged_output = staging_dir / "output"
         staged_registry_ids = staging_dir / "registry-ids.lock"
         staged_enum_numbers = staging_dir / "enum-numbers.lock"
+        staged_protobuf_numbers = staging_dir / "protobuf-numbers.lock"
         staged_registry = staging_dir / "registry" / "registry.db"
         staged_plans = staging_dir / "plans"
         if request.registry_ids_path.exists():
@@ -318,6 +331,9 @@ class CompilationService:
         if request.enum_numbers_path.exists():
             staged_enum_numbers.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(request.enum_numbers_path, staged_enum_numbers)
+        if request.protobuf_numbers_path.exists():
+            staged_protobuf_numbers.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(request.protobuf_numbers_path, staged_protobuf_numbers)
         staged_request = dataclasses.replace(
             request,
             out_dir=staged_output,
@@ -326,6 +342,7 @@ class CompilationService:
             ),
             registry_ids_path=staged_registry_ids,
             enum_numbers_path=staged_enum_numbers,
+            protobuf_numbers_path=staged_protobuf_numbers,
         )
         run = _run_compilation(
             staged_request,
@@ -338,6 +355,7 @@ class CompilationService:
             staged_output=staged_output,
             staged_registry_ids=staged_registry_ids,
             staged_enum_numbers=staged_enum_numbers,
+            staged_protobuf_numbers=staged_protobuf_numbers,
             staged_registry=staged_registry,
             staged_plans=staged_plans,
         )
@@ -396,6 +414,9 @@ class CompilationService:
             if layout.enum_numbers.exists():
                 staged_request.enum_numbers_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(layout.enum_numbers, staged_request.enum_numbers_path)
+            if layout.protobuf_numbers.exists():
+                staged_request.protobuf_numbers_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(layout.protobuf_numbers, staged_request.protobuf_numbers_path)
 
             run = _run_compilation(
                 staged_request,
@@ -539,6 +560,7 @@ class _PreviewLayout:
     registry: Path
     registry_ids: Path
     enum_numbers: Path
+    protobuf_numbers: Path
     overlay: Path | None
 
 
@@ -549,6 +571,7 @@ class _DirectPathMapper:
     staged_output: Path
     staged_registry_ids: Path
     staged_enum_numbers: Path
+    staged_protobuf_numbers: Path
     staged_registry: Path
     staged_plans: Path
 
@@ -557,6 +580,8 @@ class _DirectPathMapper:
         if resolved == self.staged_registry_ids.resolve():
             return (0, str(resolved))
         if resolved == self.staged_enum_numbers.resolve():
+            return (0, str(resolved))
+        if resolved == self.staged_protobuf_numbers.resolve():
             return (0, str(resolved))
         if resolved == self.staged_registry.resolve():
             return (1, str(resolved))
@@ -572,6 +597,8 @@ class _DirectPathMapper:
             return self.request.registry_ids_path
         if resolved == self.staged_enum_numbers.resolve():
             return self.request.enum_numbers_path
+        if resolved == self.staged_protobuf_numbers.resolve():
+            return self.request.protobuf_numbers_path
         if resolved == self.staged_registry.resolve():
             return Path(self.request.registry_path)
         if resolved.is_relative_to(self.staged_plans.resolve()):
@@ -613,6 +640,11 @@ def _registry_ids_path(request: CompilationRequest, workspace_root: Path) -> Pat
 
 def _enum_numbers_path(request: CompilationRequest, workspace_root: Path) -> Path:
     path = request.enum_numbers_path
+    return path if path.is_absolute() else workspace_root / path
+
+
+def _protobuf_numbers_path(request: CompilationRequest, workspace_root: Path) -> Path:
+    path = request.protobuf_numbers_path
     return path if path.is_absolute() else workspace_root / path
 
 
@@ -683,16 +715,30 @@ def _validate_preview_request(
         label="enum number ledger path",
         source_paths=source_paths,
     )
+    protobuf_numbers = _resolve_conversation_path(
+        workspace_root,
+        request.protobuf_numbers_path,
+        label="protobuf field number ledger path",
+        source_paths=source_paths,
+    )
     if registry == registry_ids:
         raise CompilationError("Registry and registry ID paths must be distinct.")
     if registry_ids == enum_numbers:
         raise CompilationError("Registry ID and enum number ledger paths must be distinct.")
     if registry == enum_numbers:
         raise CompilationError("Registry and enum number ledger paths must be distinct.")
+    if registry_ids == protobuf_numbers:
+        raise CompilationError("Registry ID and protobuf field number ledger paths must be distinct.")
+    if enum_numbers == protobuf_numbers:
+        raise CompilationError("Enum number and protobuf field number ledger paths must be distinct.")
+    if registry == protobuf_numbers:
+        raise CompilationError("Registry and protobuf field number ledger paths must be distinct.")
     if out_dir == registry_ids or out_dir.is_relative_to(registry_ids):
         raise CompilationError("Output path overlaps the registry ID control path.")
     if out_dir == enum_numbers or out_dir.is_relative_to(enum_numbers):
         raise CompilationError("Output path overlaps the enum number ledger control path.")
+    if out_dir == protobuf_numbers or out_dir.is_relative_to(protobuf_numbers):
+        raise CompilationError("Output path overlaps the protobuf field number ledger control path.")
     if out_dir == registry or out_dir.is_relative_to(registry):
         raise CompilationError("Output path overlaps the registry control path.")
     overlay = _resolve_overlay_path(
@@ -707,6 +753,7 @@ def _validate_preview_request(
         registry=registry,
         registry_ids=registry_ids,
         enum_numbers=enum_numbers,
+        protobuf_numbers=protobuf_numbers,
         overlay=overlay,
     )
 
@@ -827,6 +874,7 @@ def _stage_request(
         registry_path=str(staged(layout.registry)),
         registry_ids_path=staged(layout.registry_ids),
         enum_numbers_path=staged(layout.enum_numbers),
+        protobuf_numbers_path=staged(layout.protobuf_numbers),
         overlay_path=layout.overlay,
     )
 
@@ -857,6 +905,7 @@ def _build_file_previews(
                 destination == layout.registry
                 or destination == layout.registry_ids
                 or destination == layout.enum_numbers
+                or destination == layout.protobuf_numbers
                 or relative.parts[:2] == (".modelable", "plans")
             ),
         )
@@ -879,11 +928,15 @@ def _build_file_previews(
 def _file_category(
     destination: Path,
     layout: _PreviewLayout,
-) -> Literal["registry_ids", "enum_numbers", "registry", "plan", "artifact", "descriptor", "manifest"]:
+) -> Literal[
+    "registry_ids", "enum_numbers", "protobuf_numbers", "registry", "plan", "artifact", "descriptor", "manifest"
+]:
     if destination == layout.registry_ids:
         return "registry_ids"
     if destination == layout.enum_numbers:
         return "enum_numbers"
+    if destination == layout.protobuf_numbers:
+        return "protobuf_numbers"
     if destination == layout.registry:
         return "registry"
     if destination.suffix == ".pb":
@@ -897,7 +950,9 @@ def _file_category(
 
 def _file_preview(
     *,
-    category: Literal["registry_ids", "enum_numbers", "registry", "plan", "artifact", "descriptor", "manifest"],
+    category: Literal[
+        "registry_ids", "enum_numbers", "protobuf_numbers", "registry", "plan", "artifact", "descriptor", "manifest"
+    ],
     destination: Path,
     staged_path: Path,
     before_bytes: bytes | None,
@@ -1291,7 +1346,9 @@ def _verify_apply_freshness(
 
 
 def _category_label(
-    category: Literal["registry_ids", "enum_numbers", "registry", "plan", "artifact", "descriptor", "manifest"],
+    category: Literal[
+        "registry_ids", "enum_numbers", "protobuf_numbers", "registry", "plan", "artifact", "descriptor", "manifest"
+    ],
 ) -> str:
     return category.replace("_", " ")
 
@@ -1466,6 +1523,19 @@ def _run_compilation(
         raise CompilationError(str(exc)) from exc
     write_enum_numbers_lock_file(request.enum_numbers_path, enum_numbers)
 
+    protobuf_numbers: dict[str, ProtobufFieldAllocation] = {}
+    if request.target in ("protobuf", "grpc"):
+        # Scoped to the targets that actually consume durable field numbers:
+        # a workspace's field-removal history only needs `reserved protobuf {}`
+        # evidence when something reads the ledger, never for an unrelated
+        # target like json-schema or typescript (T21, D5).
+        existing_protobuf_numbers = read_protobuf_numbers_lock_file(request.protobuf_numbers_path)
+        try:
+            protobuf_numbers = allocate_protobuf_field_numbers(workspace.mdl, existing_protobuf_numbers)
+        except (ProtobufFieldNumberConflictError, MissingFieldNumberEvidenceError) as exc:
+            raise CompilationError(str(exc)) from exc
+        write_protobuf_numbers_lock_file(request.protobuf_numbers_path, protobuf_numbers)
+
     try:
         registry = get_registry(request.registry_path)
     except ValueError as exc:
@@ -1487,6 +1557,8 @@ def _run_compilation(
 
     events = [CompilationEvent("ok", f"wrote {request.registry_path}")]
     written_paths = [request.registry_ids_path, request.enum_numbers_path]
+    if request.target in ("protobuf", "grpc"):
+        written_paths.append(request.protobuf_numbers_path)
     if not request.registry_path.startswith("oci://"):
         written_paths.append(Path(request.registry_path))
 
@@ -1504,6 +1576,7 @@ def _run_compilation(
             registry_ids,
             descriptor_set=request.descriptor_set,
             enum_numbers=enum_numbers,
+            protobuf_numbers=protobuf_numbers,
             overlay=overlay,
             rust_temporal=_configured_rust_temporal(request, workspace_root),
             rust_temporal_wire=_configured_rust_temporal_wire(request, workspace_root),
@@ -1721,6 +1794,7 @@ def _emit_target(
     *,
     descriptor_set: bool,
     enum_numbers: dict[str, EnumNumberAllocation] | None = None,
+    protobuf_numbers: dict[str, ProtobufFieldAllocation] | None = None,
     overlay: OverlayDocument | None = None,
     rust_temporal: str | None = None,
     rust_temporal_wire: str | None = None,
@@ -1733,6 +1807,7 @@ def _emit_target(
             output,
             registry_ids=registry_ids,
             enum_numbers=enum_numbers,
+            protobuf_numbers=protobuf_numbers,
             overlay=overlay,
             rust_temporal=rust_temporal,
             rust_temporal_wire=rust_temporal_wire,

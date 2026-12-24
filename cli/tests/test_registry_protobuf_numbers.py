@@ -301,7 +301,12 @@ domain orders {
     write_lock_file(lock_path, allocation)
 
     reloaded = read_lock_file(lock_path)
-    assert reloaded == allocation
+    # by_version (T21) is a derived, per-emission convenience never persisted
+    # to the lock file -- an incremental reallocation only needs fields and
+    # reservations to seed number_by_identity/reserved_by_identity.
+    assert reloaded["orders.Order"].fields == allocation["orders.Order"].fields
+    assert reloaded["orders.Order"].reservations == allocation["orders.Order"].reservations
+    assert reloaded["orders.Order"].by_version == {}
 
     payload = json.loads(lock_path.read_text(encoding="utf-8"))
     assert {entry["name"] for entry in payload["orders.Order"]["fields"]} == {"orderId", "customerName"}

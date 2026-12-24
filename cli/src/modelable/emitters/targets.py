@@ -331,6 +331,7 @@ def emit_target(
 
     registry_ids: dict[str, int] | None = kwargs.get("registry_ids")
     enum_numbers: Any = kwargs.get("enum_numbers")
+    protobuf_numbers: Any = kwargs.get("protobuf_numbers")
     overlay: Any = kwargs.get("overlay")
     rust_temporal: str | None = kwargs.get("rust_temporal")
     rust_temporal_wire: str | None = kwargs.get("rust_temporal_wire")
@@ -417,14 +418,26 @@ def emit_target(
         from modelable.emitters.protobuf import emit_protobuf
 
         return _confine_artifacts(
-            emit_protobuf(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers),
+            emit_protobuf(
+                workspace,
+                out_dir,
+                registry_ids=registry_ids,
+                enum_numbers=enum_numbers,
+                protobuf_numbers=protobuf_numbers,
+            ),
             out_dir,
         )
     if canonical == "grpc":
         from modelable.emitters.grpc import emit_grpc
 
         return _confine_artifacts(
-            emit_grpc(workspace, out_dir, registry_ids=registry_ids, enum_numbers=enum_numbers),
+            emit_grpc(
+                workspace,
+                out_dir,
+                registry_ids=registry_ids,
+                enum_numbers=enum_numbers,
+                protobuf_numbers=protobuf_numbers,
+            ),
             out_dir,
         )
     if canonical in ("sql-postgres", "sql-clickhouse"):
