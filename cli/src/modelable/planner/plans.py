@@ -289,6 +289,7 @@ def _resolved_declaration_block(
                     else None,
                     "optional": optional,
                     "nullable": _resolve_projection_field_nullable(field, version, mdl),
+                    "default": _resolve_projection_field_default(field, version, mdl),
                     "constraints": [constraint.model_dump(mode="json") for constraint in field.constraints],
                     "annotations": [
                         annotation.model_dump(mode="json", exclude_none=True) for annotation in field.annotations
@@ -469,6 +470,48 @@ def _resolve_field_nullable(
     if projection_field is None or not isinstance(projection_field.mapping, DirectMapping):
         return None
     return _resolve_projection_field_nullable(projection_field, version, mdl, _visiting=_visiting)
+
+
+def _resolve_projection_field_default(
+    field: ProjectionField,
+    projection: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> str | None:
+    """A direct-mapped projection field inherits its default from its
+    ultimate source field, recursing through any number of chained
+    projections (T20) -- mirroring _resolve_projection_field_nullable, since
+    ProjectionField itself has no default concept of its own."""
+    if not isinstance(field.mapping, DirectMapping):
+        return None
+    key = (id(projection), field.name)
+    if key in _visiting:
+        return None
+    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
+    if resolved is None:
+        return None
+    return _resolve_field_default(resolved.version, field.mapping.source_field, mdl, _visiting=_visiting | {key})
+
+
+def _resolve_field_default(
+    version: ModelVersion | ProjectionVersion,
+    field_name: str,
+    mdl: MdlFile,
+    *,
+    _visiting: frozenset[tuple[int, str]] = frozenset(),
+) -> str | None:
+    if isinstance(version, ModelVersion):
+        model_field: FieldDef | None = next(
+            (candidate for candidate in version.fields if candidate.name == field_name), None
+        )
+        return model_field.default if model_field is not None else None
+    projection_field: ProjectionField | None = next(
+        (candidate for candidate in version.fields if candidate.name == field_name), None
+    )
+    if projection_field is None or not isinstance(projection_field.mapping, DirectMapping):
+        return None
+    return _resolve_projection_field_default(projection_field, version, mdl, _visiting=_visiting)
 
 
 def _projection_governance_facts(

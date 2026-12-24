@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=./schema.json
+# Fifteenth slice of the Modelable 3.0 targets track (T20), bound
+# after T19. Bound to the requester-approved D1/D3 direction in
+# ../modelable-3.0-design.md. Found a real, shared-module bug in
+# planner/plans.py (not avro-specific): a direct-mapped projection
+# field's inherited default value was silently dropped the moment it
+# passed through one projection hop, because the "resolved" declaration
+# block's projection-kind field documents never included a "default"
+# key at all -- only the model-kind branch did. This broke avro's
+# nullable-enum union ordering and default-symbol fidelity through a
+# chained (projection-sourced-from-projection) Event projection, the
+# exact failing case this row specifies.
+system: {id: modelable-3.0-t20-slice, version: "0.1", status: draft}
+capabilities:
+  - id: projection-field-default-inheritance
+    version: "0.1"
+    status: specified
+    description: >-
+      planner.plans._resolved_declaration_block's projection-kind branch
+      now resolves each direct-mapped field's inherited default via new
+      _resolve_projection_field_default/_resolve_field_default, mirroring
+      the existing _resolve_projection_field_nullable/_resolve_field_nullable
+      mutually-recursive pattern exactly: walk the alias chain through any
+      number of chained projections until reaching the ultimate ModelVersion
+      field's own `default`, returning None for a computed field or an
+      unresolvable alias. The plan-v1 JSON schema already allowed an
+      optional "default" string-or-null property on a resolved declaration
+      field (shared definition with model fields), so this is additive --
+      no schema version bump. emitters.avro_plan's existing _parse_default/
+      _union_with_null handling is unmodified; it now simply receives a
+      correct default/optional pair for a chained field instead of an
+      always-None default with no corresponding non-null-first union
+      ordering.
+    preconditions: [a projection sourced from another projection (a chained projection) exposing a direct-mapped field whose ultimate model field declares a default value]
+    postconditions:
+      - A direct-mapped projection field inherits its default from the ultimate model field's declared default, through any number of chained projection hops.
+      - A nullable enum (or any nullable type) field's union puts the non-null branch first when a non-null default applies, matching the existing single-hop (model-sourced) behavior, even through a chain.
+      - A computed field's default remains None, exactly as before -- computed expressions have no default concept.
+      - A single-hop (model-sourced) projection's behavior is unaffected, since its immediate relation already carried the correct default before this slice.
+    invariants:
+      - emitters.avro_plan's _parse_default/_union_with_null functions are unmodified; only the plan's own "resolved" field documents changed.
+      - The plan-v1 JSON schema is unmodified (the "default" property on a resolved declaration field already existed, optional, type string-or-null).
+    failure_modes: []
+components:
+  - id: projection-field-default-inheritance-unit
+    version: "0.1"
+    status: specified
+    description: T20 projection-field-default-inheritance slice ahead of 3.0 G0 implementation.
+    provides: [projection-field-default-inheritance]
+    source_paths:
+      - cli/src/modelable/planner/plans.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_avro.py
+      - cli/tests/test_emit_avro_enum_types.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration resolution mirroring an already-reviewed recursive pattern (_resolve_projection_field_nullable); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T20-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-field-default-inheritance
+    category: functional
+    criteria:
+      - "A direct-mapped projection field's inherited default survives any number of chained projection hops, matching the ultimate model field's declared default."
+      - "A nullable field's union order reflects the presence of a non-null inherited default (non-null branch first) through a chain, matching single-hop behavior."
+      - "A computed field's default remains None through a chain."
+  - id: MOD-30-T20-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t20-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory resolution mirroring an already-reviewed recursive pattern; add requirements and evidence for any that do."
+risks: []
+evidence: []

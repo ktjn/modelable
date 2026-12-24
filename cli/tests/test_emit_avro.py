@@ -304,3 +304,41 @@ domain orders {
     collisions = [warning for warning in artifacts[0].warnings if "EMIT006" in warning]
     assert any("'foo-bar', 'foo_bar'" in w and "'foo_bar'" in w for w in collisions)
     assert any("Order.state" in w for w in collisions)
+
+
+def test_nullable_enum_default_and_union_order_preserved_through_chained_projection(tmp_path) -> None:
+    """A nullable enum field's union order and default symbol, inherited
+    from the ultimate model field, must survive a chained Event projection
+    (a projection sourced from another projection) unchanged (T20, D1/D3)."""
+    source = """
+domain orders {
+  owner: "orders-team"
+  semantic OrderStatus @ 1 (additive): enum(pending, active, done)
+
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    status?: OrderStatus @ 1 = "pending"
+  }
+
+  projection OrderBase @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    status <- o.status
+  }
+
+  projection OrderEvent @ 1 from orders.OrderBase @ 1 as b {
+    orderId <- b.orderId
+    status <- b.status
+  }
+}
+"""
+    (tmp_path / "orders.mdl").write_text(source, encoding="utf-8")
+    workspace = load_workspace(tmp_path)
+    assert workspace.errors == []
+
+    artifacts = emit_avro(workspace, tmp_path / "out")
+    art = next(a for a in artifacts if a.ref == "orders.OrderEvent@1")
+    status_field = next(f for f in art.content["fields"] if f["name"] == "status")
+
+    assert status_field["type"][0]["type"] == "enum"
+    assert status_field["type"][1] == "null"
+    assert status_field["default"] == "pending"
