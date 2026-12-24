@@ -7,6 +7,7 @@ from click.testing import CliRunner
 from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.grpc import emit_grpc
+from modelable.registry.protobuf_numbers import allocate_protobuf_field_numbers
 
 
 def test_emit_grpc_service_profile_and_manifests(tmp_path):
@@ -384,3 +385,34 @@ domain consumer {
 
     assert result.exit_code == 1
     assert "ambiguous type 'SharedId'; candidates: alpha.SharedId, beta.SharedId" in result.output
+
+
+def test_emit_grpc_message_descriptors_use_durable_protobuf_field_numbers(tmp_path):
+    """grpc's retargeted payload .proto and schema manifest must reuse
+    protobuf.py's own allocation-resolved field numbers end to end (T22,
+    T21) -- not just pass the allocation through unused."""
+    (tmp_path / "orders.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    total: int
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    allocation = allocate_protobuf_field_numbers(workspace.mdl, {})
+    numbers = allocation["orders.Order"].field_numbers
+
+    artifacts = emit_grpc(workspace, tmp_path / "out", protobuf_numbers=allocation)
+
+    proto = next(a for a in artifacts if a.path.name == "Order.v1.proto")
+    assert f"string order_id = {numbers['orderId']};" in proto.content
+    assert f"int64 total = {numbers['total']};" in proto.content
+
+    manifest = json.loads(next(a for a in artifacts if a.path.name == "schema-manifest.json").content)
+    manifest_numbers = {field["name"]: field["number"] for field in manifest["schemas"][0]["fields"]}
+    assert manifest_numbers == numbers

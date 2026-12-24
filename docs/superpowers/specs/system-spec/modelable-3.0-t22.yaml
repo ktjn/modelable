@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=./schema.json
+# Seventeenth slice of the Modelable 3.0 targets track (T22), bound
+# after T21. Bound to the requester-approved D5 direction in
+# ../modelable-3.0-design.md. Investigation found this row's required
+# result already holds: emitters/grpc.py reuses emitters/protobuf.py's
+# output wholesale (retargeted payload artifacts plus a schema manifest
+# read directly from protobuf's own schema-manifest.json), so T21's
+# durable field-numbering fix already flows through end to end with no
+# grpc-specific gap. grpc.py's own "service" surface (CommandService/
+# EntityReadService) is a fixed, model-agnostic opaque-envelope profile
+# (bytes payload + schema_id/codec references), not a per-operation
+# typed RPC generator -- so there is no separate "service binding to a
+# specific operation's message type" concept for this slice to wire;
+# confirmed via a regression test rather than reimplemented.
+system: {id: modelable-3.0-t22-slice, version: "0.1", status: draft}
+capabilities:
+  - id: grpc-reuses-durable-protobuf-field-numbers
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.grpc's retargeted payload .proto artifacts and its
+      schema-manifest.json (read directly from emitters.protobuf's own
+      manifest) already carry T21's durable, allocation-resolved field
+      numbers end to end -- grpc.py passes its protobuf_numbers
+      parameter straight through to emit_protobuf and never re-derives
+      numbering itself. The generic envelope services (CommandService,
+      EntityReadService) reference a model's payload only via an opaque
+      bytes field plus a schema/codec identifier, never unpacking
+      individual fields, so there is no additional field-level binding
+      surface for this row to cover beyond what T21 already fixed.
+    preconditions: [a model compiled to the grpc target with a persisted protobuf field-number allocation]
+    postconditions:
+      - A grpc target's retargeted payload .proto and schema-manifest.json field numbers are identical to the same declaration's direct protobuf-target output.
+      - Reordering, retiring, or renaming a field changes the grpc target's rendered numbers exactly the same way it changes the protobuf target's, since both read from the same allocation.
+    invariants:
+      - The generic envelope service definitions (CommandService/EntityReadService) are unmodified by this slice -- they remain model-agnostic and opaque to individual field numbers.
+      - emitters.protobuf's own per-version resolution (T21) is unmodified; grpc.py's dependency on it is read-only reuse.
+    failure_modes: []
+components:
+  - id: grpc-reuses-durable-protobuf-field-numbers-unit
+    version: "0.1"
+    status: specified
+    description: T22 grpc field-number reuse confirmation slice ahead of 3.0 G0 implementation.
+    provides: [grpc-reuses-durable-protobuf-field-numbers]
+    source_paths:
+      - cli/src/modelable/emitters/grpc.py
+      - cli/src/modelable/emitters/protobuf.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_grpc.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds regression test coverage confirming T21's already-correct reuse through emit_grpc."
+requirements:
+  - id: MOD-30-T22-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: grpc-reuses-durable-protobuf-field-numbers
+    category: functional
+    criteria:
+      - "A grpc target's rendered payload message and schema manifest field numbers match the same declaration's direct protobuf-target output exactly."
+  - id: MOD-30-T22-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t22-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a regression-test-only slice with no production code change; add requirements and evidence for any that do."
+risks: []
+evidence: []
