@@ -324,3 +324,36 @@ domain orders {
     order_line = next(a for a in data["assets"] if a["name"] == "OrderLine")
     keys = [(f["name"], f["key"]) for f in order_line["fields"]]
     assert keys == [("tenantId", True), ("orderId", True), ("quantity", False)]
+
+
+def test_openmetadata_asset_ownership_declaration_overrides_domain_default(tmp_path):
+    """An `ownership` declaration (T03, D7) overriding a model/projection's
+    owner is reflected in each asset's own owner field, not just the
+    domain-level default (T17)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) { @key orderId: uuid }
+  projection OrderView @ 1 from orders.Order @ 1 as o { orderId <- o.orderId }
+  ownership Order @ 1 {
+    owner: "fulfillment-team"
+  }
+  ownership OrderView @ 1 {
+    owner: "analytics-team"
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_openmetadata(workspace, tmp_path / "out")
+    data = artifacts[0].content
+
+    assert data["owner"] == "orders-team"
+
+    model_asset = next(asset for asset in data["assets"] if asset["name"] == "Order")
+    assert model_asset["owner"] == "fulfillment-team"
+
+    projection_asset = next(asset for asset in data["assets"] if asset["name"] == "OrderView")
+    assert projection_asset["owner"] == "analytics-team"

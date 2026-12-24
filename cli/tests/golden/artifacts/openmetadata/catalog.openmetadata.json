@@ -28,7 +28,8 @@
           "classification": null,
           "owner": null
         }
-      ]
+      ],
+      "owner": "catalog-team"
     },
     {
       "name": "ProductReply",
@@ -58,7 +59,8 @@
           "pii": false,
           "classification": null
         }
-      ]
+      ],
+      "owner": "catalog-team"
     }
   ],
   "lineage": [

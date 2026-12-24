@@ -109,7 +109,8 @@
           "classification": null,
           "owner": null
         }
-      ]
+      ],
+      "owner": "customer-team"
     },
     {
       "name": "CustomerDb",
@@ -202,7 +203,8 @@
           "pii": false,
           "classification": null
         }
-      ]
+      ],
+      "owner": "customer-team"
     },
     {
       "name": "CustomerEvent",
@@ -281,7 +283,8 @@
           "pii": false,
           "classification": null
         }
-      ]
+      ],
+      "owner": "customer-team"
     },
     {
       "name": "CustomerReply",
@@ -360,7 +363,8 @@
           "pii": false,
           "classification": null
         }
-      ]
+      ],
+      "owner": "customer-team"
     },
     {
       "name": "CustomerRequest",
@@ -432,7 +436,8 @@
           "pii": false,
           "classification": null
         }
-      ]
+      ],
+      "owner": "customer-team"
     }
   ],
   "lineage": [
