@@ -323,7 +323,7 @@ def _validate_rust_enum_projection_versions(workspace: Workspace) -> None:
                 )
                 declaring_domain = resolved.domain_name
                 declaration = cast(SemanticTypeDecl | EnumProjectionDecl, resolved.declaration)
-            except (LookupError, AmbiguousSemanticTypeError):
+            except (LookupError, AmbiguousSemanticTypeError):  # fmt: skip
                 return
             if isinstance(declaration, EnumProjectionDecl):
                 latest_version = latest_by_domain_and_name[(declaring_domain, declaration.name)]
@@ -740,7 +740,7 @@ def _domain_for_named_type(name: str, current_domain: str | None, mdl: MdlFile) 
     try:
         resolved = resolve_named_declaration(mdl, current_domain or "", name, include_enum_projections=True)
         resolved_domain = resolved.domain_name
-    except (AmbiguousSemanticTypeError, LookupError):
+    except (AmbiguousSemanticTypeError, LookupError):  # fmt: skip
         return None
     return resolved_domain
 
@@ -829,7 +829,7 @@ def _resolve_enum_backed_named(
     try:
         resolved = resolve_named_declaration(mdl, current_domain, ref, include_enum_projections=True)
         decl = cast(SemanticTypeDecl | EnumProjectionDecl, resolved.declaration)
-    except (LookupError, AmbiguousSemanticTypeError):
+    except (LookupError, AmbiguousSemanticTypeError):  # fmt: skip
         return None
     if isinstance(decl, EnumProjectionDecl):
         return decl.name, list(decl.members)
@@ -2524,7 +2524,7 @@ def _named_variant_is_object_shaped(ref: str, mdl: MdlFile | None, current_domai
     try:
         resolved = resolve_named_declaration(mdl, current_domain, ref, include_enum_projections=True)
         decl = cast(SemanticTypeDecl | EnumProjectionDecl, resolved.declaration)
-    except (LookupError, AmbiguousSemanticTypeError):
+    except (LookupError, AmbiguousSemanticTypeError):  # fmt: skip
         return True
     if isinstance(decl, EnumProjectionDecl):
         return False

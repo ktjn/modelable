@@ -1676,7 +1676,7 @@ def snapshot_status(output_dir: str | Path = ".modelable") -> dict[str, Any]:
         try:
             lock = json.loads(paths.lock.read_text(encoding="utf-8"))
             object_count = len(lock.get("objects", []))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):  # fmt: skip
             pass
     return {
         "format": LOCK_FORMAT,

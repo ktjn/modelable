@@ -77,7 +77,7 @@ class RegistryIdLock:
         try:
             raw = self.lock_path.read_text(encoding="utf-8")
             pid = int(raw.splitlines()[0])
-        except (OSError, ValueError, IndexError):
+        except (OSError, ValueError, IndexError):  # fmt: skip
             return False
         if _process_alive(pid):
             return False
