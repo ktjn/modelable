@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from modelable.extensions import ExtensionDescriptor, modelable_version
-from modelable.planner.protocol import PLAN_SCHEMA, PLAN_V1_SCHEMA
+from modelable.planner.protocol import PLAN_SCHEMA, PLAN_V1_SCHEMA, PlanProtocolError, validate_plan
 
 if TYPE_CHECKING:
     from modelable.compiler.workspace import Workspace
@@ -457,7 +457,16 @@ def emit_plan_target(
     canonical = resolve_target_name(name)
     custom_plan = _CUSTOM_PLAN_EMITTERS.get(canonical)
     if custom_plan is not None:
-        return _confine_artifact(custom_plan(plan, out_dir, **kwargs), out_dir)
+        # Every built-in plan emitter validates its own input as its first
+        # step; a registered (third-party) plan target has no such
+        # guarantee, so an incompatible or malformed document must fail
+        # here, before the extension ever runs, rather than reaching
+        # arbitrary extension code unvalidated (T26, D8).
+        try:
+            validated_plan = validate_plan(plan)
+        except PlanProtocolError as error:
+            raise ValueError(f"plan target {canonical!r} rejected an invalid plan document: {error}") from error
+        return _confine_artifact(custom_plan(validated_plan, out_dir, **kwargs), out_dir)
 
     from modelable.emitters.base import EmittedArtifact, artifact_id, compute_content_hash
 

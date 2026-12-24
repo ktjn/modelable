@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 from jsonschema import Draft202012Validator
 
@@ -191,3 +192,47 @@ def test_type_shape_preserves_nullability_and_collections():
     assert shape.element is not None
     assert shape.element.kind == "primitive"
     assert shape.element.ref == "uuid"
+
+
+def test_emit_plan_target_rejects_an_invalid_plan_before_invoking_a_registered_extension():
+    """A registered plan target must never receive an incompatible or
+    malformed plan document -- validation must reject it before the
+    extension's own emitter callable ever runs (T26, D8)."""
+    from modelable.emitters.targets import (
+        CodegenTarget,
+        emit_plan_target,
+        register_plan_target,
+        unregister_codegen_target,
+    )
+
+    invocations: list[object] = []
+
+    def custom_emitter(plan: object, out_dir: Path, **kwargs: object):
+        invocations.append(plan)
+        from modelable.emitters.base import EmittedArtifact, compute_content_hash
+
+        content = "unexpected"
+        return EmittedArtifact(
+            target="codegen-targets-test-plugin",
+            ref="x",
+            artifact_id="x",
+            path=out_dir / "x.txt",
+            content=content,
+            content_hash=compute_content_hash(content),
+        )
+
+    register_plan_target(
+        CodegenTarget(
+            name="codegen-targets-test-plugin",
+            description="test plugin",
+            status="implemented",
+            kind="artifact",
+        ),
+        custom_emitter,
+    )
+    try:
+        with pytest.raises(ValueError, match="rejected an invalid plan document"):
+            emit_plan_target("codegen-targets-test-plugin", {"not": "a valid plan"}, Path("/tmp/out"))
+        assert invocations == []
+    finally:
+        unregister_codegen_target("codegen-targets-test-plugin")
