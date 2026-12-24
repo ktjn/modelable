@@ -7,8 +7,10 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   echo "pre-push: working tree must be clean before running the local gate" >&2
   exit 1
 fi
-if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+untracked_debug="$(git status --porcelain --untracked-files=all)"
+if [ -n "$untracked_debug" ]; then
   echo "pre-push: working tree must have no untracked files before running the local gate" >&2
+  echo "DEBUG untracked_debug: [$untracked_debug]" >&2
   exit 1
 fi
 
