@@ -324,7 +324,7 @@ risks:
   - {id: coarse-toolchain-boundary, target: modelable-product, treatment: mitigation, mitigated_by: [MOD-ADOPT-04], waives: context-budget, expires: release}
 evidence:
   - id: ev-mod-prod-01
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 1 passed, 0 skipped"
     criteria:
       - Registry IDs are never reassigned once allocated.
     requirement_id: MOD-PROD-01
@@ -334,14 +334,14 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_allocate_never_reassigns_existing_ids"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 4042e373e6bb9fa89b33c15fce3658adc66ce754
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
-      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
-    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
+      cli/tests/test_registry_ids.py: 9103494da28051e74b8fd7ab01289c4bcc5b330ffd89c45656b000933d78bad0
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
+    bounds: "Single named test only; the suite totals are in the retained output. Does not cover other behavior of the capability. Re-run on a clean checkout at HEAD 4042e373 (Windows) after the 3.0 targets track (T01-T27) changed registry/ids.py; the prior Linux/WSL2 capture is retained as historical, no fresh Linux run was made for this refresh."
   - id: ev-mod-prod-02
     environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 226 passed, 0 skipped"
     criteria:
@@ -418,7 +418,7 @@ evidence:
     verifier: "VS Code extension test host 1.150.0; mocha 12.0.3; Windows"
     bounds: "Activation failure uses injected vscodeApi and FailingLanguageClient fakes inside the VS Code test host."
   - id: ev-mod-prod-07
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 1 passed, 0 skipped"
     criteria:
       - The registry ID ledger round-trips through its JSON file sorted by id.
     requirement_id: MOD-PROD-07
@@ -428,16 +428,16 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_write_then_read_lock_file_round_trips_sorted_by_id"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 4042e373e6bb9fa89b33c15fce3658adc66ce754
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
-      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
-    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
+      cli/tests/test_registry_ids.py: 9103494da28051e74b8fd7ab01289c4bcc5b330ffd89c45656b000933d78bad0
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 4042e373 (Windows) after the 3.0 targets track (T01-T27) changed registry/ids.py; the prior Linux/WSL2 capture is retained as historical, no fresh Linux run was made for this refresh."
   - id: ev-mod-prod-08
-    environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
+    environment: "Windows; CPython 3.14.5; pytest 9.1.1; 1 passed, 0 skipped"
     criteria:
       - Registry ID ledger access is serialized across processes by the ledger lock.
     requirement_id: MOD-PROD-08
@@ -447,14 +447,14 @@ evidence:
     provenance: "cli/tests/test_registry_ids.py::test_registry_id_lock_serializes_processes"
     subject_id: local-contract-toolchain
     subject_version: "1.0"
-    subject_revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    subject_revision: 4042e373e6bb9fa89b33c15fce3658adc66ce754
     artifacts:
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.xml: f0d3f56bf97aaf00ef670a10fc6f7ea06ad1223fc28a1f1ec0bfffb6efa88e53
       docs/superpowers/specs/system-spec/evidence/level2/refresh-2.0.0-r2-toolchain.txt: d2e8adc596d719614a8ebe9ea17e005c705f1a47a2ce2d217844c1b1bc77cc16
-      cli/tests/test_registry_ids.py: 493525ece440e717ba2ee1d09acc0b9f1c1232f5dfbedc1f1c2266f1551ab86e
-    timestamp: "2026-12-16"
-    verifier: "CPython 3.14.5; pytest 9.1.1; Linux (WSL2)"
-    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 6a12aee1 (Linux/WSL2) after operations/compilation.py changed; earlier Windows runs are retained as historical."
+      cli/tests/test_registry_ids.py: 9103494da28051e74b8fd7ab01289c4bcc5b330ffd89c45656b000933d78bad0
+    timestamp: "2026-12-24"
+    verifier: "CPython 3.14.5; pytest 9.1.1; Windows"
+    bounds: "Single named test only; the suite totals are in the retained output. Re-run on a clean checkout at HEAD 4042e373 (Windows) after the 3.0 targets track (T01-T27) changed registry/ids.py; the prior Linux/WSL2 capture is retained as historical, no fresh Linux run was made for this refresh."
   - id: ev-mod-prod-09
     environment: "Linux (WSL2); CPython 3.14.5; pytest 9.1.1; 52 passed, 0 skipped"
     criteria:
@@ -517,16 +517,16 @@ evidence:
 subject_bindings:
   local-contract-toolchain:
     version: "1.0"
-    revision: 6a12aee1cca80b00a1e3788a27395f36983d8d0c
+    revision: 4042e373e6bb9fa89b33c15fce3658adc66ce754
     artifacts:
-      cli/src/modelable/registry/ids.py: ec72ddd3cfd41131b872fedb2d6bd02b1a89aee7987aa8881616f13d1a44e58a
+      cli/src/modelable/registry/ids.py: bba783df377fe66caa23d71abef400beecfcadbc2acb1989368e449bf7a95d83
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
-      cli/src/modelable/operations/compilation.py: 155818250c7f3d85d969e9722c8865088ae1835a35cbdd4d139de8ef0779f6c9
+      cli/src/modelable/operations/compilation.py: f4ede2f96524d5b0c9f7d4339c3540e602bac4c8684e2f316d9fa244223de708
   native-command-workflows:
     version: "1.0"
-    revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    revision: 4042e373e6bb9fa89b33c15fce3658adc66ce754
     artifacts:
-      cli/src/modelable/commands/compile.py: 2bb176e272e1e1ffddf6a0cc1f58591965f38194b7e027ab63c2d887dcc2a625
+      cli/src/modelable/commands/compile.py: c7769b4ed2bb14405b0ee329fca8af68f44959bc7a76f1c200ec8429f1be9817
   desktop-language-services:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
