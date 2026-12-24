@@ -1937,3 +1937,41 @@ def test_direct_compilation_after_a_crashed_promotion_matches_a_clean_run(
 
     assert snapshot(crashed) == snapshot(control)
     assert not list(crashed.rglob("compilation.journal"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_registry_ids(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Registry ID and protobuf field number ledger paths must be distinct"):
+        preview_for(tmp_path, source, "protobuf", protobuf_numbers_path=Path("registry-ids.lock"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_enum_numbers(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Enum number and protobuf field number ledger paths must be distinct"):
+        preview_for(tmp_path, source, "protobuf", protobuf_numbers_path=Path("enum-numbers.lock"))
+
+
+def test_preview_rejects_protobuf_numbers_path_colliding_with_registry(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Registry and protobuf field number ledger paths must be distinct"):
+        preview_for(
+            tmp_path,
+            source,
+            "protobuf",
+            registry_path=".modelable/registry.db",
+            protobuf_numbers_path=Path(".modelable/registry.db"),
+        )
+
+
+def test_preview_rejects_output_path_overlapping_protobuf_numbers_control_path(tmp_path: Path) -> None:
+    source = write_workspace(tmp_path)
+    with pytest.raises(CompilationError, match="Output path overlaps the protobuf field number ledger control path"):
+        CompilationService(temp_root=tmp_path.parent, new_id=lambda: "compile-1").preview(
+            CompilationRequest(
+                source=source,
+                target="protobuf",
+                out_dir=Path("protobuf-numbers.lock"),
+                protobuf_numbers_path=Path("protobuf-numbers.lock"),
+            ),
+            policy=CompilationPolicy.conversation(),
+        )
