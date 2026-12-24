@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=./schema.json
+# Twentieth slice of the Modelable 3.0 targets track (T25), bound
+# after T24. Bound to the requester-approved D4 direction in
+# ../modelable-3.0-design.md. Investigation found this row's required
+# result already holds: emitters/event_sink.py reuses
+# emitters/openapi_plan.emit_openapi_projection_plan for its own event
+# payload schemas, so T23's per-projection component-namespace fix
+# already closes the identical cross-projection naming-collision class
+# of bug for event-sink's payload schemas too, with no event-sink-
+# specific gap. A payload field rename, or a rename of the event
+# projection itself, never affects the channel or operation set, since
+# both are derived solely from the domain/source-model name and the
+# projection's own `event_operations`, never from field names.
+system: {id: modelable-3.0-t25-slice, version: "0.1", status: draft}
+capabilities:
+  - id: event-sink-payload-schema-isolation
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.event_sink's event payload schemas already reuse T23's
+      fix to emitters.openapi_plan.emit_openapi_projection_plan: two
+      different Event projections with a same-named, differently-shaped
+      nested object payload field are namespaced per-projection and
+      never collide in the shared components.schemas dict. A payload
+      field rename, or a rename of the event projection itself, never
+      changes the event's channel (derived from domain name and the
+      source model's own name, never the projection's or a field's
+      name) or its operation set (derived from the projection's
+      declared event_operations, never field names).
+    preconditions: [two or more Event projections exposing a same-named, differently-shaped nested object payload field, or a renamed payload field/projection]
+    postconditions:
+      - Two different Event projections' same-named nested object payload fields never collide in the shared components.schemas dict.
+      - A payload field rename, or an event projection rename, never changes the event's published channel or operation set.
+    invariants:
+      - event_sink.py never contacts a broker or database; it remains a pure, read-only contract emission.
+      - The envelope/outbox schema definitions are unmodified by this slice.
+    failure_modes: []
+components:
+  - id: event-sink-payload-schema-isolation-unit
+    version: "0.1"
+    status: specified
+    description: T25 event-sink payload-schema isolation confirmation slice ahead of 3.0 G0 implementation.
+    provides: [event-sink-payload-schema-isolation]
+    source_paths:
+      - cli/src/modelable/emitters/event_sink.py
+      - cli/src/modelable/emitters/openapi_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_event_sink.py
+    formal_assessment:
+      applies: false
+      rationale: "No production code changed; this component only adds regression test coverage confirming T23's already-correct reuse through emit_event_sink."
+requirements:
+  - id: MOD-30-T25-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: event-sink-payload-schema-isolation
+    category: functional
+    criteria:
+      - "Two different Event projections' same-named nested object payload fields resolve to distinct, correctly-shaped components, never colliding."
+      - "A payload rename (field or projection) leaves the event's channel and operation set unchanged."
+  - id: MOD-30-T25-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t25-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a regression-test-only slice with no production code change; add requirements and evidence for any that do."
+risks: []
+evidence: []

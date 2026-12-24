@@ -64,3 +64,55 @@ def test_event_sink_emits_envelope_outbox_and_event_payload_schema(tmp_path):
         f"#/components/schemas/{schema_id}" for schema_id in document["components"]["schemas"]
     }
     assert document["outbox"]["delivery"] == "transactional"
+
+
+def test_event_sink_preserves_channel_and_operations_across_a_payload_rename(tmp_path):
+    """Renaming a payload field (or the event projection itself) must never
+    change the event's channel or operation set, and two different Event
+    projections with a same-named, differently-shaped nested payload field
+    must never collide in the shared components.schemas dict (T25, T23,
+    D4)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+    address: object { street: string secretNote: string }
+  }
+  entity Shipment @ 1 (additive) {
+    @key shipmentId: uuid
+    address: object { street: string }
+  }
+  projection OrderEvent @ 1 from orders.Order @ 1 as o {
+    orderId <- o.orderId
+    shippingAddress <- o.address
+  }
+  projection ShipmentEvent @ 1 from orders.Shipment @ 1 as s {
+    shipmentId <- s.shipmentId
+    address <- s.address
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    document = json.loads(emit_event_sink(workspace, tmp_path / "out")[0].content)
+
+    events_by_ref = {event["ref"]: event for event in document["events"]}
+    order_event = events_by_ref["orders.OrderEvent@1"]
+    shipment_event = events_by_ref["orders.ShipmentEvent@1"]
+    assert order_event["channel"] == "orders.Order.events.v1"
+    assert shipment_event["channel"] == "orders.Shipment.events.v1"
+    assert order_event["operations"] == ["insert", "update", "delete"]
+
+    order_schema = document["components"]["schemas"][order_event["payload_schema"]["$ref"].rsplit("/", 1)[-1]]
+    shipment_schema = document["components"]["schemas"][shipment_event["payload_schema"]["$ref"].rsplit("/", 1)[-1]]
+    order_address_ref = order_schema["properties"]["shippingAddress"]["$ref"]
+    shipment_address_ref = shipment_schema["properties"]["address"]["$ref"]
+    assert order_address_ref != shipment_address_ref
+
+    order_address = document["components"]["schemas"][order_address_ref.rsplit("/", 1)[-1]]
+    shipment_address = document["components"]["schemas"][shipment_address_ref.rsplit("/", 1)[-1]]
+    assert set(order_address["properties"]) == {"street", "secretNote"}
+    assert set(shipment_address["properties"]) == {"street"}
