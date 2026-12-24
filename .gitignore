@@ -28,6 +28,7 @@ scripts/__pycache__/
 .pytest-tmp/
 .venv/
 .coverage
+.coverage.*
 cli/coverage.xml
 cli/audit-requirements.txt
 
