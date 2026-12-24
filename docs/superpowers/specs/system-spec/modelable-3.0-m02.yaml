@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=./schema.json
+# Second slice of the Modelable 3.0 migration track (M02), bound after
+# M01. Bound to the requester-approved D1/D2 direction in
+# ../modelable-3.0-design.md. Narrowed from the full M02 row: delivers
+# the SQL-overlay-to-mapping half ("Resolve old TOML overlays...
+# remove overlay keys from candidate configuration") in full, via a
+# new apply step on top of C08's existing convert_overlay_to_mapping.
+# Does NOT deliver the "convert the value type to document" half --
+# the `document` value-type keyword that half depends on was
+# explicitly deferred three times already (C03, C05, C09 all record
+# it as out of scope), so it was never built; adding a new primitive
+# value type across the grammar, IR and every emitter is a
+# substantial, net-new language feature, not a migration-conversion
+# fix, and was not undertaken in this slice. Recorded as an honest,
+# unresolved gap (MOD-30-M02-04) rather than silently expanded scope.
+system: {id: modelable-3.0-m02-slice, version: "0.1", status: draft}
+capabilities:
+  - id: sql-overlay-to-mapping-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      Converts a configured `[[target]].overlay` SQL TOML overlay into
+      an equivalent `mapping` declaration written directly into the
+      workspace, then removes the now-redundant `overlay` key from
+      `modelable.toml`. Reuses C08's `overlay_conversion.
+      convert_overlay_to_mapping` for the translation; this capability
+      is the apply step C08 left undone. Refuses to convert an overlay
+      with any untranslatable option (C08's existing `complete`
+      check) rather than partially converting. Verifies generated SQL
+      is byte-identical before and after, since T13's existing
+      mapping-over-overlay priority means the newly inserted mapping
+      already shadows the still-present overlay before its key is
+      removed.
+    preconditions: ["a workspace with a modelable.toml `[[target]]` entry naming a fully-translatable SQL overlay"]
+    postconditions:
+      - Every affected declaration's generated SQL (content and warnings) is byte-identical before and after conversion.
+      - The `[[target]].overlay` key for the converted target no longer appears in `modelable.toml`.
+      - A new `mapping` declaration appears in the owning domain's source, one `MappingTargetBlock` per overlay-affected declaration version.
+    invariants:
+      - An overlay with any option lacking a 3.0 mapping equivalent is never partially converted; the whole conversion is refused and the option is named, never silently dropped.
+      - Conversion never writes partial output; apply_convert_overlay restores both original files if reload validation fails after the write.
+    failure_modes: [ConvertOverlayError]
+    interface:
+      operation: "Python API: modelable.refactor.convert_overlay.convert_overlay / apply_convert_overlay"
+      idempotent: false
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {ConvertOverlayError: python-exception}
+components:
+  - id: sql-overlay-to-mapping-conversion-unit
+    version: "0.1"
+    status: specified
+    description: M02 migration-track slice (SQL-overlay half only), bound after M01.
+    provides: [sql-overlay-to-mapping-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_overlay.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_overlay.py
+      - cli/tests/test_overlays.py
+    formal_assessment:
+      applies: false
+      rationale: "A pre-write text-span insertion plus a config-line removal, verified by re-parsing and re-emitting SQL for both dialects; no new concurrency, protocol or state-machine surface beyond the already-assessed compiler/workspace load path."
+requirements:
+  - id: MOD-30-M02-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: sql-overlay-to-mapping-conversion
+    category: functional
+    criteria:
+      - "Converting an overlay with a declaration-level table rename and a field-level column rename produces a mapping whose resolved SQL output (table name, column name) matches the original overlay-resolved output exactly."
+      - "The `[[target]].overlay` key for the converted target is removed from `modelable.toml`; unrelated `[[target]]` entries and keys are unaffected."
+  - id: MOD-30-M02-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: sql-overlay-to-mapping-conversion
+    category: contract
+    criteria:
+      - "An overlay containing any key with no 3.0 mapping equivalent is rejected outright, naming the untranslatable key, rather than converting the translatable keys and silently dropping the rest."
+      - "A target with no configured overlay is rejected rather than treated as an empty, trivially-successful conversion."
+  - id: MOD-30-M02-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: sql-overlay-to-mapping-conversion
+    category: functional
+    criteria:
+      - "Applying the conversion to disk and reloading the workspace succeeds with no validation errors; a failed reload restores both the original `.mdl` and `modelable.toml` bytes."
+  - id: MOD-30-M02-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: converting a field's `@wire(json: ...)` naming/case/override hints into a mapping's `as`/`using`, and spelling a converted field's `json` value type as `document`, both depend on the `document` primitive-type keyword — deferred by C03, C05 and C09 as out of scope each time it was raised, and still not built. Adding it (grammar, IR, every emitter's type-rendering switch, `@unique`/governance interaction) is a substantial, net-new language feature, not a migration-conversion fix, and was not undertaken in this slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a single pre-write text-span insertion and config-line removal with no runtime or persisted state beyond the workspace and config files themselves; add requirements and evidence for any that do."
+risks:
+  - id: m02-document-value-type-gap
+    target: modelable-3.0-m02-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02-04]
+  - id: m02-verification-category-gap
+    target: modelable-3.0-m02-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02-04]
+    waives: verification-category
+    expires: verification
+evidence: []
