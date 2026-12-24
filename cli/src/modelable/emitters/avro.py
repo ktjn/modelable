@@ -175,7 +175,7 @@ def _type_schema(field_type: FieldType, context: _AvroContext, path: list[str]) 
                 include_enum_projections=False,
             )
             semantic = resolved.declaration if isinstance(resolved.declaration, SemanticTypeDecl) else None
-        except LookupError, TypeError:
+        except (LookupError, TypeError):
             semantic = None
         if semantic is not None:
             return _type_schema(semantic.underlying, context, [*path, field_type.name])

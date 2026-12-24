@@ -418,7 +418,7 @@ def required_capabilities(mdl: MdlFile) -> tuple[str, ...]:
                         field_type.name,
                         exact_version=field_type.version if isinstance(field_type, EnumRefType) else None,
                     )
-                except LookupError, TypeError:
+                except (LookupError, TypeError):
                     pass
                 else:
                     if isinstance(resolved.declaration, EnumProjectionDecl):

@@ -59,7 +59,7 @@ def resolve_named_types(
                     declaration.name,
                     include_enum_projections=False,
                 )
-            except LookupError, AmbiguousSemanticTypeError:
+            except (LookupError, AmbiguousSemanticTypeError):
                 continue
             resolved_domain = resolved.domain_name
             resolved_declaration = cast(SemanticTypeDecl, resolved.declaration)
@@ -153,7 +153,7 @@ def resolve_named_ref(
             exact_version=exact_version,
             include_enum_projections=True,
         )
-    except LookupError, AmbiguousSemanticTypeError:
+    except (LookupError, AmbiguousSemanticTypeError):
         return (None, None, None)
     resolved_domain = resolved.domain_name
     decl = cast(SemanticTypeDecl | EnumProjectionDecl, resolved.declaration)
@@ -212,7 +212,7 @@ def resolve_named_type_domains(mdl: MdlFile, *, current_domain: str) -> dict[str
                     declaration.name,
                     include_enum_projections=False,
                 )
-            except LookupError, AmbiguousSemanticTypeError:
+            except (LookupError, AmbiguousSemanticTypeError):
                 continue
             resolved_domain = resolved.domain_name
             result.setdefault(declaration.name, resolved_domain)

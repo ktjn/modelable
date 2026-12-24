@@ -485,7 +485,7 @@ def _resolve_source_model(version: ProjectionVersion, mdl: MdlFile) -> ModelVers
         source_domain, source_model = version.source.model.rsplit(".", 1)
         resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", version.source.version).version
         return resolved if isinstance(resolved, ModelVersion) else None
-    except LookupError, ValueError:
+    except (LookupError, ValueError):
         return None
 
 
@@ -529,7 +529,7 @@ def _resolve_ref_target(
     try:
         target_domain, target_model = ref.target.rsplit(".", 1)
         resolved = resolve_model_ref(mdl, ref.target, ref.version)
-    except LookupError, ValueError:
+    except (LookupError, ValueError):
         return None
     # References point at the persisted db projection. When no explicit
     # binding/mapping exists, use the same default name as
@@ -590,7 +590,7 @@ def _resolve_source_field(field: ProjectionField, version: ProjectionVersion, md
     try:
         source_domain, source_model = version.source.model.rsplit(".", 1)
         resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", version.source.version)
-    except ValueError, LookupError:
+    except (ValueError, LookupError):
         return None
     for src_field in resolved.version.fields:
         if isinstance(src_field, FieldDef) and src_field.name == field.mapping.source_field:
@@ -689,7 +689,7 @@ def _pg_base_type(field_type: Any, wire: dict[str, Any], mdl: MdlFile | None = N
         if mdl is not None and field_type.version is not None:
             try:
                 _resolved, key_field = resolve_ref_key_field(field_type, mdl)
-            except LookupError, ValueError:
+            except (LookupError, ValueError):
                 key_field = None
             if key_field is not None:
                 return _pg_base_type(key_field.type, wire, mdl)
@@ -768,7 +768,7 @@ def _ch_base_type(field_type: FieldType, wire: dict[str, WireTargetHint], mdl: M
         if mdl is not None and field_type.version is not None:
             try:
                 _resolved, key_field = resolve_ref_key_field(field_type, mdl)
-            except LookupError, ValueError:
+            except (LookupError, ValueError):
                 key_field = None
             if key_field is not None:
                 return _ch_base_type(key_field.type, wire, mdl)

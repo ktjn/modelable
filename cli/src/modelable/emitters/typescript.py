@@ -176,7 +176,7 @@ def _collect_ref_imports(
                     resolved_ref_artifacts[iface] = _artifact_id(
                         resolved.domain_name, resolved.model_name, resolved.version.version
                     )
-            except LookupError, ValueError:
+            except (LookupError, ValueError):
                 pass
     elif isinstance(field_type, ArrayType):
         _collect_ref_imports(field_type.item, mdl, resolved_refs, resolved_ref_artifacts)
@@ -516,7 +516,7 @@ def _resolve_projection_field_optional(field: ProjectionField, projection: Proje
     try:
         source_domain, source_model = projection.source.model.rsplit(".", 1)
         resolved = resolve_model_ref(mdl, f"{source_domain}.{source_model}", projection.source.version)
-    except LookupError, ValueError:
+    except (LookupError, ValueError):
         return False
     return any(
         isinstance(src_field, FieldDef) and src_field.name == field.mapping.source_field and src_field.optional
