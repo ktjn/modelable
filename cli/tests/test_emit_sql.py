@@ -1178,3 +1178,81 @@ domain orders {
 
     with pytest.raises(MappingSelectionError):
         emit_sql(workspace, tmp_path / "out", "postgres")
+
+
+def test_clickhouse_mapping_names_flow_through_order_by_and_secondary_index(tmp_path):
+    """A storage `mapping`'s table/column `as` overrides (T14, D7) stay consistent
+    across CREATE TABLE, the ORDER BY key clause and a secondary index on ClickHouse,
+    mirroring T13's postgres guarantee for the clickhouse dialect dispatch."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain platform {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+         email:   string
+  }
+  index Order @ 1 {
+    primary orderId
+    secondary byEmail { key: [email] }
+  }
+  auto projections Order @ 1 { db }
+  mapping StorageNames for Order @ 1 {
+    sql-clickhouse {
+      as "orders_ch"
+      orderId as "id"
+      email as "email_address"
+    }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+
+    artifacts = emit_sql(workspace, tmp_path / "out", "clickhouse")
+    art = next(a for a in artifacts if a.ref == "platform.OrderDb@1")
+
+    assert "CREATE TABLE IF NOT EXISTS orders_ch" in art.content
+    assert "ORDER BY (id);" in art.content
+    assert "INDEX idx_by_email (email_address) TYPE bloom_filter GRANULARITY 1" in art.content
+
+
+def test_clickhouse_mapping_isolated_from_postgres_only_mapping(tmp_path):
+    """A mapping's `sql-postgres` target block must not apply when emitting
+    `sql-clickhouse` for the same declaration -- each dialect resolves only its
+    own target block (T14, D7)."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain platform {
+  owner: "test-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+  }
+  auto projections Order @ 1 { db }
+  mapping StorageNames for Order @ 1 {
+    sql-postgres {
+      as "orders_pg_only"
+    }
+  }
+}
+
+binding ch-conn {
+  adapter: clickhouse
+}
+
+binding order-binding {
+  model: platform.Order @ 1
+  adapter: ch-conn
+  table: "orders_binding"
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+
+    artifacts = emit_sql(workspace, tmp_path / "out", "clickhouse")
+    art = next(a for a in artifacts if a.ref == "platform.OrderDb@1")
+
+    assert "CREATE TABLE IF NOT EXISTS orders_binding" in art.content
+    assert "orders_pg_only" not in art.content
