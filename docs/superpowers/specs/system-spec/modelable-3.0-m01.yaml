@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=./schema.json
+# First slice of the Modelable 3.0 migration track (M01), bound after
+# the targets track (T01-T27). Bound to the requester-approved D1/D6
+# direction in ../modelable-3.0-design.md. A pure syntactic conversion:
+# the grammar already parses the legacy `{ from ... }` block source
+# form and the inline `from ...` form to the same source_clause IR
+# node (MdlTransformer.projection_decl), so this slice only locates
+# and strips the wrapping braces -- lineage, joins, where, group-by
+# and every implemented codegen target's output are verified
+# byte-identical before and after, mirroring A2's expand_version/
+# compact_version equivalence gate. Defers to C02's existing rejection
+# for a projection combining both source forms rather than inventing
+# a converter-specific one.
+system: {id: modelable-3.0-m01-slice, version: "0.1", status: draft}
+capabilities:
+  - id: projection-source-block-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      Converts one projection's legacy `{ from ... }` block source
+      form into Modelable 3.0's inline `from ...` form by locating the
+      `projection_source_block` span in the raw parse tree and
+      replacing it with its own enclosed `source_clause` text,
+      unchanged -- joins, where, group-by, comments and every other
+      line in the file are untouched. Verifies the converted
+      workspace's lineage (source, joins, where, group_by, fields) and
+      every implemented codegen target's generated output are
+      identical to the original before writing. Refuses to convert a
+      projection that combines a block source with a second inline
+      `from` (C02's existing rejection applies unchanged) and a
+      projection with no block source at all.
+    preconditions: [a workspace containing a projection declared with the legacy block source form, with no outstanding validation errors]
+    postconditions:
+      - The named projection's source, joins, where clause, group-by and fields resolve identically before and after conversion.
+      - Every implemented codegen target's generated artifacts (content and warnings) are byte-identical before and after conversion.
+      - Every other line in the source file, including comments, is unchanged.
+    invariants:
+      - A projection combining the block source form with a second inline `from` is never converted; C02's existing "two sources" rejection applies, not a separate converter-specific check.
+      - Conversion never writes partial output; apply_convert_projection_source restores the original bytes if reload validation fails after the write.
+    failure_modes: [ConvertProjectionSourceError]
+    interface:
+      operation: "Python API: modelable.refactor.convert_projection_source.convert_projection_source / apply_convert_projection_source"
+      idempotent: false
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {ConvertProjectionSourceError: python-exception}
+components:
+  - id: projection-source-block-conversion-unit
+    version: "0.1"
+    status: specified
+    description: M01 migration-track slice, bound after the targets track (T01-T27) and ahead of 3.0 G0 implementation.
+    provides: [projection-source-block-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/_projection_source_block.py
+      - cli/src/modelable/refactor/convert_projection_source.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_projection_source.py
+      - cli/tests/test_grammar.py
+      - cli/tests/test_projection_fields.py
+    formal_assessment:
+      applies: false
+      rationale: "A pure syntactic text-span replacement verified by re-parsing and re-emitting through every existing target; no new concurrency, protocol or state-machine surface beyond the already-assessed compiler/workspace load path."
+requirements:
+  - id: MOD-30-M01-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-source-block-conversion
+    category: functional
+    criteria:
+      - "Converting a block source with a join, a where clause and a group-by clause produces an inline form whose resolved lineage (source, joins, where, group_by, fields) is identical to the original."
+      - "A projection sourced by the converted projection (a chained/downstream projection) resolves its own source reference unaffected by the conversion."
+  - id: MOD-30-M01-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-source-block-conversion
+    category: contract
+    criteria:
+      - "A projection combining the block source form with a second inline `from` is rejected with C02's existing diagnostic message, not converted."
+      - "A projection with no block source form at all is rejected rather than silently treated as already converted."
+  - id: MOD-30-M01-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: projection-source-block-conversion
+    category: functional
+    criteria:
+      - "A comment inside or adjacent to the converted block is preserved verbatim in the output."
+      - "Applying the conversion to disk and reloading the workspace succeeds with no validation errors; a failed reload restores the original file bytes."
+  - id: MOD-30-M01-04
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-m01-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a single pre-write text-span replacement with no runtime or persisted state beyond the workspace file itself; add requirements and evidence for any that do."
+risks:
+  - id: m01-verification-category-gap
+    target: modelable-3.0-m01-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M01-04]
+    waives: verification-category
+    expires: verification
+evidence: []

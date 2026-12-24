@@ -424,6 +424,46 @@ def test_parse_left_join_and_where():
     assert tree.data == "start"
 
 
+def test_legacy_block_source_with_join_where_group_matches_inline_form():
+    """The legacy `{ from ... }` block source form (kept parseable for M01
+    conversion) resolves to the same IR as the equivalent inline form."""
+    block_mdl = parse_text_to_ir("""
+    domain billing {
+      owner: "test-team"
+      projection OrderLine @ 1
+      {
+        from orders.Order @ 1 as o
+          join customer.Customer @ 2 as c on o.customerId == c.customerId
+          where o.status == "confirmed"
+          group by o.orderId
+      }
+      {
+        orderId <- o.orderId
+      }
+    }
+    """)
+    inline_mdl = parse_text_to_ir("""
+    domain billing {
+      owner: "test-team"
+      projection OrderLine @ 1
+        from orders.Order @ 1 as o
+        join customer.Customer @ 2 as c on o.customerId == c.customerId
+        where o.status == "confirmed"
+        group by o.orderId
+      {
+        orderId <- o.orderId
+      }
+    }
+    """)
+    block_pv = block_mdl.domains[0].projections["OrderLine"][0]
+    inline_pv = inline_mdl.domains[0].projections["OrderLine"][0]
+    assert block_pv.source == inline_pv.source
+    assert block_pv.joins == inline_pv.joins
+    assert block_pv.where == inline_pv.where
+    assert block_pv.group_by == inline_pv.group_by
+    assert block_pv.fields == inline_pv.fields
+
+
 def test_parse_access_block():
     tree = parse_text("""
     domain customer {
