@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=./schema.json
+# Twenty-second and final slice of the Modelable 3.0 targets track
+# (T27), bound after T26. Bound to the requester-approved D8
+# direction in ../modelable-3.0-design.md. Consolidates T01-T26: a
+# full workspace rebuild (there is no incremental/dependency-graph
+# rebuild cache in this codebase -- every `modelable compile` recompiles
+# the full requested target scope) is confined per target, content-
+# hashed, output-location-invariant, and published only via an atomic
+# staged-then-promoted transaction that leaves no partial output on
+# failure. Found one real, confirmable gap: artifact_manifest.py's
+# claimed per-artifact sha256 was never verified against the actual
+# bytes written to disk, only checked for presence -- the write path
+# and the hash-computation path are two independently-duplicated
+# formulas (emitters/base.py's compute_content_hash and
+# operations/compilation.py's _write_artifact) that happened to already
+# agree, but nothing caught a future divergence between them.
+system: {id: modelable-3.0-t27-slice, version: "0.1", status: draft}
+capabilities:
+  - id: rebuild-identity-and-confinement-guarantees
+    version: "0.1"
+    status: specified
+    description: >-
+      Confirms, across the full built-in target inventory (T01-T26):
+      a target's output directory confines every emitted artifact
+      (_confine_artifact/_confine_artifacts, unmodified), an artifact's
+      content is byte-identical regardless of the chosen output
+      location (verified directly: emitting the same workspace to two
+      unrelated output paths produces identical content_hash values per
+      artifact), and a failed/interrupted compilation never leaves
+      partial output in the real workspace (the existing FileTransaction
+      staged-then-promoted model, already covered by a dedicated
+      crashed-promotion-recovery regression test). Closes one real gap:
+      test_compile_writes_deterministic_artifact_manifest now re-reads
+      every emitted artifact from disk and asserts its actual sha256
+      matches the manifest's claimed identity, not just that a hash
+      value is present -- catching a future divergence between
+      compute_content_hash and _write_artifact's independently-
+      duplicated serialization formulas that nothing previously
+      verified.
+    preconditions: [a full target compile whose output is relocated, or whose promotion is interrupted mid-write]
+    postconditions:
+      - Every artifact's manifest-claimed sha256 matches the actual bytes written to disk, verified directly rather than merely asserted non-empty.
+      - Relocating the output directory never changes any artifact's generated content or content_hash.
+      - An interrupted promotion recovers to exactly the same final state as an uninterrupted compile, with no partial output left in the workspace (confirmed, not reimplemented -- pre-existing FileTransaction guarantee).
+    invariants:
+      - There is no incremental/dependency-graph rebuild cache in this codebase; "a Rust edit invalidates only dependent Rust outputs" and the row's other per-target-scope claims hold trivially because compilation is already confined per target and per output directory, not because of selective invalidation logic.
+      - No superseded adapter was found needing removal; typescript_legacy_numbers and similar flags remain actively supported, not dead code.
+    failure_modes: []
+components:
+  - id: rebuild-identity-and-confinement-guarantees-unit
+    version: "0.1"
+    status: specified
+    description: T27 rebuild identity/confinement consolidation slice ahead of 3.0 G0 implementation, closing the targets track (T01-T27).
+    provides: [rebuild-identity-and-confinement-guarantees]
+    source_paths:
+      - cli/src/modelable/artifact_manifest.py
+      - cli/src/modelable/operations/compilation.py
+      - cli/src/modelable/emitters/base.py
+      - cli/src/modelable/emitters/targets.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_artifact_manifest.py
+      - cli/tests/test_golden_artifacts.py
+      - cli/tests/test_compilation_service.py
+      - cli/tests/test_capabilities.py
+    formal_assessment:
+      applies: false
+      rationale: "Adds a verification assertion against an already-correct, already-reviewed write/hash pairing; no new I/O, concurrency, or production code change."
+requirements:
+  - id: MOD-30-T27-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rebuild-identity-and-confinement-guarantees
+    category: functional
+    criteria:
+      - "Every emitted artifact's manifest-claimed sha256 matches the actual bytes written to disk, verified directly."
+      - "Relocating the output directory never changes any artifact's generated content."
+  - id: MOD-30-T27-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t27-slice
+    category: functional
+    criteria:
+      - "Record as an explicit, out-of-scope observation, not a gap: this codebase has no incremental/dependency-graph rebuild cache; every compile is a full rebuild of the requested target scope. Building one would be a substantial, net-new architectural feature, not a correctness fix matching T01-T26's pattern, and was not undertaken in this slice."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to a verification-only addition; add requirements and evidence for any that do."
+risks:
+  - id: t27-no-incremental-rebuild-cache
+    target: modelable-3.0-t27-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T27-02]
+    waives: verification-category
+    expires: verification
+evidence: []

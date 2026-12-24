@@ -66,6 +66,12 @@ domain customer {
     assert all(entry["sha256"] for entry in manifest["artifacts"])
     assert all("content" in entry for entry in manifest["artifacts"])
 
+    # The manifest's claimed identity must match the bytes actually written
+    # to disk -- not just be present (T27, D8).
+    for entry in manifest["artifacts"]:
+        written = (output / entry["path"]).read_bytes()
+        assert hashlib.sha256(written).hexdigest() == entry["sha256"], entry["path"]
+
 
 def test_compile_carries_verified_extension_pins_into_manifest(tmp_path: Path) -> None:
     source = tmp_path / "customer.mdl"
