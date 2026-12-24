@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=./schema.json
+# Third slice of the Modelable 3.0 migration track (M03), bound after
+# M02. Bound to the requester-approved D4/D7 direction in
+# ../modelable-3.0-design.md. Pure gap-recording slice -- NO
+# production code. Investigation found every conversion target M03's
+# row names already has, or would need, an unbuilt prerequisite:
+#   - field-level @owner has no 3.0 target at all: OwnershipDecl (T03)
+#     is declaration-scoped only (model/version/owner/contact), with
+#     no per-field override field in its IR.
+#   - @server -> @generated: @generated was never built (C03a deferred
+#     it explicitly).
+#   - access_block/entity_grant/property_grant -> an independent
+#     access declaration: deferred by T03 ("stays inline-only").
+#   - auto_projections_decl's `db` preset -> storage mappings with
+#     indexes/db settings: deferred by C03a.
+#   - generate_block -> `[generate]` in modelable.toml: deferred by
+#     T05 as "a multi-surface CLI/config/compile-pipeline change in
+#     its own right."
+#   - @custom -> typed facets: the one target that DOES exist
+#     (facets.py), but @custom's own payload grammar
+#     (ANNOTATION_EXPR: /[^)\n\r{}]+/) is unstructured opaque text with
+#     zero existing usage anywhere in this repository's samples or
+#     tests to validate a "lossless" conversion rule against --
+#     defining what counts as losslessly convertible is new language/
+#     schema design, not a migration-conversion fix, and has no
+#     grounded fixture to build or test against.
+# Recorded here, with the specific blockers named, rather than
+# building any part of it speculatively. Re-open this slice once the
+# first blocking prerequisite (likely `[generate]` config wiring,
+# since it also blocks M05/M08) is bound and implemented.
+system: {id: modelable-3.0-m03-slice, version: "0.1", status: draft}
+capabilities: []
+components: []
+requirements:
+  - id: MOD-30-M03-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m03-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: a field-level `@owner` override has no 3.0 target construct. `OwnershipDecl` (T03) is declaration-scoped only (`model`, `version`, `owner`, `contact`) with no per-field override; converting a field-level override requires either extending `OwnershipDecl` with field-path granularity or defining a new per-field governance construct, neither of which exists."
+      - "Honest, unresolved gap, not implemented: `@server` -> `@generated` cannot convert because `@generated` itself was never built; C03a explicitly deferred it."
+      - "Honest, unresolved gap, not implemented: entity/property access grants (`access_block`, `entity_grant`, `property_grant`) have no independent-declaration 3.0 form; T03 explicitly left the equivalent `access X { }` form inline-only."
+      - "Honest, unresolved gap, not implemented: `auto projections { db }` cannot move to storage mappings because storage mappings with indexes/db settings were never built; C03a explicitly deferred them."
+      - "Honest, unresolved gap, not implemented: `generate_block` cannot convert to `[generate]` in `modelable.toml` because reading `[generate]` and wiring it through the compile pipeline was never built; T05 explicitly deferred it as a multi-surface change in its own right."
+      - "Honest, unresolved gap, not implemented: `@custom` -> typed facets has a built target (`facets.py`) but no defined 'lossless' conversion rule, since `@custom`'s payload grammar (`ANNOTATION_EXPR`) is unstructured opaque text with zero real usage in this repository to validate a rule against; defining one is new language/schema design, not a migration-conversion fix."
+  - id: MOD-30-M03-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-m03-slice
+    category: functional
+    criteria:
+      - "Before this slice is re-opened, bind and implement at least one of the named prerequisites ([generate] config wiring is recommended first, since it also blocks M05/M08) as its own slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a gap-recording slice with no production code; add requirements and evidence for any that do."
+risks:
+  - id: m03-blocked-on-unbuilt-prerequisites
+    target: modelable-3.0-m03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M03-01, MOD-30-M03-02]
+  - id: m03-verification-category-gap
+    target: modelable-3.0-m03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M03-02]
+    waives: verification-category
+    expires: verification
+evidence: []
