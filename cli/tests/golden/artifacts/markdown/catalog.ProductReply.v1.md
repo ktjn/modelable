@@ -18,7 +18,7 @@
 
 ## Fields
 
-| Field | Lineage | Annotations | Classification |
-|---|---|---|---|
-| productId | direct: product.productId (catalog.Product) | — | — |
-| name | direct: product.name (catalog.Product) | — | — |
+| Field | Type | Lineage | Annotations | Classification |
+|---|---|---|---|---|
+| productId | uuid | direct: product.productId (catalog.Product) | — | — |
+| name | string | direct: product.name (catalog.Product) | — | — |

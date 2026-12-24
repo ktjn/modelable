@@ -5,6 +5,7 @@ from pathlib import Path
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.markdown_plan import emit_markdown_projection_plan
+from modelable.governance.checker import resolve_effective_ownership
 from modelable.parser.ir import (
     AnnClassification,
     AnnDeprecated,
@@ -42,16 +43,18 @@ def emit_markdown(workspace: Workspace, out_dir: Path) -> list[EmittedArtifact]:
     for domain in workspace.mdl.domains:
         for model_name, versions in domain.models.items():
             for version in versions:
-                artifacts.append(_emit_model(domain, model_name, version, out_dir))
+                owner, contact = resolve_effective_ownership(domain, model_name, version.version)
+                artifacts.append(_emit_model(domain, model_name, version, out_dir, owner=owner, contact=contact))
         for projection_name, projection_versions in domain.projections.items():
             for projection_version in projection_versions:
                 plan = plans[(domain.name, projection_name, projection_version.version)]
+                owner, contact = resolve_effective_ownership(domain, projection_name, projection_version.version)
                 artifacts.append(
                     emit_markdown_projection_plan(
                         plan,
                         out_dir,
-                        domain_owner=domain.owner,
-                        domain_contact=domain.contact,
+                        domain_owner=owner,
+                        domain_contact=contact,
                         domain_description=domain.description,
                     )
                 )
@@ -62,7 +65,15 @@ def _artifact_id(domain: str, name: str, version: int) -> str:
     return f"{domain}.{name}.v{version}"
 
 
-def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_dir: Path) -> EmittedArtifact:
+def _emit_model(
+    domain: DomainDef,
+    model_name: str,
+    version: ModelVersion,
+    out_dir: Path,
+    *,
+    owner: str | None,
+    contact: str | None,
+) -> EmittedArtifact:
     artifact_id = _artifact_id(domain.name, model_name, version.version)
     lines: list[str] = []
 
@@ -73,10 +84,10 @@ def _emit_model(domain: DomainDef, model_name: str, version: ModelVersion, out_d
     lines.append(f"**Version:** {version.version}  ")
     lines.append(f"**Artifact ID:** {artifact_id}  ")
     lines.append(f"**Artifact:** {artifact_id}.md  ")
-    if domain.owner:
-        lines.append(f"**Owner:** {domain.owner}  ")
-    if domain.contact:
-        lines.append(f"**Contact:** {domain.contact}  ")
+    if owner:
+        lines.append(f"**Owner:** {owner}  ")
+    if contact:
+        lines.append(f"**Contact:** {contact}  ")
     if domain.description:
         lines.append(f"**Description:** {domain.description}  ")
     lines.append(f"**Kind:** {version.model_kind.value}  ")

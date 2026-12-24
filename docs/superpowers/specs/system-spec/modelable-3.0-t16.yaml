@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=./schema.json
+# Eleventh slice of the Modelable 3.0 targets track (T16), bound after
+# T15. Bound to the requester-approved D7 direction in
+# ../modelable-3.0-design.md. Like T15, this row depends on T02/T03
+# rather than the `mapping` system. Found two real, confirmable gaps:
+# markdown_plan.py's field table dropped a projection field's resolved
+# type entirely (no Type column at all), and both markdown.py and
+# markdown_plan.py always used the domain's default owner/contact
+# instead of T03's resolve_effective_ownership.
+system: {id: modelable-3.0-t16-slice, version: "0.1", status: draft}
+capabilities:
+  - id: markdown-ownership-and-type-fidelity
+    version: "0.1"
+    status: specified
+    description: >-
+      emitters.markdown and emitters.markdown_plan now resolve each
+      model/projection's effective owner/contact through
+      governance.checker.resolve_effective_ownership (T03) instead of
+      always the domain default, mirroring T15's dbt_yaml fix. New
+      emitters.markdown_plan._type_to_markdown renders a projection
+      field's plan-carried `type` document (mirroring markdown.py's
+      model-path _type_str dispatch over the same FieldType kind
+      vocabulary), closing a gap where the projection field table had no
+      Type column at all -- a wire-renamed or chained field's qualified
+      enum identity (`name@version`) and semantic type information were
+      entirely absent from projection markdown, while the model path
+      already rendered them correctly.
+    preconditions: [a model/projection with an ownership override, or a projection with an enum-ref/semantic-typed field]
+    postconditions:
+      - A model or projection's markdown owner/contact reflects its effective ownership (T03), not the domain default, when an `ownership` declaration overrides it.
+      - A projection's field table has a Type column rendering each field's resolved type, including a qualified enum reference as name@version, matching the model path's existing fidelity.
+      - A wire rename (or any projection field renaming) leaves the field's semantic lineage reference and qualified enum/type identity intact and visible.
+    invariants:
+      - The model-emission path's existing _type_str dispatch is unmodified; only the duplicated plan-document equivalent was added for the projection path.
+      - Markdown's existing lineage/annotation/classification columns are unmodified in content, only reordered with the new Type column inserted after Field.
+    failure_modes: [OwnershipConflictError, ValueError]
+components:
+  - id: markdown-ownership-and-type-fidelity-unit
+    version: "0.1"
+    status: specified
+    description: T16 markdown ownership/type-fidelity slice ahead of 3.0 G0 implementation.
+    provides: [markdown-ownership-and-type-fidelity]
+    source_paths:
+      - cli/src/modelable/emitters/markdown.py
+      - cli/src/modelable/emitters/markdown_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_markdown.py
+      - cli/tests/test_emit_markdown_enum_types.py
+      - cli/tests/test_golden_artifacts.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure in-memory field/declaration resolution and rendering reusing an already-reviewed resolver (resolve_effective_ownership); no new I/O or concurrency."
+requirements:
+  - id: MOD-30-T16-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: markdown-ownership-and-type-fidelity
+    category: functional
+    criteria:
+      - "An `ownership` declaration overriding a model/projection's owner/contact is reflected in markdown output, taking priority over the domain default."
+      - "A projection's field table renders each field's resolved type, including a qualified enum reference as name@version, never silently omitting type information the model path already provides."
+  - id: MOD-30-T16-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-t16-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, security and observability verification categories apply to pure in-memory resolution and rendering reusing an already-reviewed resolver; add requirements and evidence for any that do."
+risks: []
+evidence: []
