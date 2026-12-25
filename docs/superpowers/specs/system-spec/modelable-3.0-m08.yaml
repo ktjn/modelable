@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=./schema.json
+# Seventh implemented slice of the Modelable 3.0 migration/authoring
+# track (M08), bound after M06. M07 is held for consumer verification
+# (per the roadmap's own staging) and is not implemented in isolation.
+# Bound to the requester-approved D1/D7/D8 direction in
+# ../modelable-3.0-design.md. Delivers the one piece of the row that
+# does not depend on an unbuilt prerequisite: `modelable compile` and
+# `modelable migrate` now default their SOURCE argument to the current
+# directory, matching `modelable validate`'s existing default.
+#
+# Honest, unresolved gap, not implemented: the row's two larger halves
+# both depend on prerequisites never built, across three separate
+# deferrals:
+#   - "Compile all [generate] targets unless restricted by --target" --
+#     there is no `[generate]` TOML table in config.py at all (same
+#     gap M03 recorded, also traced to T05's own deferral). Supporting
+#     it means restructuring `compile()` from one target/one output
+#     directory per invocation into a loop over a configured list --
+#     a materially larger CLI/config/compile-pipeline change than
+#     this slice's scope, exactly as T05 already flagged.
+#   - "`--mapping json=PublicApi@2` ... equivalent selections produce
+#     matching output" -- `CompilationRequest.mapping_selection` still
+#     is not consumed by any emitter's actual field-name/value
+#     resolution (confirmed by grep: no occurrence outside
+#     planner/plans.py's C14 fingerprint-only sidecar metadata).
+#     C07, T01 and T05 each already deferred wiring a selection into
+#     real rendering, for the same reason: no renderer reads it yet.
+#     Adding a CLI `--mapping` flag over a selection that still cannot
+#     change generated output would be UI over an inert capability.
+#   - `modelable explain` does not exist as a command at all (M08a's
+#     job); "Default ... explain to the current workspace" cannot be
+#     implemented for a command that is not built.
+system: {id: modelable-3.0-m08-slice, version: "0.1", status: draft}
+capabilities:
+  - id: cli-default-workspace-source
+    version: "0.1"
+    status: specified
+    description: >-
+      `modelable compile` and `modelable migrate`'s SOURCE argument
+      defaults to the current directory when omitted, matching
+      `modelable validate`'s existing default -- an explicit path
+      continues to work exactly as before.
+    preconditions: ["the current working directory is a valid Modelable workspace, or an explicit SOURCE path is given"]
+    postconditions:
+      - Running `modelable compile`/`modelable migrate` with no SOURCE argument from within a workspace directory behaves identically to passing that directory explicitly.
+      - An explicit SOURCE path argument is unaffected and takes precedence.
+    invariants:
+      - Only the SOURCE argument's default changes; no other compile/migrate behavior, flag, or default is altered.
+    failure_modes: []
+    interface:
+      operation: "CLI: modelable compile [SOURCE] --target ...; modelable migrate [SOURCE] --preview|--prepare ..."
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: cli-default-workspace-source-unit
+    version: "0.1"
+    status: specified
+    description: M08 migration/authoring-track slice (default-source half only), bound after M06.
+    provides: [cli-default-workspace-source]
+    source_paths:
+      - cli/src/modelable/commands/compile.py
+      - cli/src/modelable/commands/migrate.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_cli_compile.py
+      - cli/tests/test_artifact_manifest.py
+    formal_assessment:
+      applies: false
+      rationale: "A one-line default-value change to an existing, already-reviewed Click argument; no new behavior, I/O path, or state beyond what compile/migrate already do when given an explicit path."
+requirements:
+  - id: MOD-30-M08-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: cli-default-workspace-source
+    category: functional
+    criteria:
+      - "`modelable compile --target <target>` run with no SOURCE argument from within a workspace directory compiles that workspace."
+      - "`modelable migrate --preview` run with no SOURCE argument from within a workspace directory previews that workspace."
+      - "An explicit SOURCE path argument continues to work exactly as before."
+  - id: MOD-30-M08-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m08-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: `[generate]` multi-target compilation (no TOML table exists; restructuring `compile()` into a loop over a configured target list is a materially larger change, as T05 already flagged), `--mapping` CLI selection (no emitter consumes `CompilationRequest.mapping_selection` for actual output yet, as C07/T01/T05 each already deferred), and defaulting `modelable explain` (the command does not exist; that is M08a's job)."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a one-line CLI default-value change; add requirements and evidence for any that do."
+risks:
+  - id: m08-generate-and-mapping-selection-gap
+    target: modelable-3.0-m08-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M08-02]
+  - id: m08-verification-category-gap
+    target: modelable-3.0-m08-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M08-02]
+    waives: verification-category
+    expires: verification
+evidence: []

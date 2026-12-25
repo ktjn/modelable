@@ -252,12 +252,12 @@ evidence:
     artifacts: &id001
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.txt: 85288b64fce0cf8169fd7baebbb7c425b89559505749f8826edb601ec4a3a82b
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.xml: 3ea2fbed174c60612554da86ce7e4333aa751a6e04b90f33b506f00c8597d763
-      docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-environment.json: 0f8b454c78cb5a42564f9df08afae7ce5a6245c8203daa4d721c65f998fec6e5
+      docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-environment.json: 69e52b25cf7cbedfd1bd191c0eb5c4706db0ee70ea572dc8b0ba1e3ba2b88c1d
       cli/tests/test_browser_api.py: 34dbe97dde4cd288ee84733907545a3134fb7aa1f8b34f1951cc00fb10291e93
       cli/tests/test_capabilities.py: 70d2572771f53141a4efc0d7012d9bff74f1751fb4e7c43b38b85950138c61b5
       cli/tests/test_cli.py: eaa0278a6186ddda68c9e919eee1ba97a8685abef18f610a1ac6fa20bda16c5d
       cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
-      cli/tests/test_cli_compile.py: 3164d38c223d34f1598e7a77b9a959a75d0c817fb0d534033810f400b008a152
+      cli/tests/test_cli_compile.py: c501f1ceceb6ed95b8994a105f0bd81b1fd87635f6d31366796869abc26afdb4
       cli/tests/test_compilation_cleanup_outcome.py: 0443e8fd77a9617755e79641724377b8b3c6b3481ad898a566e8cba7c7dc5be4
       cli/tests/test_compilation_service.py: 17c8d0c667a2a59ebf988247493f3cfa03ec47b7d4fb41c0edbdac65efe481f0
       cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
