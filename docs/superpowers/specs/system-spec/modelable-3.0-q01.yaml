@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=./schema.json
+# First slice of the Modelable 3.0 qualification track (Q01), bound
+# after M12 closes the migration/authoring track. Bound to the
+# requester-approved D6/D8 direction in ../modelable-3.0-design.md.
+# Per the roadmap's own Q01 row ("Extend M06 coverage using isolated
+# source, overlay and lock copies. Verify original bytes and
+# unrelated edits survive recovery, or surface explicit recovery
+# failure. Reopen the preserved workspace under 2.x. Repeat a
+# successful migration twice with no second diff."), this slice
+# injects an interrupted multi-file conversion and a stale source
+# against M01's `apply_convert_projection_source` and M02's
+# `apply_convert_overlay` under isolated `tmp_path` copies.
+#
+# Found, not fixed: every required guarantee already holds in the
+# existing M01/M02 code, confirmed with six new regression tests
+# rather than reimplemented. `apply_convert_overlay` already writes
+# both the mdl source and `modelable.toml` inside one try/except that
+# restores both files' original bytes on any exception (including a
+# forced mid-write OSError and a forced reload failure); an unrelated
+# file elsewhere in the workspace is untouched by a failed apply; the
+# recovered workspace reopens cleanly under its original 2.x
+# constructs afterward; and re-running either converter against an
+# already-converted workspace rejects cleanly ("no configured
+# overlay" / "no legacy block source form found") without writing a
+# second time, which is what "repeat a successful migration twice
+# with no second diff" reduces to given M01/M02's own zero-tolerance-
+# for-drift converters.
+#
+# Honest, unresolved gap, not implemented: no actual "stale source"
+# scenario exists to inject, because neither converter's apply step
+# takes a previously-computed preview result across a convert/apply
+# boundary -- both recompute fully from current disk state on every
+# call, unlike `CompilationService`'s captured-at-preview-time
+# `pending` object (which `test_apply_rejects_stale_source` already
+# covers for direct compilation). A staleness window would only exist
+# once M06 gains a real `--apply` that accepts a previously-computed
+# `preview_migration` result and applies it later without
+# recomputing -- M06 explicitly deferred that mechanism, and this
+# slice does not build it. The row's "interrupted multi-file
+# conversion" is demonstrated at the existing two-file granularity
+# (one mapping conversion's mdl + modelable.toml); a whole-workspace,
+# many-entries-at-once atomic `--apply` across every M06-discovered
+# conversion together remains the same gap M06 already recorded.
+system: {id: modelable-3.0-q01-slice, version: "0.1", status: draft}
+capabilities:
+  - id: migration-conversion-recovery-and-idempotency
+    version: "0.1"
+    status: specified
+    description: >-
+      M01's `apply_convert_projection_source` and M02's
+      `apply_convert_overlay` restore every file they touched to its
+      exact original bytes if any step after the first write fails
+      (a forced mid-write OS error, or a forced reload failure),
+      leave every other file in the workspace untouched, and leave
+      the workspace able to reopen cleanly under its original,
+      unconverted 2.x source afterward. Re-running either converter
+      against an already-converted workspace rejects without writing
+      a second time.
+    preconditions: ["a workspace with a legacy projection block source or a configured SQL overlay, under an isolated copy"]
+    postconditions:
+      - A failure after the first file write restores every touched file to its exact pre-apply bytes.
+      - A file not touched by the conversion is never modified by a failed apply attempt.
+      - The recovered workspace reopens with no new validation errors, under its original 2.x constructs.
+      - Re-running a converter against its own already-converted output rejects cleanly, without writing any file.
+    invariants:
+      - A failed apply never leaves a partially-converted file on disk.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.refactor.convert_projection_source.apply_convert_projection_source, modelable.refactor.convert_overlay.apply_convert_overlay"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: migration-conversion-recovery-unit
+    version: "0.1"
+    status: specified
+    description: Q01 qualification-track slice, bound after M12. First slice of the qualification track (Q01-Q03).
+    provides: [migration-conversion-recovery-and-idempotency]
+    source_paths:
+      - cli/src/modelable/refactor/convert_overlay.py
+      - cli/src/modelable/refactor/convert_projection_source.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_migration_rehearsal.py
+      - cli/tests/test_convert_overlay.py
+      - cli/tests/test_convert_projection_source.py
+    formal_assessment:
+      applies: false
+      rationale: "Regression tests confirming existing recovery/idempotency behavior under forced-failure injection; no production code changed."
+requirements:
+  - id: MOD-30-Q01-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-conversion-recovery-and-idempotency
+    category: functional
+    criteria:
+      - "A forced OS error on the second file write during apply_convert_overlay restores both files to their original bytes and the error propagates uncaught."
+      - "A forced reload failure during apply_convert_overlay or apply_convert_projection_source restores every written file to its original bytes and the error propagates uncaught."
+      - "An unrelated file elsewhere in the workspace is byte-identical before and after a failed apply attempt."
+  - id: MOD-30-Q01-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-conversion-recovery-and-idempotency
+    category: functional
+    criteria:
+      - "After a forced recovery, the workspace reopens via load_workspace with no new validation errors and its original 2.x constructs intact."
+      - "Running either converter a second time against its own already-converted output rejects with the converter's own 'already converted' diagnostic and writes nothing further."
+  - id: MOD-30-Q01-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-q01-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: no stale-source scenario exists to inject against M01/M02's converters, since neither takes a previously-computed preview result across a convert/apply boundary; this becomes testable only once M06 gains a real --apply accepting an externally-held preview result."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a recovery-and-idempotency regression-test slice with no production code change; add requirements and evidence for any that do."
+risks:
+  - id: q01-stale-source-scenario-gap
+    target: modelable-3.0-q01-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-Q01-03]
+  - id: q01-verification-category-gap
+    target: modelable-3.0-q01-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-Q01-03]
+    waives: verification-category
+    expires: verification
+evidence: []
