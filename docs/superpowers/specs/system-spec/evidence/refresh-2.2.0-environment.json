@@ -86,7 +86,7 @@
     "cli/tests/test_capabilities.py": "70d2572771f53141a4efc0d7012d9bff74f1751fb4e7c43b38b85950138c61b5",
     "cli/tests/test_cli.py": "eaa0278a6186ddda68c9e919eee1ba97a8685abef18f610a1ac6fa20bda16c5d",
     "cli/tests/test_cli_compilation_errors.py": "4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235",
-    "cli/tests/test_cli_compile.py": "c501f1ceceb6ed95b8994a105f0bd81b1fd87635f6d31366796869abc26afdb4",
+    "cli/tests/test_cli_compile.py": "3137e4c699fcb9bdcb293800733eb5d57970f7d8fdbeb177877b5e3512ffa4e2",
     "cli/tests/test_compilation_cleanup_outcome.py": "0443e8fd77a9617755e79641724377b8b3c6b3481ad898a566e8cba7c7dc5be4",
     "cli/tests/test_compilation_service.py": "17c8d0c667a2a59ebf988247493f3cfa03ec47b7d4fb41c0edbdac65efe481f0",
     "cli/tests/test_file_transaction.py": "b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552",
