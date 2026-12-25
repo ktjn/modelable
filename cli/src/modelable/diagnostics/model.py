@@ -18,10 +18,14 @@ class Diagnostic:
     end_column: int | None = None
 
 
-def render_diagnostic(diagnostic: Diagnostic) -> str:
+def render_diagnostic_location(diagnostic: Diagnostic) -> str:
     location = diagnostic.path
     if diagnostic.line is not None:
         location += f":{diagnostic.line}"
         if diagnostic.column is not None:
             location += f":{diagnostic.column}"
-    return f"{diagnostic.code}: {location}: {diagnostic.message}"
+    return location
+
+
+def render_diagnostic(diagnostic: Diagnostic) -> str:
+    return f"{diagnostic.code}: {render_diagnostic_location(diagnostic)}: {diagnostic.message}"

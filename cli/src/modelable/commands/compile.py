@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 from rich.console import Console
+from rich.markup import escape
 
 from modelable.commands.common import console, load_workspace_or_exit
 from modelable.diagnostics.model import render_diagnostic
@@ -192,11 +193,11 @@ def compile(
             )
     except CompilationDiagnosticsError as error:
         for diagnostic in error.diagnostics:
-            message = f"[red]ERROR[/red] {render_diagnostic(diagnostic)}"
+            message = f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}"
             if error.origin == "workspace":
-                console.print(message, soft_wrap=True)
+                console.print(message, soft_wrap=True, emoji=False)
             else:
-                console.print(message)
+                console.print(message, emoji=False)
         sys.exit(1)
     except FileTransactionCommittedError as error:
         message = str(error)

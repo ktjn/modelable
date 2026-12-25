@@ -8,6 +8,7 @@ from modelable.extensions import (
     ExtensionDescriptor,
     ExtensionDescriptorError,
     required_capabilities,
+    required_capabilities_by_declaration,
     validate_extension_admission,
     validate_extension_capabilities,
 )
@@ -185,3 +186,55 @@ def test_extension_admission_rejects_targets_without_compatibility_support() -> 
             plan_version=PLAN_SCHEMA,
             require_compatibility_support=True,
         )
+
+
+def test_required_capabilities_are_attributed_to_the_declaration_that_needs_them() -> None:
+    """Capability requirements are per declaration, not per workspace: a
+    constraint on one model must not be reported as a requirement of its
+    unrelated neighbours."""
+    mdl = parse_text_to_ir(
+        """
+        domain logs {
+          entity LogRecord @ 1 (additive) {
+            @key logId: uuid
+            timestampUnixNano: int constraint { min: 0 }
+          }
+
+          entity Severity @ 1 (additive) {
+            @key severityId: uuid
+            label: string
+          }
+        }
+        """
+    )
+
+    by_declaration = required_capabilities_by_declaration(mdl)
+
+    assert "constraints" in by_declaration["logs.LogRecord@1"]
+    assert "constraints" not in by_declaration["logs.Severity@1"]
+    assert "constraints" in required_capabilities(mdl)
+
+
+def test_capability_rejection_names_the_declaration_requiring_the_capability() -> None:
+    """The admission error must identify the offending declaration so an author
+    can see which model to change, rather than only the workspace-wide gap."""
+    mdl = parse_text_to_ir(
+        """
+        domain logs {
+          entity LogRecord @ 1 (additive) {
+            @key logId: uuid
+            timestampUnixNano: int constraint { min: 0 }
+          }
+
+          entity Severity @ 1 (additive) {
+            @key severityId: uuid
+            label: string
+          }
+        }
+        """
+    )
+
+    with pytest.raises(ExtensionDescriptorError, match=r"logs\.LogRecord@1") as excinfo:
+        validate_extension_capabilities(_descriptor("records"), mdl)
+
+    assert "logs.Severity@1" not in str(excinfo.value)

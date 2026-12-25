@@ -105,7 +105,7 @@ def impact(
             sys.exit(1)
         if workspace.errors:
             for diagnostic in workspace.errors:
-                console.print(f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}", soft_wrap=True)
+                console.print(f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}", soft_wrap=True, emoji=False)
             sys.exit(1)
     try:
         usage_manifests = [load_usage_manifest(path) for path in usage_manifest_paths]
