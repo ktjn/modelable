@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 
 from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
@@ -33,17 +34,17 @@ def load_workspace_or_exit(
         output.print("[yellow]No .mdl files found.[/yellow]")
         sys.exit(0)
     except ParseError as exc:
-        output.print(f"[red]ERROR[/red] {render_diagnostic(exc.diagnostic(path=str(path)))}")
+        output.print(f"[red]ERROR[/red] {escape(render_diagnostic(exc.diagnostic(path=str(path))))}")
         sys.exit(1)
 
     if workspace.errors:
         for diagnostic in workspace.errors:
-            output.print(f"[red]ERROR[/red] {render_diagnostic(diagnostic)}", soft_wrap=True)
+            output.print(f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}", soft_wrap=True)
         sys.exit(1)
 
     if not quiet:
         for diagnostic in workspace.warnings:
-            output.print(f"[yellow]WARNING[/yellow] {render_diagnostic(diagnostic)}", soft_wrap=True)
+            output.print(f"[yellow]WARNING[/yellow] {escape(render_diagnostic(diagnostic))}", soft_wrap=True)
 
     return workspace
 

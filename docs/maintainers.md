@@ -157,45 +157,6 @@ should leave the editor lists unchanged.
 
 On Windows, close any running desktop VS Code windows before `npm test`; the smoke runner fails fast if the desktop app is still holding the update mutex.
 
-For conversational compilation changes, exercise both application-service
-callers. Direct `modelable compile` must preserve its public targets, options,
-console behavior, output bytes, and errors. A chat acceptance case must use a
-fake provider to preview `compile this workspace to Rust`, confirm that no
-workspace bytes changed, capture the exact staged bytes and affected
-definitions, then issue the literal `/apply` and compare every written byte to
-staging. Also verify that:
-
-- changing a source, generated destination, registry input, parent path, or
-  staged file makes apply stale;
-- dirty generated destinations block VS Code apply while unrelated dirty files
-  do not;
-- an injected promotion or audit failure restores prior files and removes new
-  transaction paths;
-- discard, replacement, expiry, reset, quit, and exceptional close remove
-  private staging; and
-- `.modelable/audit/compilations/<action-id>.json` contains hashes, sizes,
-  canonical plan, affected references, and confirmation provenance, but no
-  prompt, response, source/artifact content, credentials, tokens, environment
-  values, or unrelated paths.
-
-Keep conversational planning local-only. CLI, VS Code, and the playground use
-the same typed Python conversation engine with filesystem and in-memory
-adapters. Browser tests use the semantic simulator; real-model checks are
-opt-in:
-
-```text
-cd cli
-$env:MODELABLE_OLLAMA_TESTS='1'
-$env:MODELABLE_OLLAMA_MODEL='qwen2.5-coder:14b'
-uv run pytest tests/test_ollama_conversation_conformance.py -v -n 0
-```
-
-The suite uses `MODELABLE_LLM_BASE_URL` or `http://127.0.0.1:11434`, never
-downloads models, and does not make Ollama a playground provider. Registry
-synchronization, publishing, and external actions remain outside the
-conversation plan vocabulary. Preview text over 2 MiB must continue to fail
-with guidance to use direct `modelable compile`.
-
 For release pipeline or packaging metadata changes, also run:
 
 ```text
@@ -214,67 +175,6 @@ uv run --project cli python .github/scripts/assemble_pages.py --site site --web-
 
 Pull requests only build and test the browser playground. Only pushes to `main`
 deploy the combined documentation and playground artifact.
-
-### Manual real-model WebLLM chat conformance
-
-`tests/ai-actions.spec.ts` exercises the assistant panel against the
-deterministic `?ai=simulator` provider and always runs in CI. Real-model
-checks against WebLLM/WebGPU are opt-in, like the CLI's Ollama conformance
-suite above, and never run automatically:
-
-```text
-cd web
-npm run build
-npm run test:e2e:manual
-```
-
-This drives every model in the curated allowlist
-(`web/src/ai/curated-models.ts`, the same list `ai.worker.ts` filters the
-WebLLM catalog down to) through every chat use case, per model:
-
-- create an entity from scratch and accept it;
-- apply a natural-language update to an existing entity and confirm prior
-  fields survive alongside the new one (not a wholesale replacement);
-- suggest a projection for an existing entity, accept it, and confirm a real
-  `projection` definition was written, not just an explanation;
-- explain the workspace; and
-- generate an entity and discard it, confirming the source is untouched.
-
-The update and projection steps also assert the workspace has zero
-diagnostics after the AI-applied change, i.e. the generated `.mdl` actually
-validates, not just that the chat turn avoided an `AI_ERROR`. Restrict to a
-subset for a faster loop:
-
-```text
-MODELABLE_WEBLLM_TEST_MODELS=Qwen2.5-0.5B-Instruct-q4f16_1-MLC npm run test:e2e:manual
-```
-
-**Run this suite whenever you touch what it exercises** — it is opt-in
-precisely because it needs real WebGPU hardware and bandwidth, not because
-it is optional to keep passing. That includes changes to:
-
-- `web/src/ai/**` (provider, worker, curated model list, `ChatPanel.tsx`);
-- `App.tsx`'s conversation wiring (`runConversation`, `handleAiAccept`,
-  `handleAiDownload`, `handleAiFetchModels`);
-- the shared Python conversation engine or plan schema
-  (`cli/src/modelable/llm/conversation_engine.py`,
-  `conversation_planner.py`, `conversation_plan.py`,
-  `cli/browser/conversation.py`) — these decide what a chat turn is allowed
-  to change and how updates/projections get validated before preview; or
-- the `@mlc-ai/web-llm` dependency version.
-
-A model-download-only change (e.g. adding a curated model id) only needs
-that one model exercised via `MODELABLE_WEBLLM_TEST_MODELS`; changes to the
-conversation engine or plan schema affect every provider and warrant the
-full default run across all curated models.
-
-It needs a real WebGPU adapter, so it runs headed by default (set
-`PLAYWRIGHT_HEADLESS=1` only on a machine with confirmed working headless
-WebGPU) and skips itself with a clear reason if no adapter is available.
-Downloaded model weights persist in a browser profile under
-`web/output/webllm-profile/` (gitignored) so repeat runs do not
-re-download; delete that directory to force a clean fetch after bumping
-`@mlc-ai/web-llm` or changing the curated model list.
 
 ### Browser playground troubleshooting
 
@@ -354,7 +254,6 @@ Test gates are selected by risk and touched surface.
 | Scalable gRPC export format | `uv run pytest tests/test_emit_grpc.py tests/test_emit_protobuf.py tests/test_codegen_targets.py -q` from `cli/` |
 | FHIR R4 profile export format | `uv run pytest tests/test_emit_fhir.py tests/test_fhir_validator.py -q` plus `MODELABLE_FHIR_VALIDATOR=1 MODELABLE_FHIR_VALIDATOR_JAR=<path-to-validator_cli.jar> uv run pytest tests/test_fhir_validator.py --tb=short -q` from `cli/` when the HL7 validator jar is available |
 | LSP, VS Code extension, or editor integration | Focused LSP tests plus `cd vscode && npm ci && npm run check && npm run build && npm test && npm run package` |
-| Conversational compilation | Focused conversation, compilation service, transaction, audit, protocol, and VS Code tests; fake-provider preview/apply acceptance; exact staged-byte and audit-privacy checks; then the complete CLI and VS Code gates |
 | Browser compiler or playground | `uv run python .github/scripts/run_browser_playground.py` plus strict MkDocs build and combined Pages assembly |
 | Release pipeline or packaging metadata | Focused release metadata/workflow tests plus the full local CLI gate |
 | Runtime, subscriptions, adapters, or materializers | Unit tests, integration or smoke tests for the adapter boundary, and failure-mode coverage |
