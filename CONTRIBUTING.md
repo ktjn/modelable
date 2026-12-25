@@ -66,13 +66,14 @@ Run the same gate manually when needed:
 uv run python .github/scripts/run_browser_playground.py
 ```
 
-The gate also runs the ODCS, OpenMetadata, OpenLineage, and FHIR smoke tests.
+The gate also runs the ODCS, OpenLineage, and FHIR smoke tests.
 Docker must be available for the container-backed checks, and
 `MODELABLE_FHIR_VALIDATOR_JAR` must point to the HL7 validator jar. The VS Code
 gate additionally runs `npm run check`, `npm run build`, `npm test`, and
-`npm run package` from `vscode/`. The final step packages release artifacts the
-same way release CI does — wheel, sdist, VSIX, manifest, and checksums — and
-verifies the inventory and digests without publishing anything.
+`npm run package` from `vscode/`. Release packaging (wheel, sdist, VSIX,
+manifest, checksums) is verified by `release.yml` in CI, not the local gate;
+run `uv run python .github/scripts/run_release_preflight.py` from `cli/`
+directly if you need to check it before a release PR.
 
 Do not push after a failed or incomplete gate, and do not bypass the hook with
 `--no-verify`. Repository administrators must protect `main`, disable direct

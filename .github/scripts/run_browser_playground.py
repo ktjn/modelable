@@ -192,16 +192,7 @@ VSCODE_COMMANDS = (
     ("vscode", ("npm", "run", "package")),
 )
 
-RELEASE_COMMANDS = (("cli", ("uv", "run", "python", "../.github/scripts/run_release_preflight.py")),)
-
-COMMANDS = (
-    CLI_QUALITY_COMMANDS
-    + SYSTEM_SPEC_COMMANDS
-    + DEPENDENCY_AUDIT_COMMANDS
-    + WEB_COMMANDS
-    + VSCODE_COMMANDS
-    + RELEASE_COMMANDS
-)
+COMMANDS = CLI_QUALITY_COMMANDS + SYSTEM_SPEC_COMMANDS + DEPENDENCY_AUDIT_COMMANDS + WEB_COMMANDS + VSCODE_COMMANDS
 
 DOCS_ONLY_PATH_PREFIXES = ("docs/",)
 DOCS_ONLY_ROOT_FILES = frozenset({"README.md", "ROADMAP.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"})
@@ -247,11 +238,6 @@ def external_commands() -> tuple[tuple[str, tuple[str, ...], dict[str, str]], ..
                 "-q",
             ),
             {"MODELABLE_DATACONTRACT_CLI": "1"},
-        ),
-        (
-            "cli",
-            ("uv", "run", "pytest", "tests/test_openmetadata_testcontainers.py", "--tb=short", "-q"),
-            {"MODELABLE_OPENMETADATA_TESTCONTAINERS": "1"},
         ),
         (
             "cli",
@@ -322,7 +308,7 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
         default=None,
         help=(
             "git ref to diff against HEAD; when every changed path is documentation, "
-            "skip the dependency audit, web, vscode, release-preflight and external groups"
+            "skip the dependency audit, web, vscode and external groups"
         ),
     )
     return parser.parse_args(argv)

@@ -179,7 +179,6 @@ EXPECTED_NPM_CMD_CALLS = [
     ("vscode", ("npm.cmd", "run", "build")),
     ("vscode", ("npm.cmd", "test")),
     ("vscode", ("npm.cmd", "run", "package")),
-    ("cli", ("uv", "run", "python", "../.github/scripts/run_release_preflight.py")),
 ]
 
 
@@ -231,7 +230,7 @@ def test_skip_install_omits_all_npm_ci_commands() -> None:
 
     assert ("npm", "ci") not in calls
     assert ("npm", "run", "package") in calls
-    assert calls[-1] == ("uv", "run", "python", "../.github/scripts/run_release_preflight.py")
+    assert calls[-1] == ("npm", "run", "package")
     assert len(calls) == len(module.COMMANDS) - 2
 
 
@@ -302,10 +301,9 @@ def test_external_commands_set_smoke_flags() -> None:
 
     commands = module.external_commands()
 
-    assert len(commands) == 3
+    assert len(commands) == 2
     assert commands[0][2] == {"MODELABLE_DATACONTRACT_CLI": "1"}
-    assert commands[1][2] == {"MODELABLE_OPENMETADATA_TESTCONTAINERS": "1"}
-    assert commands[2][2] == {"MODELABLE_OPENLINEAGE_TESTCONTAINERS": "1"}
+    assert commands[1][2] == {"MODELABLE_OPENLINEAGE_TESTCONTAINERS": "1"}
 
 
 @pytest.mark.parametrize(
@@ -346,7 +344,6 @@ def test_docs_only_changed_paths_skip_slow_groups() -> None:
     skipped_commands = [command for _, command in module.WEB_COMMANDS + module.VSCODE_COMMANDS]
     assert not any(call in skipped_commands for call in calls)
     assert ("npm.cmd", "ci") not in calls
-    assert ("uv", "run", "python", "../.github/scripts/run_release_preflight.py") not in calls
 
 
 def test_non_docs_changed_paths_run_everything() -> None:
