@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./schema.json
+# Tenth implemented slice of the Modelable 3.0 migration/authoring
+# track (M08b), bound after M08a. Bound to the requester-approved
+# D5/D8 direction in ../modelable-3.0-design.md. Pure gap-recording
+# slice -- NO production code. Investigation found this row is
+# blocked on the exact same prerequisite C15 already recorded as
+# missing: "compiler/workspace.py only collects MdlFile.imports, it
+# never resolves one against an installed/unpacked package into the
+# live merged workspace."
+#
+# Confirmed directly: `commands/package.py` and `package_artifact.py`
+# provide pack/unpack/verify/validate/inspect -- packaging-archive
+# operations only, not compilation-time import resolution.
+# `package_manifest.resolve_package_manifests` resolves DEPENDENCY
+# VERSION CONSTRAINTS among manifests (semver-style graph resolution),
+# a materially different concern from resolving an MDL `import domain
+# X from registry Y` declaration's content into a live compiling
+# workspace so its types become referenceable. No code path connects
+# an unpacked package's content back into `load_workspace`/
+# `load_workspace_from_sources` at all.
+#
+# Every one of this row's required results needs that missing
+# resolution step as its starting point: "import a semantic package
+# alone" (nothing to import into), "select a pinned mapping
+# separately... supply a local mapping" (there is no resolved,
+# importable package content for either mapping to apply to), "Rust
+# edits invalidate Rust consumers only... semantic edits reach all
+# dependents" (no live package-to-consumer dependency graph exists to
+# propagate invalidation through), "relocation refreshes source
+# locations without artifact churn" (no resolved import to relocate).
+# Recorded here, with the specific blocker named, rather than building
+# any part of it speculatively.
+system: {id: modelable-3.0-m08b-slice, version: "0.1", status: draft}
+capabilities: []
+components: []
+requirements:
+  - id: MOD-30-M08B-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m08b-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: no code path resolves an unpacked/installed package's content into the live compiling workspace (`load_workspace`/`load_workspace_from_sources`); `compiler/workspace.py` only collects `MdlFile.imports` as unresolved dependency requirements (C15's own recorded gap)."
+      - "Honest, unresolved gap, not implemented: 'import a semantic package alone' has nothing to import into without that resolution step."
+      - "Honest, unresolved gap, not implemented: selecting a pinned vs. local mapping for an imported package's declarations needs resolved, importable package content to apply either mapping to; neither exists yet."
+      - "Honest, unresolved gap, not implemented: per-target-kind invalidation propagation (a Rust edit reaching only Rust consumers, a semantic edit reaching every dependent) needs a live package-to-consumer dependency graph, which does not exist without resolved imports."
+      - "Honest, unresolved gap, not implemented: relocating a resolved import's source location without artifact churn needs a resolved import to relocate in the first place."
+  - id: MOD-30-M08B-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-m08b-slice
+    category: functional
+    criteria:
+      - "Before this slice is re-opened, bind and implement live package-import resolution into the compiling workspace as its own slice (the same prerequisite C15 already deferred)."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a gap-recording slice with no production code; add requirements and evidence for any that do."
+risks:
+  - id: m08b-blocked-on-package-import-resolution
+    target: modelable-3.0-m08b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M08B-01, MOD-30-M08B-02]
+  - id: m08b-verification-category-gap
+    target: modelable-3.0-m08b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M08B-02]
+    waives: verification-category
+    expires: verification
+evidence: []
