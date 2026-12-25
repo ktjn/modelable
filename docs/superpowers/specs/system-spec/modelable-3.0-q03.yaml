@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=./schema.json
+# Third slice of the Modelable 3.0 qualification track (Q03), bound
+# after Q02. Bound to the requester-approved D6/D9 direction in
+# ../modelable-3.0-design.md. Per the roadmap's own Q03 row ("Add a
+# regression for inconsistent package versions or missing release
+# content... Run uv run python ../.github/scripts/run_release_preflight.py.
+# Verify wheel, sdist, VSIX, manifest, checksums, consistent versions
+# and all gates below before release acceptance."), this slice closes
+# a real, confirmed gap: `release.build_release_manifest` discovers
+# a wheel/sdist/vsix by file extension alone and never checks the
+# discovered artifact's own filename-embedded version against the
+# `package_version`/`extension_version` it was told to record. A
+# stale artifact left behind from a prior build (cleanup skipped or
+# raced, or `modelable.release`'s CLI entry invoked directly against
+# a non-freshly-prepared `dist/`, as `test_release_cli_writes_manifest_and_checksums`
+# already does deliberately for its own test) would be silently
+# recorded into a manifest declaring a different, inconsistent
+# package version -- defeating the very checksums/manifest pairing
+# the release pipeline exists to guarantee. Today's only real
+# defense is `prepare_dist_directory`'s unconditional wipe before
+# every build, confirmed to hold by the existing
+# `test_prepare_dist_directory_removes_stale_artifacts` -- but that
+# is a single layer, not defense in depth, and nothing previously
+# exercised `build_release_manifest` itself against this exact input.
+#
+# Fixed: `build_release_manifest` now parses each discovered
+# artifact's own filename-embedded version (`_wheel_version`/
+# `_sdist_version`/`_vsix_version`) and rejects a mismatch against
+# `package_version` (wheel, sdist) or `extension_version` (vsix)
+# before writing any manifest or checksum file. Verified end to end:
+# `uv run python .github/scripts/run_release_preflight.py` still
+# passes cleanly against this repository's real 2.2.0 build (wheel,
+# sdist, manifest, checksums, consistent versions), confirming the
+# new check is not a false positive against a real release build.
+system: {id: modelable-3.0-q03-slice, version: "0.1", status: draft}
+capabilities:
+  - id: release-manifest-artifact-version-consistency
+    version: "0.1"
+    status: specified
+    description: >-
+      `release.build_release_manifest` rejects a discovered wheel,
+      sdist, or vsix artifact whose own filename-embedded version
+      does not match the `package_version` (wheel, sdist) or
+      `extension_version` (vsix) it was asked to record, before
+      writing `release-manifest.json` or `SHA256SUMS` -- a defense-
+      in-depth check independent of `prepare_dist_directory`'s own
+      stale-artifact cleanup.
+    preconditions: ["a dist directory containing at least one artifact whose filename-embedded version disagrees with the requested package_version or extension_version"]
+    postconditions:
+      - A version-mismatched wheel, sdist, or vsix raises a located ValueError before any manifest or checksum file is written.
+      - A dist directory where every artifact's filename-embedded version matches the requested versions still builds a manifest exactly as before this slice.
+    invariants:
+      - release-manifest.json never records an artifact whose own filename disagrees with the manifest's declared package_version or extension_version.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.release.build_release_manifest; CLI: python -m modelable.release"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local or CI invocation
+      errors: {}
+components:
+  - id: release-manifest-version-consistency-unit
+    version: "0.1"
+    status: specified
+    description: Q03 qualification-track slice, bound after Q02. Final slice of the qualification track initially bindable (Q01-Q03); the row's post-M07 consumer-check repetition and full release-candidate verification remain pending M07.
+    provides: [release-manifest-artifact-version-consistency]
+    source_paths:
+      - cli/src/modelable/release.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_release_metadata.py
+      - cli/tests/test_release_preflight.py
+      - cli/tests/test_release_workflow.py
+    formal_assessment:
+      applies: false
+      rationale: "A filename-parsing consistency check added to an existing release-manifest builder; no I/O, concurrency, or state change beyond the existing write path it already guarded."
+requirements:
+  - id: MOD-30-Q03-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: release-manifest-artifact-version-consistency
+    category: functional
+    criteria:
+      - "A stale wheel/sdist whose filename-embedded version differs from package_version raises ValueError naming the mismatch before any manifest or checksum file is written."
+      - "A stale vsix whose filename-embedded version differs from extension_version raises ValueError naming the mismatch before any manifest or checksum file is written."
+      - "A dist directory where every artifact's version matches builds a manifest and checksums exactly as before this slice (no behavior change on the passing path)."
+  - id: MOD-30-Q03-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-q03-slice
+    category: functional
+    criteria:
+      - "uv run python .github/scripts/run_release_preflight.py passes end to end against this repository's real build (wheel, sdist, manifest, checksums, consistent versions), confirming the new check accepts a genuinely consistent release candidate."
+  - id: MOD-30-Q03-03
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-q03-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: the row's 'After M07 repeat consumer checks and Q01-Q02 on the final candidate... verify all targets, migrated samples, migration guidance and editor evidence' and the full Q03 release-acceptance gate are blocked on M07 (held for consumer verification per the roadmap's own staging) and are not executed in isolation here."
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a filename-parsing consistency check; add requirements and evidence for any that do."
+risks:
+  - id: q03-post-m07-release-acceptance-gap
+    target: modelable-3.0-q03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-Q03-03]
+  - id: q03-verification-category-gap
+    target: modelable-3.0-q03-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-Q03-03]
+    waives: verification-category
+    expires: verification
+evidence: []
