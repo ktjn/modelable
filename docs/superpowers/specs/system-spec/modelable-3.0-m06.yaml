@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=./schema.json
+# Sixth slice of the Modelable 3.0 migration track (M06), bound after
+# M05. Bound to the requester-approved D6/D8 direction in
+# ../modelable-3.0-design.md. Delivers the preview half of the row
+# ("Register modelable migrate in cli.py... Preview M05 counts, paths,
+# verification and manual decisions without writes"): a new
+# `refactor.plan_migration.preview_migration` orchestrates M01's
+# projection-source-block converter and M02's overlay converter
+# across the whole workspace, and a new `modelable migrate --preview`
+# CLI flag exposes it. Writes nothing.
+#
+# Honest, unresolved gap, not implemented: `--apply`, `--split-mappings`,
+# and the explicit per-difference review/acceptance protocol ("Bind
+# acceptance to that comparison and invalidate it on drift... Block
+# writes for unreviewed changes, missing or stale evidence, conflicts
+# or failed safety checks... Roll back sources, configuration and
+# locks on write failure, including newly created files"). Two
+# reasons: (1) M01/M02's converters are zero-tolerance for drift by
+# construction (each already refuses to produce a result unless its
+# own byte-identical-output check passes), so there is no actual
+# "intentional representation difference" scenario for the acceptance
+# protocol to review yet under today's converter set -- building a
+# speculative acceptance-binding mechanism with no real case to
+# validate it against would be unreviewable guesswork; (2) an atomic,
+# all-or-nothing rollback across every written file in one batch
+# (multiple projections, multiple overlays, modelable.toml, and
+# dependency locks together) is a materially larger and higher-risk
+# change than M01/M02's own single-declaration rollback, and warrants
+# its own carefully reviewed slice rather than being rushed in
+# alongside preview.
+system: {id: modelable-3.0-m06-slice, version: "0.1", status: draft}
+capabilities:
+  - id: migration-preview-orchestration
+    version: "0.1"
+    status: specified
+    description: >-
+      Discovers every projection declared with the legacy `{ from
+      ... }` block source form and every `[[target]]` entry in
+      `modelable.toml` with a configured overlay, across the whole
+      workspace, and previews each one's conversion via M01's
+      `convert_projection_source` and M02's `convert_overlay`. Each
+      entry reports either a ready diff (the underlying converter's
+      own byte-identical-output verification already passed) or the
+      exact blocking reason, never a partial or silently-dropped
+      result. Writes nothing. Exposed via `modelable migrate
+      --preview`.
+    preconditions: ["a workspace, with or without a previously captured migration manifest"]
+    postconditions:
+      - Every discovered projection-source-block and configured-overlay entry is reported as ready (with its diff) or blocked (with its exact reason); none are silently skipped.
+      - No file in the workspace is modified.
+    invariants:
+      - Preview never partially reports a conversion result; an entry is either fully ready (the converter's own verification passed) or fully blocked (its exact exception message).
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.refactor.plan_migration.preview_migration; CLI: modelable migrate --preview"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: migration-preview-orchestration-unit
+    version: "0.1"
+    status: specified
+    description: M06 migration-track slice (preview half only), bound after M05.
+    provides: [migration-preview-orchestration]
+    source_paths:
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/refactor/_projection_source_block.py
+      - cli/src/modelable/commands/migrate.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_plan_migration.py
+      - cli/tests/test_artifact_manifest.py
+      - cli/tests/test_cli_compile.py
+      - cli/tests/test_extract_enum.py
+    formal_assessment:
+      applies: false
+      rationale: "Read-only orchestration of already-reviewed converters (M01, M02); no new I/O, concurrency, or persisted-state mutation."
+requirements:
+  - id: MOD-30-M06-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-preview-orchestration
+    category: functional
+    criteria:
+      - "A workspace with a legacy block-source projection and a configured overlay reports both as ready, each with its diff, and leaves every file byte-for-byte unchanged."
+      - "A workspace with nothing eligible to convert reports zero ready and zero blocked entries, not an error."
+  - id: MOD-30-M06-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-preview-orchestration
+    category: contract
+    criteria:
+      - "`modelable migrate --preview` does not require `--target`; `modelable migrate --prepare` still does."
+  - id: MOD-30-M06-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m06-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: `--apply`, `--split-mappings`, and the per-difference review/acceptance protocol bound to exact comparison inputs and invalidated on drift. No real 'intentional representation difference' scenario exists yet to validate an acceptance mechanism against, since M01/M02's converters already refuse any non-byte-identical result on their own. An atomic rollback across every written file in one batch (multiple conversions, modelable.toml, dependency locks together) is materially larger and higher-risk than M01/M02's own single-declaration rollback and needs its own reviewed slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a read-only orchestration of two already-reviewed converters; add requirements and evidence for any that do."
+risks:
+  - id: m06-apply-and-acceptance-protocol-gap
+    target: modelable-3.0-m06-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M06-03]
+  - id: m06-verification-category-gap
+    target: modelable-3.0-m06-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M06-03]
+    waives: verification-category
+    expires: verification
+evidence: []

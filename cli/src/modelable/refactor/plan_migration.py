@@ -1,0 +1,117 @@
+"""Discover and preview every 2.x -> 3.0 source conversion available in a
+workspace today (Modelable 3.0 migration plan M06, D6/D8 -- preview half
+only).
+
+Orchestrates M01's `convert_projection_source` and M02's
+`convert_overlay` across the whole workspace: every projection declared
+with the legacy `{ from ... }` block source form, and every `[[target]]`
+entry in `modelable.toml` with a configured overlay. Writes nothing --
+each entry reports either a ready diff (the underlying converter already
+verified byte-identical output) or the exact reason it is blocked.
+
+`--apply` is deliberately not built here. Binding an explicit per-
+difference review/acceptance decision to its exact inputs and
+invalidating it on drift (D6), rolling back every written file -- sources,
+`modelable.toml` and dependency locks -- as one atomic batch on any
+failure, and the `--split-mappings` placement option are each substantial
+enough to warrant their own reviewed slice rather than being rushed in
+alongside preview.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from modelable.compiler.workspace import load_workspace
+from modelable.config import ModelableConfig, load_config
+from modelable.refactor._projection_source_block import discover_projection_source_blocks
+from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
+from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
+
+_OVERLAY_TARGET_KEY = re.compile(r"^targets\.(?P<target>.+)\.overlay$")
+
+
+@dataclass(frozen=True)
+class ProjectionConversionPreview:
+    domain: str
+    projection: str
+    version: int
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
+class OverlayConversionPreview:
+    target: str
+    mdl_diff_text: str | None
+    config_diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
+class MigrationPreview:
+    projection_conversions: tuple[ProjectionConversionPreview, ...]
+    overlay_conversions: tuple[OverlayConversionPreview, ...]
+
+    @property
+    def ready_count(self) -> int:
+        return sum(1 for entry in self.projection_conversions if entry.ready) + sum(
+            1 for entry in self.overlay_conversions if entry.ready
+        )
+
+    @property
+    def blocked_count(self) -> int:
+        return sum(1 for entry in self.projection_conversions if not entry.ready) + sum(
+            1 for entry in self.overlay_conversions if not entry.ready
+        )
+
+
+def _configured_overlay_targets(config: ModelableConfig) -> list[str]:
+    targets: list[str] = []
+    for key in config.values:
+        match = _OVERLAY_TARGET_KEY.match(key)
+        if match is not None:
+            targets.append(match.group("target"))
+    return sorted(targets)
+
+
+def preview_migration(workspace_root: Path) -> MigrationPreview:
+    """Discover and preview every eligible projection-source-block and
+    overlay conversion in the workspace at `workspace_root`. Writes
+    nothing; each entry is either ready (with its diff) or blocked (with
+    the exact reason), never a partial or silently-dropped result."""
+    workspace = load_workspace(workspace_root)
+    sources_by_path: dict[Path, str] = {
+        source.path: source.text for source in workspace.sources if source.path is not None
+    }
+
+    projection_previews: list[ProjectionConversionPreview] = []
+    for domain, projection, version in discover_projection_source_blocks(sources_by_path):
+        try:
+            result = convert_projection_source(workspace_root, domain, projection, version)
+            projection_previews.append(ProjectionConversionPreview(domain, projection, version, result.diff_text, None))
+        except ConvertProjectionSourceError as exc:
+            projection_previews.append(ProjectionConversionPreview(domain, projection, version, None, str(exc)))
+
+    config = load_config(workspace_root)
+    overlay_previews: list[OverlayConversionPreview] = []
+    for target in _configured_overlay_targets(config):
+        try:
+            overlay_result = convert_overlay(workspace_root, target)
+            overlay_previews.append(
+                OverlayConversionPreview(target, overlay_result.mdl_diff, overlay_result.config_diff, None)
+            )
+        except ConvertOverlayError as exc:
+            overlay_previews.append(OverlayConversionPreview(target, None, None, str(exc)))
+
+    return MigrationPreview(tuple(projection_previews), tuple(overlay_previews))
