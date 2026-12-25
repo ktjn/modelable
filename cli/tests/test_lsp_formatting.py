@@ -66,3 +66,34 @@ def test_document_formatting_uses_tab_indentation():
         "\t}\n"
         "}"
     )
+
+
+def test_document_formatting_reindents_a_mapping_declaration_in_its_own_file():
+    """A `mapping` declaration (C03+) formats correctly through the existing
+    generic, construct-agnostic brace-depth formatter -- no mapping-specific
+    logic needed, since the formatter never inspects keywords at all."""
+    messy_mapping = """
+mapping PublicApi for customer.Customer @ 1 {
+json {
+legalName as "legal_name"
+}
+}
+""".strip("\n")
+    index = LspWorkspaceIndex()
+    index.upsert_document("inmemory://mapping.mdl", messy_mapping)
+
+    edits = build_document_formatting(index, "inmemory://mapping.mdl", tab_size=2, insert_spaces=True)
+
+    assert edits is not None
+    assert len(edits) == 1
+    formatted = edits[0].new_text
+    assert formatted == (
+        'mapping PublicApi for customer.Customer @ 1 {\n  json {\n    legalName as "legal_name"\n  }\n}'
+    )
+
+    reformatted_index = LspWorkspaceIndex()
+    reformatted_index.upsert_document("inmemory://mapping.mdl", formatted)
+    second_edits = build_document_formatting(
+        reformatted_index, "inmemory://mapping.mdl", tab_size=2, insert_spaces=True
+    )
+    assert second_edits == []

@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=./schema.json
+# Fourteenth implemented slice of the Modelable 3.0 migration/
+# authoring track (M11), bound after M10. Bound to the requester-
+# approved D1/D8 direction in ../modelable-3.0-design.md.
+#
+# Investigation found this row already mostly held across hosts:
+# vscode/syntaxes/modelable.tmLanguage.json and
+# web/src/language/monaco-providers.ts both already list `mapping` as
+# a recognized keyword for syntax highlighting (confirmed by grep).
+# `lsp/formatting.py`'s document formatter is entirely construct-
+# agnostic (pure brace-depth line indentation, never inspects
+# keywords at all), so a `mapping` declaration in its own file already
+# formats correctly and idempotently with zero changes needed --
+# confirmed directly with a dedicated test, not assumed.
+#
+# The one real, confirmed gap found and fixed: `language/completion.py`'s
+# `_KEYWORDS` list never suggested `mapping` at all, the one surface
+# where it was genuinely missing while every other host already had
+# it.
+system: {id: modelable-3.0-m11-slice, version: "0.1", status: draft}
+capabilities:
+  - id: completion-suggests-mapping-keyword
+    version: "0.1"
+    status: specified
+    description: >-
+      `language/completion.py`'s keyword completion list now suggests
+      `mapping`, matching the VS Code TextMate grammar and Monaco
+      provider keyword lists, which already recognized it.
+    preconditions: ["a workspace document with the cursor at a position where a top-level declaration keyword is valid"]
+    postconditions:
+      - Completing at a domain-body position includes mapping among the suggested keywords.
+      - Every previously-suggested keyword's label and ordering is unaffected.
+    invariants:
+      - Keyword suggestions stay aligned with what the parser actually accepts; mapping is a real, implemented 3.0 declaration (C03+), not a speculative or retired one.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.language.completion.complete"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: completion-suggests-mapping-keyword-unit
+    version: "0.1"
+    status: specified
+    description: M11 migration/authoring-track slice, bound after M10.
+    provides: [completion-suggests-mapping-keyword]
+    source_paths:
+      - cli/src/modelable/language/completion.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_language_completion.py
+      - cli/tests/test_lsp_completion_mirrors.py
+      - cli/tests/test_lsp_formatting.py
+    formal_assessment:
+      applies: false
+      rationale: "Adds one string literal to a static completion-suggestion tuple; no I/O, concurrency, or state change."
+requirements:
+  - id: MOD-30-M11-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: completion-suggests-mapping-keyword
+    category: functional
+    criteria:
+      - "Completing at a domain-body position suggests mapping alongside the existing declaration keywords."
+  - id: MOD-30-M11-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m11-slice
+    category: functional
+    criteria:
+      - "Confirmed, not reimplemented: a mapping declaration in its own file formats correctly and idempotently through the existing construct-agnostic brace-depth formatter -- verified directly with a dedicated regression test, not assumed from the formatter's generic design."
+      - "Confirmed, not reimplemented: vscode/syntaxes/modelable.tmLanguage.json and web/src/language/monaco-providers.ts already recognize mapping for syntax highlighting."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a static-list addition; add requirements and evidence for any that do."
+risks:
+  - id: m11-verification-category-gap
+    target: modelable-3.0-m11-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M11-02]
+    waives: verification-category
+    expires: verification
+evidence: []
