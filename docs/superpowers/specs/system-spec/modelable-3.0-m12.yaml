@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=./schema.json
+# Fifteenth and final implemented slice of the Modelable 3.0
+# migration/authoring track (M12), bound after M11. Bound to the
+# requester-approved D6/D8/D9 direction in
+# ../modelable-3.0-design.md. Closes the migration/authoring track.
+#
+# Found while literally exercising "verify every supported example
+# compiles" (`uv run modelable validate samples/mvp`): a real,
+# reproducible bug. `commands/common.py`'s `load_workspace_or_exit`
+# prints diagnostic text through `rich.console.Console.print` with
+# markup enabled, and C01's own `generate_block` MIGRATE message
+# contains a literal `[generate]` -- Rich's markup parser silently
+# consumes unrecognized `[...]` tags, so the printed warning read
+# "...move entirely to  in `modelable.toml`." with the bracketed text
+# erased. Reproduced directly with a minimal Rich repro before fixing.
+# Fixed by escaping diagnostic text with `rich.markup.escape` before
+# interpolation, in both affected call sites (`commands/common.py`,
+# `commands/impact.py`).
+#
+# Also reconciled stale documentation the row explicitly calls out:
+# docs/maintainers.md still described the embedded conversation/chat
+# feature (F-023) in detail -- an entire paragraph and a dedicated
+# "Manual real-model WebLLM chat conformance" subsection, plus one
+# test-gate table row -- even though every file and module it names
+# (`cli/src/modelable/llm/conversation_engine.py`, `web/src/ai/`,
+# `web/tests/ai-actions.spec.ts`,
+# `cli/tests/test_ollama_conversation_conformance.py`) is confirmed
+# gone (F-023 removed it permanently). Removed the stale sections.
+#
+# Confirmed, not reimplemented: F-023's conversation surfaces remain
+# absent (no chat/conversation reference anywhere in web/package.json
+# or the CLI commands, confirmed by grep); samples/mvp/customer.mdl's
+# `loyaltyPoints` narrowing issue (C09) remains resolved, not
+# reintroduced.
+#
+# Honest, unresolved gap, not implemented: a full audit of
+# docs/language-reference.md and docs/compiler-reference.md for
+# complete 3.0 feature coverage (both already mention `mapping` in
+# several places, suggesting incremental updates already happened
+# across earlier C/T/M slices, but a systematic completeness review
+# is a substantial, open-ended documentation task, not bounded like
+# the rest of this slice).
+system: {id: modelable-3.0-m12-slice, version: "0.1", status: draft}
+capabilities:
+  - id: diagnostic-console-output-preserves-bracketed-text
+    version: "0.1"
+    status: specified
+    description: >-
+      `modelable validate`/`compile`/`impact`'s console output of
+      diagnostic text (errors and warnings) escapes the message before
+      interpolating it into a Rich markup string, so a message
+      containing literal `[...]` text (the `generate_block` MIGRATE
+      message's `[generate]`, the `peers_block` deferred-syntax
+      message's `[...]`) prints intact instead of being silently
+      consumed by Rich's markup parser.
+    preconditions: ["a diagnostic whose message contains literal square-bracketed text"]
+    postconditions:
+      - The printed console output contains the diagnostic's bracketed text verbatim.
+      - Diagnostics without bracketed text are printed unchanged (escaping is a no-op for ordinary text).
+    invariants:
+      - Diagnostic message content is always treated as literal text for console rendering purposes, never as Rich markup, regardless of what characters it contains.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.commands.common.load_workspace_or_exit; CLI: modelable validate, compile, impact"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: diagnostic-console-output-unit
+    version: "0.1"
+    status: specified
+    description: M12 migration/authoring-track slice, bound after M11. Closes the migration/authoring track (M01-M12).
+    provides: [diagnostic-console-output-preserves-bracketed-text]
+    source_paths:
+      - cli/src/modelable/commands/common.py
+      - cli/src/modelable/commands/impact.py
+      - docs/maintainers.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_cli.py
+      - cli/tests/test_samples.py
+      - cli/tests/test_capabilities.py
+      - cli/tests/test_grammar_doc_sync.py
+      - cli/tests/test_p2_boundaries_perf_and_cleanup.py
+    formal_assessment:
+      applies: false
+      rationale: "A string-escaping fix on an existing console-print call site plus a documentation removal; no I/O, concurrency, or state change."
+requirements:
+  - id: MOD-30-M12-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: diagnostic-console-output-preserves-bracketed-text
+    category: functional
+    criteria:
+      - "A diagnostic message containing literal `[generate]` text prints that text intact, not silently erased by Rich markup parsing."
+      - "An ordinary diagnostic message with no bracketed text continues to print unchanged."
+  - id: MOD-30-M12-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m12-slice
+    category: functional
+    criteria:
+      - "docs/maintainers.md no longer describes the F-023-removed conversation/chat feature; every file and module it previously named is confirmed absent from the repository."
+      - "Confirmed, not reimplemented: F-023's conversation surfaces remain absent (no chat/conversation reference anywhere in web/package.json or the CLI commands)."
+      - "Confirmed, not reimplemented: samples/mvp/customer.mdl's loyaltyPoints narrowing issue (C09) remains resolved, not reintroduced."
+      - "Honest, unresolved gap, not implemented: a full systematic completeness audit of docs/language-reference.md and docs/compiler-reference.md against every 3.0 feature added across C01-C15/T01-T27/M01-M11 is a substantial, open-ended documentation task, not undertaken in this bounded slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a string-escaping console-output fix and a documentation removal; add requirements and evidence for any that do."
+risks:
+  - id: m12-doc-completeness-audit-gap
+    target: modelable-3.0-m12-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M12-02]
+  - id: m12-verification-category-gap
+    target: modelable-3.0-m12-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M12-02]
+    waives: verification-category
+    expires: verification
+evidence: []
