@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=./schema.json
+# Twelfth implemented slice of the Modelable 3.0 migration/authoring
+# track (M09), bound after M08b. Bound to the requester-approved
+# D6/D8 direction in ../modelable-3.0-design.md. Delivers the browser
+# API layer only: a new `workspace.explain` dispatch method wrapping
+# M08a's `explain_declaration`, with the same workspace-revision
+# staleness check every other browser query method already uses
+# (`BrowserLanguageError("STALE_WORKSPACE")`), satisfying "never
+# silently rewrite old input" by construction, not new logic.
+#
+# Honest, unresolved gap, not implemented: the row's other half --
+# new React semantic/representation views, model-to-mapping
+# navigation, and effective-settings UI in web/src/App.tsx, carried
+# through web/src/client.ts to web/src/compiler.worker.ts -- is
+# frontend UI/UX design work (where these views live in the layout,
+# what the navigation interaction looks like), a materially different
+# kind of work than wiring an existing Python resolver into the
+# browser dispatch protocol. Not undertaken here; the browser API this
+# slice adds is exactly what that future UI work would call.
+system: {id: modelable-3.0-m09-slice, version: "0.1", status: draft}
+capabilities:
+  - id: browser-explain-api
+    version: "0.1"
+    status: specified
+    description: >-
+      `workspace.explain` (browser dispatch method) wraps M08a's
+      `explain_declaration`: given a workspace revision, domain,
+      declaration name, version and optional target, returns the
+      declaration's semantic signature and, for the named target or
+      every target with an explicit mapping configured when target is
+      omitted, each field's resolved name/using and origin. Rejects a
+      stale workspace revision the same way every other browser query
+      method does.
+    preconditions: ["an open browser workspace at the given revision, with the named declaration resolvable at the given version"]
+    postconditions:
+      - A stale workspace_revision is rejected before any resolution is attempted.
+      - An unresolved declaration or domain is rejected as a request validation error, not a silent empty or stale result.
+    invariants:
+      - The dispatch method never resolves against a workspace revision other than the one requested; a revision mismatch always rejects rather than silently substituting the current workspace.
+    failure_modes: [BrowserLanguageError, BrowserRequestValidationError]
+    interface:
+      operation: "Browser dispatch method: workspace.explain"
+      idempotent: true
+      auth: same-origin worker; no remote authentication
+      errors: {BrowserLanguageError: "browser error DTO", BrowserRequestValidationError: "browser error DTO"}
+components:
+  - id: browser-explain-api-unit
+    version: "0.1"
+    status: specified
+    description: M09 migration/authoring-track slice (browser API layer only), bound after M08b.
+    provides: [browser-explain-api]
+    source_paths:
+      - cli/src/modelable/browser/explain.py
+      - cli/src/modelable/browser/api.py
+      - cli/src/modelable/browser/dispatch.py
+      - cli/src/modelable/browser/dto.py
+      - cli/scripts/build_browser_wheel.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_browser_explain.py
+      - cli/tests/test_browser_plans.py
+      - cli/tests/test_browser_packaging.py
+    formal_assessment:
+      applies: false
+      rationale: "Read-only DTO wrapper around M08a's already-reviewed explain_declaration, reusing the existing stale-workspace-revision check every other browser query method already has; no new I/O, concurrency, or persisted-state mutation."
+requirements:
+  - id: MOD-30-M09-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: browser-explain-api
+    category: functional
+    criteria:
+      - "workspace.explain with a target returns that declaration's semantic signature and the named target's resolved fields."
+      - "workspace.explain without a target discovers and returns every target with an explicit mapping configured for the declaration."
+  - id: MOD-30-M09-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: browser-explain-api
+    category: contract
+    criteria:
+      - "A stale workspace_revision is rejected (BrowserLanguageError STALE_WORKSPACE) before any resolution is attempted."
+      - "An unresolved declaration or domain is rejected (BrowserRequestValidationError) rather than a silent empty or stale result."
+  - id: MOD-30-M09-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m09-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: React semantic/representation views, model-to-mapping navigation, and effective-settings UI in web/src/App.tsx, carried through web/src/client.ts to web/src/compiler.worker.ts. This is frontend UI/UX design work, not undertaken in this slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a read-only DTO wrapper reusing an already-reviewed resolver and staleness check; add requirements and evidence for any that do."
+risks:
+  - id: m09-frontend-ui-gap
+    target: modelable-3.0-m09-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M09-03]
+  - id: m09-verification-category-gap
+    target: modelable-3.0-m09-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M09-03]
+    waives: verification-category
+    expires: verification
+evidence: []

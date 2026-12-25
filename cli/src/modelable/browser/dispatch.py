@@ -11,6 +11,7 @@ from modelable.browser.dto import (
     BrowserCompileResult,
     BrowserCompletionResult,
     BrowserDefinitionResult,
+    BrowserExplainResult,
     BrowserFacetDocument,
     BrowserFormatResult,
     BrowserGovernanceResult,
@@ -44,6 +45,7 @@ _METHODS = {
     "workspace.plans",
     "workspace.compatibility",
     "workspace.governance",
+    "workspace.explain",
 }
 _SOURCE_FIELDS = {"uri", "text", "version"}
 _LANGUAGE_POSITION_FIELDS = {
@@ -155,6 +157,7 @@ _DispatchResult = (
     | BrowserPlanResult
     | BrowserCompatibilityResult
     | BrowserGovernanceResult
+    | BrowserExplainResult
     | dict[str, object]
     | None
 )
@@ -232,6 +235,20 @@ def _dispatch(method: str, payload: dict[str, Any]) -> _DispatchResult:
     if method == "workspace.governance":
         _require_exact_fields(payload, {"workspaceRevision"})
         return _compiler.governance(_integer(payload["workspaceRevision"]))
+    if method == "workspace.explain":
+        _require_exact_fields(payload, {"workspaceRevision", "domain", "declaration", "version", "target"})
+        domain = payload["domain"]
+        declaration = payload["declaration"]
+        target = payload["target"]
+        if not isinstance(domain, str):
+            raise BrowserRequestValidationError("domain must be a string")
+        if not isinstance(declaration, str):
+            raise BrowserRequestValidationError("declaration must be a string")
+        if target is not None and not isinstance(target, str):
+            raise BrowserRequestValidationError("target must be a string or null")
+        return _compiler.explain(
+            _integer(payload["workspaceRevision"]), domain, declaration, _integer(payload["version"]), target
+        )
     raise AssertionError(f"Unsupported validated browser compiler method: {method}")
 
 

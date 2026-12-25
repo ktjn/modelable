@@ -102,6 +102,8 @@ INCLUDE_FILES = (
     "registry/resolver.py",
     "registry/signature.py",
     "registry/usage_protocol.py",
+    "refactor/__init__.py",
+    "refactor/explain_declaration.py",
 )
 FORBIDDEN_IMPORTS = {
     "click",

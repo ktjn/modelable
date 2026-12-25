@@ -14,6 +14,7 @@ from modelable.browser.dto import (
     BrowserCompletionResult,
     BrowserDefinitionResult,
     BrowserDiagnostic,
+    BrowserExplainResult,
     BrowserFacetDocument,
     BrowserFormatResult,
     BrowserGovernanceResult,
@@ -29,6 +30,7 @@ from modelable.browser.dto import (
     BrowserWorkspaceResult,
 )
 from modelable.browser.errors import BrowserLanguageError, BrowserRequestValidationError
+from modelable.browser.explain import build_browser_explain
 from modelable.browser.governance import build_browser_governance
 from modelable.browser.graph import build_browser_graph
 from modelable.browser.lineage import build_browser_lineage
@@ -63,6 +65,7 @@ from modelable.parser.ir import ParseError
 from modelable.parser.parse import parse_text_to_ir
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA, facet_documents, serialize_plan
+from modelable.refactor.explain_declaration import ExplainDeclarationError
 from modelable.validation.semantic import validate_diagnostics
 
 
@@ -400,6 +403,24 @@ class BrowserCompiler:
         if semantic is None:
             raise BrowserLanguageError("LANGUAGE_UNAVAILABLE")
         return build_browser_governance(semantic, workspace_revision)
+
+    def explain(
+        self,
+        workspace_revision: int,
+        domain: str,
+        declaration: str,
+        version: int,
+        target: str | None,
+    ) -> BrowserExplainResult:
+        if workspace_revision != self.language.revision:
+            raise BrowserLanguageError("STALE_WORKSPACE")
+        semantic = self.language.semantic_workspace()
+        if semantic is None:
+            raise BrowserLanguageError("LANGUAGE_UNAVAILABLE")
+        try:
+            return build_browser_explain(semantic, workspace_revision, domain, declaration, version, target)
+        except ExplainDeclarationError as exc:
+            raise BrowserRequestValidationError(str(exc)) from exc
 
     def _validate_language_request(
         self,
