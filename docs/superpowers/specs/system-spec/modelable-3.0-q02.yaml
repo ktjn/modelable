@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=./schema.json
+# Second slice of the Modelable 3.0 qualification track (Q02), bound
+# after Q01. Bound to the requester-approved D5/D6/D8 direction in
+# ../modelable-3.0-design.md. Per the roadmap's own Q02 row ("Exercise
+# an unrelated mapping edit, a breaking target edit and a semantic
+# change... Compare native and browser results on shared cases with
+# fixed allocations and offline inputs. Require equivalent split and
+# combined outputs, distinct compatibility outcomes, no unexplained
+# golden changes and M09-M11 editor evidence."), this slice builds
+# one shared `Widget @1 -> @2` scenario exercised three ways against
+# the same offline, in-memory workspace: a `mapping`-only rename
+# (unrelated to the model's own fields), a removed required field
+# (breaking), and a loosened numeric constraint (wire-compatible but
+# semantically different).
+#
+# Found, not fixed: every comparison already holds, confirmed with
+# three new regression tests rather than reimplemented. The native
+# path (compat.checker.check_model_version_compatibility,
+# refactor.explain_declaration.explain_declaration,
+# registry.signature.compute_semantic_only_signature) and the browser
+# path (BrowserCompiler.compatibility/explain, the same dispatch
+# surface M09 wired) report identical status, identical change kinds
+# and identical per-field resolved names on the same workspace. The
+# three edits produce three genuinely distinct outcomes: the mapping
+# rename leaves compat status and the semantic signature both
+# unchanged (mappings are sibling declarations that never mutate a
+# model's own fields, C05/C10); the field removal is reported
+# "breaking" by both hosts; the loosened constraint is reported
+# "compatible" (non-breaking per compat/diff.py's own tightening
+# rule) by both hosts, yet changes the representation-independent
+# semantic signature -- wire-compatible and semantically different
+# are not the same axis. No golden artifact was touched by this
+# slice (no production code changed), so there is nothing to
+# regenerate or explain.
+#
+# M09-M11 editor evidence: the mapping-edit comparison exercises
+# `BrowserCompiler.explain` end to end (M09's dispatch wiring of
+# M08a's `explain_declaration`), confirming it reports the same
+# per-target field resolution as the native command on a shared case.
+# M10's/M11's own dedicated completion-keyword regression tests
+# (`language/completion.py`) are unrelated to compatibility/explain
+# and continue passing unmodified as part of the full suite run for
+# this slice; this row does not re-test completion separately.
+system: {id: modelable-3.0-q02-slice, version: "0.1", status: draft}
+capabilities:
+  - id: cross-host-compatibility-and-explain-equivalence
+    version: "0.1"
+    status: specified
+    description: >-
+      Native (`compat.checker`, `refactor.explain_declaration`,
+      `registry.signature`) and browser (`BrowserCompiler.compatibility`,
+      `BrowserCompiler.explain`) report identical compatibility status,
+      change-kind lists and per-target field resolution for the same
+      offline, in-memory workspace revision, across a mapping-only
+      edit, a breaking field removal, and a wire-compatible constraint
+      loosening -- three cases that are provably distinct from each
+      other (different compat status and/or semantic-signature
+      outcome) despite agreeing between hosts on every one.
+    preconditions: ["an offline, in-memory workspace with two declared model versions, opened identically on both hosts"]
+    postconditions:
+      - A mapping-only edit leaves compat status and the semantic signature unchanged on both hosts, with the browser's resolved field name matching the native explanation's.
+      - A removed required field is reported "breaking" by both hosts with a matching changed-field-kind list.
+      - A loosened numeric constraint is reported "compatible" (non-breaking) by both hosts while still changing the semantic signature on both hosts.
+    invariants:
+      - Compatibility status and explain-resolution depend only on the workspace's parsed content, never on which host (native CLI or BrowserCompiler) computed them.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.compat.checker.check_model_version_compatibility, modelable.refactor.explain_declaration.explain_declaration, modelable.browser.api.BrowserCompiler.compatibility, modelable.browser.api.BrowserCompiler.explain"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation; offline, no network dependency
+      errors: {}
+components:
+  - id: cross-host-compatibility-unit
+    version: "0.1"
+    status: specified
+    description: Q02 qualification-track slice, bound after Q01. Second slice of the qualification track (Q01-Q03).
+    provides: [cross-host-compatibility-and-explain-equivalence]
+    source_paths:
+      - cli/src/modelable/compat/checker.py
+      - cli/src/modelable/refactor/explain_declaration.py
+      - cli/src/modelable/browser/api.py
+      - cli/src/modelable/registry/signature.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_cross_host_contracts.py
+      - cli/tests/test_browser_conformance.py
+      - cli/tests/test_golden_artifacts.py
+      - cli/tests/test_wire_golden.py
+      - cli/tests/test_target_compatibility.py
+    formal_assessment:
+      applies: false
+      rationale: "Regression tests comparing two existing read paths (native and browser) against each other on an offline, in-memory workspace; no production code changed."
+requirements:
+  - id: MOD-30-Q02-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: cross-host-compatibility-and-explain-equivalence
+    category: functional
+    criteria:
+      - "A mapping-only edit yields status 'compatible' with no changes, and an unchanged semantic signature, on both the native and browser paths; the browser's resolved field name matches the native explanation's."
+      - "A removed required field yields status 'breaking' with a matching changed-field-kind list on both paths."
+      - "A loosened numeric constraint yields status 'compatible' on both paths while the semantic signature still differs from its pre-loosening value on both paths."
+  - id: MOD-30-Q02-02
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-q02-slice
+    category: functional
+    criteria:
+      - "Before this slice feeds a reviewed PR, assess whether the contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a cross-host equivalence regression-test slice with no production code change; add requirements and evidence for any that do."
+risks:
+  - id: q02-verification-category-gap
+    target: modelable-3.0-q02-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-Q02-02]
+    waives: verification-category
+    expires: verification
+evidence: []
