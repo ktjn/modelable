@@ -100,6 +100,14 @@ def test_completion_suggests_annotations_after_at_symbol() -> None:
     assert result[0].replacement == LanguageRange.at(18, 0, 18, 1)
 
 
+def test_completion_never_suggests_retired_annotations() -> None:
+    result = _complete_line("@")
+
+    labels = {item.label for item in result}
+    assert "@wire" not in labels
+    assert "@server" not in labels
+
+
 def test_completion_suggests_local_domains_and_declarations() -> None:
     domains = _complete_line("import domain ")
     declarations = _complete_line("from ")
