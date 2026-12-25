@@ -228,3 +228,26 @@ class BrowserGovernanceFinding:
 class BrowserGovernanceResult:
     workspace_revision: int
     findings: tuple[BrowserGovernanceFinding, ...]
+
+
+@dataclass(frozen=True)
+class BrowserExplainFieldResolution:
+    field: str
+    values: dict[str, Any]
+    provenance: dict[str, str]
+
+
+@dataclass(frozen=True)
+class BrowserExplainTarget:
+    target: str
+    fields: tuple[BrowserExplainFieldResolution, ...]
+
+
+@dataclass(frozen=True)
+class BrowserExplainResult:
+    workspace_revision: int
+    domain: str
+    declaration: str
+    version: int
+    semantic_signature: str
+    targets: tuple[BrowserExplainTarget, ...]
