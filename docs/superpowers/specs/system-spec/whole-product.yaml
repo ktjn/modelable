@@ -534,10 +534,10 @@ subject_bindings:
       cli/src/modelable/lsp/server.py: 444f50a573c3bd43cad6772e1b2036247d0d842e95baf8fadb8a95e2e7c2121b
   browser-compiler-api:
     version: "1.0"
-    revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
+    revision: 5d3030b5778d59456e1b2c0d086a054e0153dcbd
     artifacts:
-      cli/src/modelable/browser/api.py: bbc76e017ad9843fd08d5c42f3ccb98380d92fbf9f2b196f107ab70d80dcc52d
-      cli/src/modelable/browser/dispatch.py: 42b0cb1d242797f91b1870a6caf83cb953c5e267b658ca0dad59f94c4bdda030
+      cli/src/modelable/browser/api.py: 5c414ddf2f9486f8551ea19fddcc3e4691164a49e4a198dd22693a32d791177e
+      cli/src/modelable/browser/dispatch.py: 85058412d4151834058e798086d5a92008a9d2dc8558dc77397981ca61e2c065
   playground-workspace:
     version: "1.0"
     revision: 4441aacda418a082f024aa23d224522c0f4015b0
