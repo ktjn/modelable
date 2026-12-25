@@ -386,4 +386,5 @@ not replace Modelable's source definitions or compiler validation.
 | `event-sink` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
 
 - `constraints` are enforced only on schema targets (`json-schema`, `openapi`) and rejected explicitly at admission on other targets.
+- Capability requirements are attributed per declaration, not per workspace: admission names the model, projection, or semantic type that requires a capability the target lacks, and a requirement carried by one declaration does not gate a target for the rest of the workspace.
 - ClickHouse `MergeTree()` DDL defaults to `ORDER BY tuple();` unless customized via overlay or migration.

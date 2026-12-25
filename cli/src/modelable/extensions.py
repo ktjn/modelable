@@ -396,7 +396,21 @@ def _validate_provenance_source(source: str | None) -> None:
 
 
 def required_capabilities(mdl: MdlFile) -> tuple[str, ...]:
-    """Return standard capabilities required by the normalized model."""
+    """Return standard capabilities required by any declaration in the normalized model."""
+    union: set[str] = set()
+    for capabilities in required_capabilities_by_declaration(mdl).values():
+        union.update(capabilities)
+    return tuple(sorted(union))
+
+
+def required_capabilities_by_declaration(mdl: MdlFile) -> dict[str, tuple[str, ...]]:
+    """Return standard capabilities required by each declaration, keyed by reference.
+
+    Attributing a requirement to the declaration that carries it keeps one
+    declaration's field types and constraints from gating targets for every
+    other declaration in the workspace.
+    """
+    by_declaration: dict[str, tuple[str, ...]] = {}
     required: set[str] = set()
 
     def visit(
@@ -440,15 +454,22 @@ def required_capabilities(mdl: MdlFile) -> tuple[str, ...]:
         if field is not None and field.constraints:
             required.add("constraints")
 
+    def collect(ref: str) -> None:
+        # Union rather than assign: two declarations sharing a reference must
+        # not let the later one drop the earlier one's requirements.
+        by_declaration[ref] = tuple(sorted(set(by_declaration.get(ref, ())) | required))
+        required.clear()
+
     for domain in mdl.domains:
-        for model_versions in domain.models.values():
+        for model_name, model_versions in domain.models.items():
             for model_version in model_versions:
                 required.add("records")
                 if sum(field.is_key for field in model_version.fields) > 1:
                     required.add("composite-keys")
                 for model_field in model_version.fields:
                     visit(model_field.type, model_field, current_domain=domain.name)
-        for projection_versions in domain.projections.values():
+                collect(f"{domain.name}.{model_name}@{model_version.version}")
+        for projection_name, projection_versions in domain.projections.items():
             for projection_version in projection_versions:
                 required.add("records")
                 for projection_field in projection_version.fields:
@@ -457,11 +478,13 @@ def required_capabilities(mdl: MdlFile) -> tuple[str, ...]:
                     )
                     if field_type is not None:
                         visit(field_type, projection_field, current_domain=domain.name)
+                collect(f"{domain.name}.{projection_name}@{projection_version.version}")
         for semantic_type in domain.semantic_types:
             required.add("semantic-types")
             visit(semantic_type.underlying, current_domain=domain.name)
+            collect(f"{domain.name}.{semantic_type.name}")
 
-    return tuple(sorted(required))
+    return by_declaration
 
 
 def validate_extension_capabilities(descriptor: ExtensionDescriptor, mdl: MdlFile) -> None:
@@ -473,12 +496,19 @@ def validate_extension_capabilities(descriptor: ExtensionDescriptor, mdl: MdlFil
             if len(unknown) == 1
             else f"descriptor advertises unknown capabilities: {', '.join(unknown)}"
         )
-    missing = sorted(set(required_capabilities(mdl)) - set(descriptor.capabilities))
-    if missing:
+    supported = set(descriptor.capabilities)
+    unmet: dict[str, list[str]] = {}
+    for ref, capabilities in required_capabilities_by_declaration(mdl).items():
+        for capability in sorted(set(capabilities) - supported):
+            unmet.setdefault(capability, []).append(ref)
+    if unmet:
+        missing = sorted(unmet)
         raise ExtensionDescriptorError(
-            f"target '{descriptor.id}' does not support required capability '{missing[0]}'"
+            f"target '{descriptor.id}' does not support required capability '{missing[0]}', "
+            f"required by {', '.join(unmet[missing[0]])}"
             if len(missing) == 1
-            else f"target '{descriptor.id}' does not support required capabilities: {', '.join(missing)}"
+            else f"target '{descriptor.id}' does not support required capabilities: "
+            + "; ".join(f"{capability} (required by {', '.join(unmet[capability])})" for capability in missing)
         )
 
 
