@@ -8,6 +8,7 @@ from modelable.commands.common import console
 from modelable.migration_manifest import build_migration_manifest, write_migration_manifest
 from modelable.operations.compilation import CompilationError
 from modelable.operations.file_transaction import FileTransactionError, LockContentionError
+from modelable.refactor.plan_migration import preview_migration
 from modelable.registry.ids import RegistryIdLockContentionError
 
 
@@ -23,11 +24,16 @@ def register_migrate_commands(cli_group: click.Group) -> None:
     help="Capture a 2.3.0 migration manifest under .modelable/migration/ ahead of a 3.0 upgrade.",
 )
 @click.option(
+    "--preview",
+    "preview",
+    is_flag=True,
+    help="Discover and preview every projection-source-block and overlay conversion available today. Writes nothing.",
+)
+@click.option(
     "--target",
     "targets",
     multiple=True,
-    required=True,
-    help="Target to capture artifact/representation fingerprints for (repeatable).",
+    help="Target to capture artifact/representation fingerprints for (repeatable). Required for --prepare.",
 )
 @click.option(
     "--registry-ids",
@@ -67,6 +73,7 @@ def register_migrate_commands(cli_group: click.Group) -> None:
 def migrate(
     source: Path,
     prepare: bool,
+    preview: bool,
     targets: tuple[str, ...],
     registry_ids_path: Path | None,
     enum_numbers_path: Path | None,
@@ -76,13 +83,38 @@ def migrate(
 ) -> None:
     """Prepare, preview or apply a 2.x -> 3.0 migration.
 
-    Only ``--prepare`` is implemented today; ``--preview``/``--apply`` land with
-    the 3.0 mapping and compiler tracks.
+    ``--apply`` is not implemented yet; binding an explicit per-difference
+    review/acceptance decision and an all-or-nothing rollback across every
+    written file land with a later slice.
     """
-    if not prepare:
-        raise click.ClickException(
-            "modelable migrate requires --prepare; --preview and --apply are not implemented yet."
+    if preview:
+        workspace_root = source if source.is_dir() else source.parent
+        result = preview_migration(workspace_root.resolve())
+        for entry in result.projection_conversions:
+            identity = f"{entry.domain}.{entry.projection}@{entry.version}"
+            if entry.ready:
+                console.print(f"[green]READY[/green] {identity}")
+                console.print(entry.diff_text or "", markup=False)
+            else:
+                console.print(f"[yellow]BLOCKED[/yellow] {identity}: {entry.error}")
+        for overlay_entry in result.overlay_conversions:
+            if overlay_entry.ready:
+                console.print(f"[green]READY[/green] overlay for target '{overlay_entry.target}'")
+                console.print(overlay_entry.mdl_diff_text or "", markup=False)
+                console.print(overlay_entry.config_diff_text or "", markup=False)
+            else:
+                console.print(
+                    f"[yellow]BLOCKED[/yellow] overlay for target '{overlay_entry.target}': {overlay_entry.error}"
+                )
+        console.print(
+            f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; "
+            "no files written (--apply is not implemented yet)"
         )
+        return
+    if not prepare:
+        raise click.ClickException("modelable migrate requires --prepare or --preview; --apply is not implemented yet.")
+    if not targets:
+        raise click.ClickException("modelable migrate --prepare requires at least one --target.")
     try:
         manifest = build_migration_manifest(
             source,

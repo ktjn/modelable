@@ -49,6 +49,27 @@ def _domain_name(node: Tree[Any]) -> str | None:
     return str(token).strip('"')
 
 
+def discover_projection_source_blocks(sources_by_path: dict[Path, str]) -> list[tuple[str, str, int]]:
+    """List every `(domain, projection, version)` with a legacy block source
+    form, across every source file -- the discovery step migration tooling
+    (M06) needs before converting each one individually."""
+    found: list[tuple[str, str, int]] = []
+    for text in sources_by_path.values():
+        tree = parse_text(text)
+        for domain_node in tree.find_data("domain_decl"):
+            domain_name = _domain_name(domain_node)
+            if domain_name is None:
+                continue
+            for proj_node in domain_node.find_data("projection_decl"):
+                tokens = [c for c in proj_node.children if isinstance(c, Token)]
+                if len(tokens) < 2:
+                    continue
+                has_block = any(isinstance(c, Tree) and c.data == "projection_source_block" for c in proj_node.children)
+                if has_block:
+                    found.append((domain_name, str(tokens[0]), int(tokens[1])))
+    return found
+
+
 def find_projection_source_block(
     sources_by_path: dict[Path, str],
     domain_name: str,

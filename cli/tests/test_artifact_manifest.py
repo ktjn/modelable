@@ -253,3 +253,43 @@ def test_cli_migrate_without_prepare_is_rejected(tmp_path: Path) -> None:
 
     assert result.exit_code != 0
     assert "--prepare" in result.output
+
+
+def test_cli_migrate_preview_reports_a_ready_block_source_conversion_without_writing(tmp_path: Path) -> None:
+    source = tmp_path / "orders.mdl"
+    source.write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+  }
+  projection OrderWithBlock @ 1
+  {
+    from orders.Order @ 1 as o
+  }
+  {
+    orderId <- o.orderId
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    original_bytes = source.read_bytes()
+
+    result = CliRunner().invoke(cli, ["migrate", str(source), "--preview"])
+
+    assert result.exit_code == 0, result.output
+    assert "READY" in result.output
+    assert "orders.OrderWithBlock@1" in result.output
+    assert "1 ready, 0 blocked" in result.output
+    assert source.read_bytes() == original_bytes
+
+
+def test_cli_migrate_preview_does_not_require_a_target(tmp_path: Path) -> None:
+    source = _write_order_workspace(tmp_path)
+
+    result = CliRunner().invoke(cli, ["migrate", str(source), "--preview"])
+
+    assert result.exit_code == 0, result.output
+    assert "0 ready, 0 blocked" in result.output
