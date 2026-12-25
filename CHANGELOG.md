@@ -10,6 +10,14 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+### Fixed
+
+## [2.3.1] - 2026-12-25
+
+### Added
+
+### Changed
+
 - Target capability requirements are now attributed per declaration instead of per workspace. `required_capabilities_by_declaration` returns the capabilities each model, projection, or semantic type requires on its own, and `required_capabilities` is its union, so the existing function and the `capabilities` command are unchanged. Admission now names the offending declaration — `target 'modelable.target.typescript' does not support required capability 'constraints', required by logs.LogRecord@1` — and a requirement carried by one declaration no longer gates a target for the rest of the workspace. Reported by a consumer workspace in which a single `constraint { min: 0 }` added on one model (the remedy C09's own diagnostic prescribes) blocked every language target for four unrelated domains. Admission remains fail-closed: the compile still fails rather than silently omitting the declaration from generated output, so C09's suggested remedy is still unusable for a field emitted to a target without the `constraints` capability — narrowing the blast radius and naming the declaration is the whole of this change.
 - A diagnostic message repeated at many locations now prints its text once, followed by the remaining locations and their count (`(+35 more at: ...)`), instead of once per occurrence. A workspace with 36 inline `@wire(...)` annotations reported the identical non-blocking `MIGRATE` notice 36 times, burying every other diagnostic. No location is dropped. Applies to warnings from any command that loads a workspace, not just `validate`; errors are unaffected.
 
