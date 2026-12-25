@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=./schema.json
+# Fourth slice of the Modelable 3.0 migration track (M04), bound after
+# M03. Bound to the requester-approved D3/D5/D7 direction in
+# ../modelable-3.0-design.md. Delivers the seeding half of the row
+# ("Seed C12 message-field assignments from verified 2.x output...
+# Compare enum allocations independently against
+# registry/enum_numbers.py lock inputs"): a workspace that has already
+# shipped Protobuf/enum artifacts under the plain positional fallback
+# (no lock file yet) and adopts the T21/C12 allocator for the first
+# time would otherwise silently get fresh SHA256-hash-derived numbers
+# unrelated to the positions already baked into deployed consumers --
+# a wire-breaking change with no compiler-level warning. This slice
+# closes that specific gap.
+#
+# Confirmed, not reimplemented: "Check registry/resolver.py verifies
+# original pins and follows explicit migration links" already holds
+# (cli/tests/test_registry_offline.py::
+# test_resolve_declaration_with_migration_links_rejects_unlinked_unknown_reference,
+# ::test_resolve_declaration_with_migration_links_still_resolves_unmigrated_references_directly,
+# ::test_resolve_declaration_with_version_pinned_rejects_a_mismatched_hash
+# -- all pre-existing, C11-era coverage). "Keep migration.py lineage
+# distinct from source conversion" already holds by construction:
+# migration.py's `modelable.migration/v1` external-lineage-document
+# format, registry/identity_links.py's append-only identity-link
+# record (C11), and refactor/*'s source-text converters (M01, M02)
+# are three already-separate modules with non-overlapping concerns.
+#
+# Honest, unresolved gap, not implemented: "Transfer reservations...
+# to mappings without inferring semantic uniqueness" for inline
+# `reserved protobuf {}` evidence. ProtobufFieldAllocation.reservations
+# requires paired (name, number) tuples, but inline reservations give
+# independent name-only or number-only evidence (`numbers: [...]`,
+# `names: [...]` are separate, unpaired lists per the IR -- standard
+# Protobuf `reserved` semantics). Transferring unpaired evidence into
+# a paired persisted schema needs either a schema extension or an
+# invented pairing convention, neither of which exists; not undertaken
+# here.
+system: {id: modelable-3.0-m04-slice, version: "0.1", status: draft}
+capabilities:
+  - id: number-ledger-bootstrap-seeding
+    version: "0.1"
+    status: specified
+    description: >-
+      Bootstraps the Protobuf field-number and enum-number lock files
+      from each declaration's current positional fallback numbering
+      (the same numbering `emitters/protobuf.py` already produces
+      when no lock-file allocation exists), so a workspace adopting
+      `--protobuf-numbers`/`--enum-numbers` for the first time after
+      already shipping artifacts gets allocations that confirm the
+      already-shipped numbers instead of silently reassigning new,
+      unrelated ones. Only declarations with no existing lock entry
+      are touched.
+    preconditions: ["a workspace whose Protobuf/enum artifacts have only ever been emitted via the positional fallback (no lock file yet)"]
+    postconditions:
+      - Emitting with the seeded lock file produces byte-identical Protobuf/enum output to emitting with no lock file at all, for every currently-declared field and enum member.
+      - A subsequent real allocation call against the seeded lock file preserves every seeded number exactly; only a genuinely new field/member gets a freshly allocated number.
+      - An already-allocated declaration's existing lock entry is never touched or resynced.
+    invariants:
+      - Seeding is a one-time bootstrap only; it never overwrites an existing allocation.
+      - Seeded numbers are computed identically to the existing positional fallback (`enumerate(..., start=1)` over the latest declared version's own field/member order), introducing no new numbering rule.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.refactor.seed_number_ledgers.seed_protobuf_numbers / seed_enum_numbers"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: number-ledger-bootstrap-seeding-unit
+    version: "0.1"
+    status: specified
+    description: M04 migration-track slice (seeding half only), bound after M03.
+    provides: [number-ledger-bootstrap-seeding]
+    source_paths:
+      - cli/src/modelable/refactor/seed_number_ledgers.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_seed_number_ledgers.py
+      - cli/tests/test_emit_protobuf.py
+      - cli/tests/test_emit_protobuf_enum_numbers.py
+    formal_assessment:
+      applies: false
+      rationale: "A pure, idempotent read-then-write-dict computation over already-loaded IR, verified by re-emitting and comparing bytes; no new I/O, concurrency, or persisted-state mutation beyond the already-assessed lock-file read/write in registry/protobuf_numbers.py and registry/enum_numbers.py."
+requirements:
+  - id: MOD-30-M04-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: number-ledger-bootstrap-seeding
+    category: functional
+    criteria:
+      - "Seeding a workspace with no existing lock file produces Protobuf and enum output byte-identical to the unseeded (no lock file) positional fallback."
+      - "A subsequent real allocation against the seeded lock file preserves every seeded field/member number exactly; a newly added field/member after seeding gets a number distinct from every already-seeded number."
+  - id: MOD-30-M04-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: number-ledger-bootstrap-seeding
+    category: contract
+    criteria:
+      - "Seeding never overwrites or touches a declaration that already has a lock entry, whether from a prior seed or a real allocation."
+  - id: MOD-30-M04-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m04-slice
+    category: functional
+    criteria:
+      - "Honest, unresolved gap, not implemented: transferring inline `reserved protobuf {}` evidence into the persisted lock file's `reservations` is blocked by a schema mismatch -- inline reservations provide independent, unpaired name-only or number-only evidence, while the lock file's `reservations` field requires paired (name, number) tuples. Resolving this needs either a schema extension or an invented pairing convention, neither of which exists."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, serialization, performance, scalability, resilience, security and observability verification categories apply to a pure, idempotent dict-seeding computation; add requirements and evidence for any that do."
+risks:
+  - id: m04-unpaired-reservation-evidence-gap
+    target: modelable-3.0-m04-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04-03]
+  - id: m04-verification-category-gap
+    target: modelable-3.0-m04-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04-03]
+    waives: verification-category
+    expires: verification
+evidence: []
