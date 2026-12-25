@@ -8,11 +8,31 @@ from rich.console import Console
 from rich.markup import escape
 
 from modelable.compiler.workspace import load_workspace
-from modelable.diagnostics.model import render_diagnostic
+from modelable.diagnostics.model import Diagnostic, render_diagnostic, render_diagnostic_location
 from modelable.parser.ir import ParseError, VersionPinned
 from modelable.registry.sources import SourceAdapter
 
 console = Console()
+
+
+def _group_repeated_diagnostics(
+    diagnostics: list[Diagnostic],
+) -> list[tuple[Diagnostic, list[str]]]:
+    """Collapse diagnostics repeating one message, keeping the extra locations.
+
+    A workspace-wide migration notice otherwise prints its full text once per
+    annotation and buries every other diagnostic.
+    """
+    first: list[Diagnostic] = []
+    repeats: dict[tuple[str, str], list[str]] = {}
+    for diagnostic in diagnostics:
+        key = (diagnostic.code, diagnostic.message)
+        if key in repeats:
+            repeats[key].append(render_diagnostic_location(diagnostic))
+        else:
+            repeats[key] = []
+            first.append(diagnostic)
+    return [(diagnostic, repeats[(diagnostic.code, diagnostic.message)]) for diagnostic in first]
 
 
 def load_workspace_or_exit(
@@ -34,17 +54,21 @@ def load_workspace_or_exit(
         output.print("[yellow]No .mdl files found.[/yellow]")
         sys.exit(0)
     except ParseError as exc:
-        output.print(f"[red]ERROR[/red] {escape(render_diagnostic(exc.diagnostic(path=str(path))))}")
+        output.print(f"[red]ERROR[/red] {escape(render_diagnostic(exc.diagnostic(path=str(path))))}", emoji=False)
         sys.exit(1)
 
     if workspace.errors:
         for diagnostic in workspace.errors:
-            output.print(f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}", soft_wrap=True)
+            output.print(f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}", soft_wrap=True, emoji=False)
         sys.exit(1)
 
     if not quiet:
-        for diagnostic in workspace.warnings:
-            output.print(f"[yellow]WARNING[/yellow] {escape(render_diagnostic(diagnostic))}", soft_wrap=True)
+        for diagnostic, extra_locations in _group_repeated_diagnostics(workspace.warnings):
+            message = f"[yellow]WARNING[/yellow] {escape(render_diagnostic(diagnostic))}"
+            if extra_locations:
+                locations = ", ".join(escape(location) for location in extra_locations)
+                message += f" (+{len(extra_locations)} more at: {locations})"
+            output.print(message, soft_wrap=True, emoji=False)
 
     return workspace
 

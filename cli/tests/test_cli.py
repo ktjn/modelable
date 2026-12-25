@@ -49,7 +49,7 @@ def test_compile_renders_parse_failure_as_rich_error_line(tmp_path, monkeypatch)
     )
 
     assert result.exit_code == 1
-    fake_console.print.assert_called_once_with(expected)
+    fake_console.print.assert_called_once_with(expected, emoji=False)
 
 
 def test_compile_passes_overlay_path_to_compilation_request(tmp_path, monkeypatch):
@@ -1402,3 +1402,62 @@ domain customer {
 
     assert result.exit_code == 0
     assert "[generate]" in result.output
+
+
+def test_validate_prints_diagnostic_location_without_emoji_substitution(tmp_path):
+    """A diagnostic location whose line number reads as a Rich emoji shortcode
+    (`workspace.mdl:100:5` contains `:100:`, which Rich renders as an emoji)
+    must print verbatim. `rich.markup.escape` neutralizes `[...]` markup but
+    not emoji codes, so the location was corrupted -- and on a cp1252 console
+    the substituted character raises UnicodeEncodeError and aborts `validate`.
+    Needs a relative path: an absolute Windows path's `C:` colon pairs with the
+    next colon and shields the line number from Rich's emoji pattern."""
+    runner = CliRunner()
+    padding = "\n" * 95
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        Path("workspace.mdl").write_text(
+            f"""{padding}domain customer {{
+  owner: "test-team"
+  entity Customer @ 1 (additive) {{
+    @key customerId: uuid
+    @wire(json: "number") amount: int
+  }}
+}}
+""",
+            encoding="utf-8",
+        )
+        result = runner.invoke(cli, ["validate", "workspace.mdl"])
+
+    assert result.exit_code == 0
+    assert "workspace.mdl:100:5:" in result.output
+    assert "\U0001f4af" not in result.output
+
+
+def test_validate_collapses_repeated_warnings_into_one_line_with_a_count(tmp_path):
+    """One migration warning repeated per annotation buries the rest of the
+    output (a real workspace reports it 36 times). Identical messages collapse
+    to a single line that keeps every location."""
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path):
+        Path("workspace.mdl").write_text(
+            """
+domain customer {
+  owner: "test-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+    @wire(json: "number") amount: int
+    @wire(json: "number") discount: int
+    @wire(json: "number") refund: int
+  }
+}
+""",
+            encoding="utf-8",
+        )
+        result = runner.invoke(cli, ["validate", "workspace.mdl"])
+
+    assert result.exit_code == 0
+    warning_lines = [line for line in result.output.splitlines() if "MIGRATE" in line]
+    assert len(warning_lines) == 1
+    assert "+2 more" in warning_lines[0]
+    assert "workspace.mdl:7:5" in warning_lines[0]
+    assert "workspace.mdl:8:5" in warning_lines[0]
