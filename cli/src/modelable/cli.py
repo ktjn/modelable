@@ -11,6 +11,7 @@ from modelable.commands.consequence import register_consequence_commands
 from modelable.commands.create import register_create_commands
 from modelable.commands.diff import register_diff_commands
 from modelable.commands.doctor import register_doctor_commands
+from modelable.commands.explain import register_explain_commands
 from modelable.commands.extension import register_extension_commands
 from modelable.commands.extract_enum import register_extract_enum_commands
 from modelable.commands.graph import register_graph_commands
@@ -57,6 +58,7 @@ register_plan_commands(cli)
 register_query_commands(cli)
 register_lsp_commands(cli)
 register_migrate_commands(cli)
+register_explain_commands(cli)
 register_codegen_commands(cli)
 register_scenario_commands(cli)
 register_registry_commands(cli)

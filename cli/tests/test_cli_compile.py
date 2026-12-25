@@ -614,3 +614,59 @@ domain customer {
 
     assert result.exit_code == 0, result.output
     assert list(out.rglob("*.json"))
+
+
+def test_cli_explain_reports_semantics_and_target_mapping(tmp_path: Path) -> None:
+    (tmp_path / "customer.mdl").write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+    legalName: string
+  }
+  mapping PublicApi for customer.Customer @ 1 {
+    json {
+      legalName as "legal_name"
+    }
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(cli, ["explain", "customer.Customer@1", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "Semantic" in result.output
+    assert "target=json" in result.output
+    assert "legal_name" in result.output
+
+
+def test_cli_explain_narrows_to_one_target(tmp_path: Path) -> None:
+    (tmp_path / "customer.mdl").write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+    legalName: string
+  }
+  mapping PublicApi for customer.Customer @ 1 {
+    json {
+      legalName as "legal_name"
+    }
+    sql-postgres {
+      as "customers"
+    }
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(cli, ["explain", "customer.Customer@1", str(tmp_path), "--target", "json"])
+
+    assert result.exit_code == 0, result.output
+    assert "target=json" in result.output
+    assert "target=sql-postgres" not in result.output
