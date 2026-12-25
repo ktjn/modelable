@@ -3131,3 +3131,61 @@ domain orders {
 
     assert wire.get("json") is not None
     assert wire["json"].encoding == "string"
+
+
+def test_emit_rust_field_json_hint_preserves_declaration_field_case(tmp_path):
+    """A field-level `@wire(json: ...)` hint must not drop the declaration-level
+    `@wire(json.fieldCase: ...)`. The declaration and field wire maps were merged
+    per target rather than per attribute, so any field carrying its own `json`
+    hint replaced the declaration's whole `json` hint, losing `field_case` and
+    emitting a camelCase `#[serde(rename = ...)]` against the declared casing."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain tracing {
+  owner: "test-team"
+  @wire(json.fieldCase: "snake_case")
+  entity Span @ 1 (additive) {
+    @key spanId: string
+    @wire(json: "number") startTimeUnixNano: int
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_rust(workspace, tmp_path / "out")
+
+    content = next(a for a in artifacts if a.ref == "tracing.Span@1").content
+    assert '#[serde(rename = "startTimeUnixNano")]' not in content
+    assert '#[serde(rename = "spanId")]' not in content
+
+
+def test_emit_rust_projection_field_json_hint_preserves_declaration_field_case(tmp_path):
+    """Same per-attribute merge requirement on the projection emit path, which
+    keeps its own declaration/field wire merge."""
+    (tmp_path / "model.mdl").write_text(
+        """
+domain tracing {
+  owner: "test-team"
+  entity Span @ 1 (additive) {
+    @key spanId: string
+    startTimeUnixNano: int
+  }
+
+  @wire(json.fieldCase: "snake_case")
+  projection SpanRow @ 1
+    from tracing.Span @ 1 as s
+  {
+    spanId <- s.spanId
+    @wire(json: "number") startTimeUnixNano <- s.startTimeUnixNano
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    workspace = load_workspace(tmp_path)
+    artifacts = emit_rust(workspace, tmp_path / "out")
+
+    content = next(a for a in artifacts if a.ref == "tracing.SpanRow@1").content
+    assert '#[serde(rename = "startTimeUnixNano")]' not in content
+    assert '#[serde(rename = "spanId")]' not in content

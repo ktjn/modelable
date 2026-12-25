@@ -1383,7 +1383,7 @@ def _emit_projection(
         serde_attrs = _serde_attrs_for_field(
             wire, field_shape, clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing
         )
-        merged_json_wire = {**version.wire_targets(), **wire}
+        merged_json_wire = _merge_declaration_wire(version.wire_targets(), wire)
         json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire)
         if storage_gated and json_name_attrs and getattr(merged_json_wire.get("json"), "field_case", None) is None:
             default_cased_fields.append(field.name)
@@ -1777,6 +1777,25 @@ def _temporal_kinds_in(shape: TypeShape) -> set[str]:
     if shape.kind == "primitive" and shape.ref in {"timestamp", "date", "time", "duration"}:
         return {shape.ref}
     return _collection_temporal_kinds(shape)
+
+
+def _merge_declaration_wire(
+    declaration_wire: dict[str, WireTargetHint] | None,
+    field_wire: dict[str, WireTargetHint],
+) -> dict[str, WireTargetHint]:
+    """Let a field's wire hint inherit declaration-level options it cannot restate.
+
+    `field_case` is accepted only on a model or projection declaration, so a
+    plain per-target overlay lets any field carrying its own hint for that
+    target drop the declared casing and fall back to the MDL spelling.
+    """
+    declared_wire = declaration_wire or {}
+    merged = {**declared_wire, **field_wire}
+    for target, declared in declared_wire.items():
+        hint = merged[target]
+        if hint is not declared and hint.field_case is None and declared.field_case is not None:
+            merged[target] = hint.model_copy(update={"field_case": declared.field_case})
+    return merged
 
 
 def _serde_json_name_attrs(field_name: str, wire: dict[str, WireTargetHint]) -> list[str]:
@@ -2618,7 +2637,10 @@ def _field_specs_from_model_fields(
         )
         is_optional = shape.optional or shape.nullable
         serde_attrs = _serde_attrs_for_field(wire, shape, clickhouse=suppress_skip_serializing)
-        serde_attrs = [*_serde_json_name_attrs(field.name, {**(declaration_wire or {}), **wire}), *serde_attrs]
+        serde_attrs = [
+            *_serde_json_name_attrs(field.name, _merge_declaration_wire(declaration_wire, wire)),
+            *serde_attrs,
+        ]
         # Optional arrays use Vec<T> + #[serde(default)] — Option<Vec<T>> forces unwrap before iteration.
         if is_optional and shape.kind == "array":
             is_optional = False
