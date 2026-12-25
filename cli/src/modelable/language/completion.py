@@ -32,6 +32,7 @@ _KEYWORDS = (
     "event",
     "value",
     "projection",
+    "mapping",
     "from",
     "join",
     "as",

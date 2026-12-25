@@ -100,6 +100,12 @@ def test_completion_suggests_annotations_after_at_symbol() -> None:
     assert result[0].replacement == LanguageRange.at(18, 0, 18, 1)
 
 
+def test_completion_suggests_the_mapping_keyword() -> None:
+    result = complete(parsed_language_workspace(), URI, LanguagePosition(0, 0))
+
+    assert "mapping" in [item.label for item in result]
+
+
 def test_completion_never_suggests_retired_annotations() -> None:
     result = _complete_line("@")
 
