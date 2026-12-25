@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=./schema.json
+# Thirteenth implemented slice of the Modelable 3.0 migration/
+# authoring track (M10), bound after M09. Bound to the requester-
+# approved D1/D8 direction in ../modelable-3.0-design.md. Delivers
+# the one piece of the row that was a real, confirmed bug and did not
+# need new infrastructure: `language/completion.py`'s `_ANNOTATIONS`
+# list still suggested `@wire` and `@server`, both retired in
+# Modelable 3.0 (C01's own `MIGRATE` diagnostics already flag both).
+#
+# Confirmed, not reimplemented: "Reject stale edits" during rename
+# already holds generically (`test_rename_edits_carry_expected_version_and_hash`
+# in cli/tests/test_language_rename.py -- every generated
+# `LanguageTextEdit` already carries `expected_version`/`expected_hash`,
+# rejected on apply if the document changed). "Check ... definitions
+# point to the right version" already holds generically
+# (`test_definition_on_versioned_ref_type_jumps_to_that_version` in
+# cli/tests/test_language_definition.py).
+#
+# Honest, unresolved gap, not implemented: "Rename a mapped field
+# across files" -- `language/rename.py` has zero awareness of
+# `mapping` declarations (confirmed by grep: no occurrence of
+# `mapping`/`MappingDecl`/`MappingFieldOption` anywhere in the file).
+# Renaming a model field today does not update any `mapping`
+# declaration's `field_path` or `as` reference to that field's old
+# name, silently leaving a stale reference behind. Fixing this needs
+# new per-file mapping-block scanning logic mirroring
+# `_add_projection_field_renames`'s existing alias-tracking pattern --
+# a nontrivial new code path, not a one-line fix, and not undertaken
+# here without more extensive testing than this slice's scope allows.
+system: {id: modelable-3.0-m10-slice, version: "0.1", status: draft}
+capabilities:
+  - id: completion-excludes-retired-syntax
+    version: "0.1"
+    status: specified
+    description: >-
+      `language/completion.py`'s annotation completion list no longer
+      suggests `@wire` or `@server`, both retired in Modelable 3.0.
+    preconditions: ["a workspace document with the cursor positioned after '@'"]
+    postconditions:
+      - Neither @wire nor @server ever appears among the suggested annotation completions.
+      - Every still-valid annotation (@key, @pii, @classification, @deprecated, @owner) continues to be suggested unchanged.
+    invariants:
+      - The completion list contains only constructs with implemented 3.0 behavior; a retired construct is never offered even though the parser still accepts it for migration/conversion.
+    failure_modes: []
+    interface:
+      operation: "Python API: modelable.language.completion.complete"
+      idempotent: true
+      auth: caller filesystem permissions; explicit local invocation
+      errors: {}
+components:
+  - id: completion-excludes-retired-syntax-unit
+    version: "0.1"
+    status: specified
+    description: M10 migration/authoring-track slice (completion fix only), bound after M09.
+    provides: [completion-excludes-retired-syntax]
+    source_paths:
+      - cli/src/modelable/language/completion.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_language_completion.py
+      - cli/tests/test_lsp_completion.py
+      - cli/tests/test_lsp_rename.py
+      - cli/tests/test_lsp_definition.py
+      - cli/tests/test_lsp_integration.py
+    formal_assessment:
+      applies: false
+      rationale: "Removes two string literals from a static completion-suggestion tuple; no I/O, concurrency, or state change."
+requirements:
+  - id: MOD-30-M10-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: completion-excludes-retired-syntax
+    category: functional
+    criteria:
+      - "Completing after '@' never suggests @wire or @server; every other previously-suggested annotation is unaffected."
+  - id: MOD-30-M10-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m10-slice
+    category: functional
+    criteria:
+      - "Confirmed, not reimplemented: rename edits already carry expected_version/expected_hash and are rejected on apply if the document changed since computation."
+      - "Confirmed, not reimplemented: definition resolution on a versioned reference already jumps to that exact version, not merely the latest."
+      - "Honest, unresolved gap, not implemented: renaming a model field does not propagate into any mapping declaration's field_path/as reference to that field's old name; language/rename.py has no mapping awareness at all. Fixing this needs new per-file mapping-block scanning logic, not undertaken here."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a static-list edit; add requirements and evidence for any that do."
+risks:
+  - id: m10-mapping-rename-propagation-gap
+    target: modelable-3.0-m10-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M10-02]
+  - id: m10-verification-category-gap
+    target: modelable-3.0-m10-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M10-02]
+    waives: verification-category
+    expires: verification
+evidence: []
