@@ -99,3 +99,59 @@ def test_release_version_mismatch_fails() -> None:
             python_version="3.14.0",
             build_timestamp="2026-05-31T12:00:00Z",
         )
+
+
+def test_stale_wheel_from_a_different_version_is_rejected(tmp_path: Path) -> None:
+    """A wheel left behind from a prior build (e.g. prepare_dist_directory's cleanup
+    skipped or raced) must not be silently recorded into a manifest declaring a
+    different package_version (Q03: inconsistent package versions)."""
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "modelable-0.1.0-py3-none-any.whl").write_bytes(b"stale-wheel-bytes")
+    (dist / "modelable-0.2.0.tar.gz").write_bytes(b"sdist-bytes")
+
+    with pytest.raises(ValueError, match=r"wheel .* does not match package version 0\.2\.0"):
+        build_release_manifest(
+            dist_dir=dist,
+            commit_sha="abc1234",
+            git_tag="v0.2.0",
+            package_version="0.2.0",
+            python_version="3.14.0",
+            build_timestamp="2026-05-31T12:00:00Z",
+        )
+
+
+def test_stale_sdist_from_a_different_version_is_rejected(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "modelable-0.2.0-py3-none-any.whl").write_bytes(b"wheel-bytes")
+    (dist / "modelable-0.1.0.tar.gz").write_bytes(b"stale-sdist-bytes")
+
+    with pytest.raises(ValueError, match=r"sdist .* does not match package version 0\.2\.0"):
+        build_release_manifest(
+            dist_dir=dist,
+            commit_sha="abc1234",
+            git_tag="v0.2.0",
+            package_version="0.2.0",
+            python_version="3.14.0",
+            build_timestamp="2026-05-31T12:00:00Z",
+        )
+
+
+def test_stale_vsix_from_a_different_extension_version_is_rejected(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "modelable-0.2.0-py3-none-any.whl").write_bytes(b"wheel-bytes")
+    (dist / "modelable-0.2.0.tar.gz").write_bytes(b"sdist-bytes")
+    (dist / "modelable-vscode-0.1.0.vsix").write_bytes(b"stale-vsix-bytes")
+
+    with pytest.raises(ValueError, match=r"vsix .* does not match extension version 0\.2\.0"):
+        build_release_manifest(
+            dist_dir=dist,
+            commit_sha="abc1234",
+            git_tag="v0.2.0",
+            package_version="0.2.0",
+            python_version="3.14.0",
+            build_timestamp="2026-05-31T12:00:00Z",
+            extension_version="0.2.0",
+        )

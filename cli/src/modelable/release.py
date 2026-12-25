@@ -24,6 +24,21 @@ def _artifact_kind(path: Path) -> str | None:
     return None
 
 
+def _wheel_version(filename: str) -> str | None:
+    parts = filename.removesuffix(".whl").split("-")
+    return parts[1] if len(parts) > 1 else None
+
+
+def _sdist_version(filename: str) -> str | None:
+    parts = filename.removesuffix(".tar.gz").split("-")
+    return parts[1] if len(parts) > 1 else None
+
+
+def _vsix_version(filename: str) -> str | None:
+    parts = filename.removesuffix(".vsix").split("-")
+    return parts[2] if len(parts) > 2 else None
+
+
 def build_release_manifest(
     *,
     dist_dir: Path,
@@ -65,6 +80,13 @@ def build_release_manifest(
         raise ValueError(f"no sdist artifact found in {dist_dir}")
     if extension_version is not None and vsix is None:
         raise ValueError(f"no VS Code extension artifact found in {dist_dir}")
+
+    if _wheel_version(wheel["filename"]) != package_version:
+        raise ValueError(f"wheel {wheel['filename']!r} does not match package version {package_version}")
+    if _sdist_version(sdist["filename"]) != package_version:
+        raise ValueError(f"sdist {sdist['filename']!r} does not match package version {package_version}")
+    if vsix is not None and extension_version is not None and _vsix_version(vsix["filename"]) != extension_version:
+        raise ValueError(f"vsix {vsix['filename']!r} does not match extension version {extension_version}")
 
     manifest = {
         "package_name": "modelable",
