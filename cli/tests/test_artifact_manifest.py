@@ -293,3 +293,32 @@ def test_cli_migrate_preview_does_not_require_a_target(tmp_path: Path) -> None:
 
     assert result.exit_code == 0, result.output
     assert "0 ready, 0 blocked" in result.output
+
+
+def test_cli_migrate_preview_defaults_source_to_the_current_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "orders.mdl").write_text(
+        """
+domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key orderId: uuid
+  }
+  projection OrderWithBlock @ 1
+  {
+    from orders.Order @ 1 as o
+  }
+  {
+    orderId <- o.orderId
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["migrate", "--preview"])
+
+    assert result.exit_code == 0, result.output
+    assert "1 ready, 0 blocked" in result.output

@@ -40,7 +40,7 @@ def register_compile_commands(cli_group: click.Group) -> None:
 
 
 @click.command()
-@click.argument("source", type=click.Path(exists=True, path_type=Path))
+@click.argument("source", default=".", type=click.Path(exists=True, path_type=Path))
 @click.option(
     "--target",
     required=True,

@@ -572,3 +572,45 @@ def test_cli_and_browser_compile_apply_the_same_overlay_resolution(tmp_path: Pat
     assert "warehouse_stock" in cli_output
     assert "qty_on_hand" in cli_output
     assert cli_output == browser_output
+
+
+def test_cli_compile_defaults_source_to_the_current_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "customer.mdl").write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    out = tmp_path / "dist"
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["compile", "--target", "json-schema", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    assert list(out.rglob("*.json"))
+
+
+def test_cli_compile_still_accepts_an_explicit_source_path(tmp_path: Path) -> None:
+    mdl = tmp_path / "customer.mdl"
+    mdl.write_text(
+        """
+domain customer {
+  owner: "customer-team"
+  entity Customer @ 1 (additive) {
+    @key customerId: uuid
+  }
+}
+""".strip(),
+        encoding="utf-8",
+    )
+    out = tmp_path / "dist"
+
+    result = CliRunner().invoke(cli, ["compile", str(mdl), "--target", "json-schema", "--out", str(out)])
+
+    assert result.exit_code == 0, result.output
+    assert list(out.rglob("*.json"))

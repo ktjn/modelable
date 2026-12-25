@@ -17,7 +17,7 @@ def register_migrate_commands(cli_group: click.Group) -> None:
 
 
 @click.command("migrate")
-@click.argument("source", type=click.Path(exists=True, path_type=Path))
+@click.argument("source", default=".", type=click.Path(exists=True, path_type=Path))
 @click.option(
     "--prepare",
     is_flag=True,
