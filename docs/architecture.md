@@ -577,8 +577,12 @@ consumer and workspace replaces the elapsed-cycle requirement.
 1. Keep 2.x semantics and output stable. Ship located diagnostics in 2.3.0.
    Run `modelable migrate --prepare` on 2.3.0 for each workspace before upgrading.
 2. Convert inline hints and TOML overlays to independent MDL mappings.
-   Compare each migration with its matching 2.3.0 baseline. Block missing
-   or stale evidence. Record individual decisions on intentional differences.
+   `modelable migrate --preview` discovers every available conversion;
+   `--apply --accept <key>` writes the ones whose difference was reviewed.
+   Compare each migration with its matching 2.3.0 baseline using
+   `modelable migrate --compare`. Block missing or stale evidence. Record
+   individual decisions on intentional differences; an acceptance key is bound
+   to its exact comparison and is invalidated by any drift.
 3. Verify every consumer against a local 3.0 build, including recovery.
    Require complete evidence before retiring obsolete syntax from normal
    compilation. Keep legacy source reading confined to migration.
