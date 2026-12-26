@@ -189,15 +189,13 @@ Ordered by what they block.
    convert and are verified semantically inert with every wire-bearing target's
    representation preserved.
 
-   Still blocked, and likely the larger share of Observable's 52 annotations:
+   A declaration-level `@wire(json.fieldCase: ...)` also converts now
+   (T06a/T07a/T08a), expanding to one explicit per-field `as`.
 
-   - a declaration-level `@wire(json.fieldCase: ...)` is refused, pending two
-     target defects it names — `json-schema` ignores a declaration-level
-     `fieldCase` altogether, and `typescript`/`csharp` do not consume a
-     mapping's per-field `as` for property names;
-   - any annotation that also carries a non-`json` target (`rust.type`,
-     `clickhouse`, `protobuf`) is refused, since those have no mapping
-     representation vocabulary yet.
+   Still blocked: any annotation that also carries a non-`json` target
+   (`rust.type`, `clickhouse`, `protobuf`) is refused, since those have no
+   mapping representation vocabulary yet. Observable's `rust.type` overrides
+   fall here.
 
    Count Observable's annotations by form before estimating step 3: run
    `modelable migrate . --preview` and record the ready/blocked split with each

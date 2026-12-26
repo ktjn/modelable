@@ -322,10 +322,17 @@ def _emit_model(
     )
     # A mapping's `using` option (C06/C07, T07) takes priority over the
     # legacy `@wire(json: ...)` encoding hint and the global legacy-numeric
-    # flag for a wide integer or decimal field's string-vs-number choice.
+    # flag for a wide integer or decimal field's string-vs-number choice, and
+    # its explicit per-field `as` (T07a) names the property outright, winning
+    # over a declaration-level `@wire(json.fieldCase: ...)` convention.
     effective_options = (
         explain_target_mapping(mdl, domain.name, model_name, version.version, "json") if mdl is not None else {}
     )
+    mapped_names = {
+        name: options["name"]
+        for name, (options, origin) in effective_options.items()
+        if options.get("name") is not None and origin.get("name") != "built-in"
+    }
 
     body_lines: list[str] = []
     body_lines.append(f"export interface {interface_name} {{")
@@ -337,7 +344,7 @@ def _emit_model(
             and field.type.name not in named_types
         ):
             warnings.append(missing_metadata(f"{domain.name}.{model_name}.{field.name}"))
-        field_name = _apply_case(field.name, field_case) if field_case else field.name
+        field_name = mapped_names.get(field.name, _apply_case(field.name, field_case) if field_case else field.name)
         using = effective_options.get(field.name, ({}, {}))[0].get("using")
         field_ts = _type_to_ts(
             field.type,

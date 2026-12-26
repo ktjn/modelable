@@ -12,6 +12,7 @@ from modelable.emitters._schema_mapping import (
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import type_loss, validation_failed
 from modelable.emitters.json_schema_plan import emit_json_schema_plan
+from modelable.emitters.naming import apply_case_style
 from modelable.governance.por import build_por_reference
 from modelable.parser.ir import (
     DomainDef,
@@ -91,9 +92,20 @@ def _emit_model_version(
     # property key, so a renamed field's property and its entry in
     # `required` always agree -- never the field's own source name once a
     # mapping overrides it.
+    # A declaration-level `@wire(json.fieldCase: ...)` applies underneath it:
+    # this target used to ignore that hint entirely, emitting the source name
+    # where TypeScript, C# and rust emitted the cased one, so one field's
+    # serialized name disagreed across targets for the same declaration (T06a).
     resolved_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
+    declaration_json_wire = version.wire_targets().get("json")
+    field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     effective_names = {
-        field_name: options.get("name", field_name) for field_name, (options, _origin) in resolved_options.items()
+        field_name: (
+            options["name"]
+            if options.get("name") is not None and origin.get("name") != "built-in"
+            else (apply_case_style(field_name, field_case) if field_case else field_name)
+        )
+        for field_name, (options, origin) in resolved_options.items()
     }
 
     for field in version.fields:
