@@ -133,7 +133,9 @@ For every PR use [onboarding](../specs/system-spec/README.md) context, impact, p
 
 ### Consumer checks
 
-1. The known-consumer inventory is Scalable and Observable. Record each workspace revision, 2.3.0 manifest in `.modelable/migration/`, local candidate revision and verification commands for both plus every captured workspace. Results are pending.
+Per-consumer execution instructions: [Observable](modelable-3.0-consumer-checks-observable.md). Steps 1-2 are runnable on 2.3.2; step 3 is blocked on `modelable migrate --apply`, on the absent inline `@wire` to `mapping` conversion, and on the absent `next` branch.
+
+1. The known-consumer inventory is Scalable and Observable. Record each workspace revision, 2.3.0 manifest in `.modelable/migration/`, local candidate revision and verification commands for both plus every captured workspace. Observable's steps 1-2 are recorded at revision `593784e9` (manifest captured on 2.3.2, comparison clean, generated output unchanged); its step 3 and all of Scalable are pending.
 2. Preview against the matching manifest. Missing, stale or incomplete evidence requires fresh preparation on 2.3.0. Record each intentional difference, reviewer and decision against the exact comparison. No blanket bypass. Block writes on unresolved differences or failed checks.
 3. Apply the migration, run the consumer's build and tests, and record Q01 recovery and Q02 compatibility results. Require a verified result for every entry before M07. Reopen affected entries on input or candidate changes.
 
