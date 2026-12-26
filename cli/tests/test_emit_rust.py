@@ -9,6 +9,7 @@ from click.testing import CliRunner
 
 import modelable.emitters.rust as rust_emitter
 from modelable.cli import cli
+from modelable.compat.projection_fields import resolve_projection_field_wire
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.rust_plan import emit_rust_projection_plan
@@ -3127,7 +3128,7 @@ domain orders {
     derived = workspace.mdl.domains[0].projections["OrderDerived"][0]
     amount_field = next(f for f in derived.fields if f.name == "amount")
 
-    wire = rust_emitter._resolve_merged_projection_wire(amount_field, derived, workspace.mdl)
+    wire = resolve_projection_field_wire(amount_field, derived, workspace.mdl)
 
     assert wire.get("json") is not None
     assert wire["json"].encoding == "string"

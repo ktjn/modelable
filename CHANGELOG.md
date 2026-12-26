@@ -22,6 +22,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- A direct-mapped projection field now inherits its source field's `@wire` hints in TypeScript. The same value emitted as `number` from its entity and `string` from a projection of it, silently, until the hint was repeated on every projection field — reported by a consumer (#981). `emitters/rust.py` already resolved this through a private chain walk, so the two targets disagreed about one value; that walk is now the shared `compat.projection_fields.resolve_projection_field_wire`, used by both, and the private duplicate is gone. A projection field's own hint still overrides its source's, and inheritance reaches through a chained projection.
+
+- The Rust integer-narrowing diagnostic now offers declaring the sized type directly as its first remedy. For a field whose real domain *is* the unsigned type — a `u64` nanosecond timestamp — neither "add a constraint" nor "choose a differently-signed `rust.type`" described the right fix, which cost a consumer two rounds of migration work (#981).
+
 - `json-schema` now honours a declaration-level `@wire(json.fieldCase: ...)`. It ignored the hint entirely, emitting a field's source name where TypeScript, C# and rust all emit the cased one, so one field's serialized name disagreed across targets for the same declaration.
 
 - `typescript` and `csharp` now resolve a property name through a mapping's explicit per-field `as`. They consumed a mapping's `using` but not its `as`, so an explicit rename was silently ignored on those targets while `json-schema`, `sql` and `rust` honoured it. All three targets now resolve one order: explicit `as`, then the declaration convention, then the source name.

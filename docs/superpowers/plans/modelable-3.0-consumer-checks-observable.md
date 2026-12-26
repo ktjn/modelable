@@ -92,6 +92,21 @@ wrong file. Record the discrepancy; see [Known limitations](#known-limitations).
 **Commit the manifest.** It is the only admissible baseline; a lost manifest
 means re-preparing on 2.3.2 before step 2 can run.
 
+**`--prepare` cannot read a tree the installed compiler rejects.** It loads and
+validates the workspace like any other command, so a validation-tightening
+upgrade makes the pre-upgrade tree uncapturable: `--prepare` exits non-zero with
+the same error `validate` reports. Verified directly against a workspace whose
+`@wire(rust.type: "u64")` on an unsized `int` is legal on 2.2.0 and rejected by
+C09 today. Two consequences:
+
+- Capture the baseline **while the old compiler is still installed**. There is
+  no way to reconstruct it afterwards from the same source tree.
+- Tooling that compares two git revisions with one compiler breaks across such
+  an upgrade: the base tree no longer loads. To compare across a compiler
+  upgrade, run each revision under the compiler it was written for and compare
+  the generated artifacts, rather than loading both revisions under the new
+  compiler.
+
 Expect `MIGRATE` warnings for each inline `@wire(...)`, each inline
 `generate {}` block and each `reserved protobuf {}` block. They are
 non-blocking and expected — from 2.3.1 a repeated message prints once with its
