@@ -125,7 +125,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.mdl",
-          "match": "\\b(string|int|float|bool|date|time|timestamp|uuid|duration|binary|json|u8|u16|u32|u64|u128|i8|i16|i32|i64|i128|decimal|enum|array|map|ref|object)\\b"
+          "match": "\\b(string|int|float|bool|date|time|timestamp|uuid|duration|binary|json|document|u8|u16|u32|u64|u128|i8|i16|i32|i64|i128|decimal|enum|array|map|ref|object)\\b"
         }
       ]
     },

@@ -8,6 +8,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `document` is accepted as a value type, the Modelable 3.0 spelling of `json`. Both keywords declare the same JSON value domain, so every generated artifact, canonical signature and compatibility result is byte-identical across the two spellings — respelling a field is lexical, never a type change. `render_mdl` reproduces whichever keyword was written, in field, semantic-type, `array<>`, `map<>`, `object {}` and `union<>` positions, so existing 2.x source is never rewritten. A `json`-typed declaration now reports a located `MIGRATE` warning naming `document`; neither keyword reserves the identifier, so a field named `document` or `json` still parses.
+
 ### Changed
 
 ### Fixed

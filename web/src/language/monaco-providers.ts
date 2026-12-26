@@ -142,6 +142,7 @@ export function registerModelableProviders(
       'duration',
       'binary',
       'json',
+      'document',
       'u8',
       'u16',
       'u32',
