@@ -475,9 +475,9 @@ evidence:
 subject_bindings:
   direct-compilation:
     version: '1.0'
-    revision: 36a516b69768bafdd0af971241e58852c86b3332
+    revision: 7d3c3553f6383dca9956b74ec69b853ac2ad9a19
     artifacts: &compilation-source
-      cli/src/modelable/operations/compilation.py: f4ede2f96524d5b0c9f7d4339c3540e602bac4c8684e2f316d9fa244223de708
+      cli/src/modelable/operations/compilation.py: b6f31eed2fa56ac28d93b9f37cddffc71c084e30f9c7ba21e78aece3222a5e5a
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
       cli/src/modelable/operations/compilation_audit.py: b85a6e5460ba07ca2bf560f00eb76939a11c851e59057d49bd60669b64d5cc51
   preview-compilation:
