@@ -10,6 +10,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- A target that does not support `constraints` no longer refuses the model at admission. `extensions.ADVISORY_CAPABILITIES` marks `constraints` as the one capability whose absence leaves the emitted declaration correct — only the annotation is dropped — and every other capability still blocks, since a missing structural shape would corrupt the output. The drop is reported per declaration as a new `EMIT008` warning naming the target, the declaration and the constraint-carrying fields, so the loss stays visible rather than silent, which is what the admission gate was protecting against.
+
+  This closes a deadlock reported by a consumer in 2.3.0: C09 rejects an `int` field's `@wire(rust.type: "u64")` override unless an explicit `constraint { min, max }` proves losslessness, but adding that constraint then made the declaration unemittable to `rust` and `typescript`, so the rule's own prescribed remedy could not be applied to the target it was protecting. A field declared `int constraint { min: 0 }` with `@wire(rust.type: "u64")` now compiles to every target: Rust emits `u64`, JSON Schema emits `"minimum": 0`, TypeScript compiles with `EMIT008`. The C09 diagnostic is unchanged because its suggested remedy now works.
+
 ### Fixed
 
 ## [2.3.1] - 2026-12-25

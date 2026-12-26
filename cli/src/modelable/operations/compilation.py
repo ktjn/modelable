@@ -27,6 +27,7 @@ from modelable.emitters.targets import (
 )
 from modelable.extensions import (
     ExtensionDescriptorError,
+    advisory_capability_losses,
     validate_extension_admission,
 )
 from modelable.operations.compilation_audit import (
@@ -1502,6 +1503,7 @@ def _run_compilation(
     try:
         target_descriptor = get_codegen_target(request.target).extension_descriptor()
         validate_extension_admission(target_descriptor, emit_workspace.mdl, plan_version=PLAN_V1_SCHEMA)
+        capability_losses = advisory_capability_losses(target_descriptor, emit_workspace.mdl)
     except ExtensionDescriptorError as exc:
         raise CompilationError(str(exc)) from exc
 
@@ -1556,6 +1558,7 @@ def _run_compilation(
     registry.push(built_registry_path)
 
     events = [CompilationEvent("ok", f"wrote {request.registry_path}")]
+    events.extend(CompilationEvent("warning", loss) for loss in capability_losses)
     written_paths = [request.registry_ids_path, request.enum_numbers_path]
     if request.target in ("protobuf", "grpc"):
         written_paths.append(request.protobuf_numbers_path)

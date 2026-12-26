@@ -12,6 +12,7 @@ from typing import Any, Literal
 from urllib.parse import parse_qsl, urlsplit
 
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+from modelable.emitters.diagnostics import constraints_not_represented
 from modelable.parser.ir import (
     ArrayType,
     EnumProjectionDecl,
@@ -43,6 +44,11 @@ STANDARD_CAPABILITIES = frozenset(
         "compatibility",
     }
 )
+
+# Capabilities a target may lack without being refused the model: the declaration
+# still emits correctly, only the annotation is dropped. Every other capability
+# describes a structural shape whose absence would corrupt the generated output.
+ADVISORY_CAPABILITIES = frozenset({"constraints"})
 
 
 def modelable_version() -> str:
@@ -410,8 +416,21 @@ def required_capabilities_by_declaration(mdl: MdlFile) -> dict[str, tuple[str, .
     declaration's field types and constraints from gating targets for every
     other declaration in the workspace.
     """
+    return _declaration_requirements(mdl)[0]
+
+
+def constrained_fields_by_declaration(mdl: MdlFile) -> dict[str, tuple[str, ...]]:
+    """Return the constraint-carrying field names of each declaration, keyed by reference."""
+    return _declaration_requirements(mdl)[1]
+
+
+def _declaration_requirements(
+    mdl: MdlFile,
+) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
     by_declaration: dict[str, tuple[str, ...]] = {}
+    constrained_by_declaration: dict[str, tuple[str, ...]] = {}
     required: set[str] = set()
+    constrained: set[str] = set()
 
     def visit(
         field_type: FieldType,
@@ -453,12 +472,16 @@ def required_capabilities_by_declaration(mdl: MdlFile) -> dict[str, tuple[str, .
                 visit(variant.type, field, current_domain=current_domain)
         if field is not None and field.constraints:
             required.add("constraints")
+            constrained.add(field.name)
 
     def collect(ref: str) -> None:
         # Union rather than assign: two declarations sharing a reference must
         # not let the later one drop the earlier one's requirements.
         by_declaration[ref] = tuple(sorted(set(by_declaration.get(ref, ())) | required))
+        if constrained:
+            constrained_by_declaration[ref] = tuple(sorted(set(constrained_by_declaration.get(ref, ())) | constrained))
         required.clear()
+        constrained.clear()
 
     for domain in mdl.domains:
         for model_name, model_versions in domain.models.items():
@@ -484,7 +507,22 @@ def required_capabilities_by_declaration(mdl: MdlFile) -> dict[str, tuple[str, .
             visit(semantic_type.underlying, current_domain=domain.name)
             collect(f"{domain.name}.{semantic_type.name}")
 
-    return by_declaration
+    return by_declaration, constrained_by_declaration
+
+
+def advisory_capability_losses(descriptor: ExtensionDescriptor, mdl: MdlFile) -> tuple[str, ...]:
+    """Report each declaration whose constraints the target will not represent.
+
+    Admission accepts these (see ``ADVISORY_CAPABILITIES``), so the loss has to
+    be visible some other way or it becomes the silent drop the gate was
+    protecting against.
+    """
+    if "constraints" in descriptor.capabilities:
+        return ()
+    return tuple(
+        constraints_not_represented(descriptor.id, ref, list(fields))
+        for ref, fields in sorted(constrained_fields_by_declaration(mdl).items())
+    )
 
 
 def validate_extension_capabilities(descriptor: ExtensionDescriptor, mdl: MdlFile) -> None:
@@ -496,7 +534,7 @@ def validate_extension_capabilities(descriptor: ExtensionDescriptor, mdl: MdlFil
             if len(unknown) == 1
             else f"descriptor advertises unknown capabilities: {', '.join(unknown)}"
         )
-    supported = set(descriptor.capabilities)
+    supported = set(descriptor.capabilities) | ADVISORY_CAPABILITIES
     unmet: dict[str, list[str]] = {}
     for ref, capabilities in required_capabilities_by_declaration(mdl).items():
         for capability in sorted(set(capabilities) - supported):

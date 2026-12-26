@@ -316,6 +316,7 @@ Emitter diagnostics are warnings unless the artifact cannot be generated correct
 | `EMIT005` | Deferred or unavailable target requested |
 | `EMIT006` | Rust enum member collision: distinct canonical members generate the same identifier |
 | `EMIT007` | Storage-bound Rust projection has no explicit `@wire(json.fieldCase: ...)` override, so the wire name may not match the physical column casing |
+| `EMIT008` | Target does not represent value constraints: the declaration compiles but its `constraint { ... }` metadata is dropped from this target's output |
 
 ## 12. Open Decisions
 
@@ -385,6 +386,6 @@ not replace Modelable's source definitions or compiler validation.
 | `registry` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
 | `event-sink` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
 
-- `constraints` are enforced only on schema targets (`json-schema`, `openapi`) and rejected explicitly at admission on other targets.
+- `constraints` are enforced only on schema targets (`json-schema`, `openapi`). Other targets drop them and report `EMIT008` per declaration; admission is not refused, because a dropped constraint leaves the emitted declaration correct, unlike a missing structural capability. `ADVISORY_CAPABILITIES` in `extensions.py` is the authoritative list.
 - Capability requirements are attributed per declaration, not per workspace: admission names the model, projection, or semantic type that requires a capability the target lacks, and a requirement carried by one declaration does not gate a target for the rest of the workspace.
 - ClickHouse `MergeTree()` DDL defaults to `ORDER BY tuple();` unless customized via overlay or migration.

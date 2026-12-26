@@ -7,6 +7,7 @@ from modelable.extensions import (
     PROTOCOL,
     ExtensionDescriptor,
     ExtensionDescriptorError,
+    advisory_capability_losses,
     required_capabilities,
     required_capabilities_by_declaration,
     validate_extension_admission,
@@ -223,7 +224,7 @@ def test_capability_rejection_names_the_declaration_requiring_the_capability() -
         domain logs {
           entity LogRecord @ 1 (additive) {
             @key logId: uuid
-            timestampUnixNano: int constraint { min: 0 }
+            payload: map<string, string>
           }
 
           entity Severity @ 1 (additive) {
@@ -238,3 +239,66 @@ def test_capability_rejection_names_the_declaration_requiring_the_capability() -
         validate_extension_capabilities(_descriptor("records"), mdl)
 
     assert "logs.Severity@1" not in str(excinfo.value)
+
+
+def test_missing_constraints_capability_is_advisory_not_fatal() -> None:
+    """A constraint is metadata a language target drops, not a structural shape it
+    cannot emit, so it must not block admission. Structural capabilities still do."""
+    mdl = parse_text_to_ir(
+        """
+        domain logs {
+          entity LogRecord @ 1 (additive) {
+            @key logId: uuid
+            timestampUnixNano: int constraint { min: 0 }
+          }
+        }
+        """
+    )
+
+    validate_extension_capabilities(_descriptor("records"), mdl)
+
+
+def test_dropped_constraints_are_reported_as_an_emit_warning() -> None:
+    """Dropping a constraint silently is what the admission gate existed to prevent,
+    so the loss has to surface as a warning naming the declaration and the field."""
+    mdl = parse_text_to_ir(
+        """
+        domain logs {
+          entity LogRecord @ 1 (additive) {
+            @key logId: uuid
+            timestampUnixNano: int constraint { min: 0 }
+          }
+
+          entity Severity @ 1 (additive) {
+            @key severityId: uuid
+            label: string
+          }
+        }
+        """
+    )
+
+    losses = advisory_capability_losses(_descriptor("records"), mdl)
+
+    assert len(losses) == 1
+    assert "EMIT008" in losses[0]
+    assert "logs.LogRecord@1" in losses[0]
+    assert "timestampUnixNano" in losses[0]
+    assert "logs.Severity@1" not in losses[0]
+    assert not advisory_capability_losses(_descriptor("records", "constraints"), mdl)
+
+
+def test_structural_capabilities_still_block_admission() -> None:
+    """The advisory carve-out is scoped to constraints only."""
+    mdl = parse_text_to_ir(
+        """
+        domain orders {
+          entity Order @ 1 (additive) {
+            @key id: uuid
+            method: union<kind> { card: Card, bank: Bank }
+          }
+        }
+        """
+    )
+
+    with pytest.raises(ExtensionDescriptorError, match="unions"):
+        validate_extension_capabilities(_descriptor("records"), mdl)

@@ -43,3 +43,14 @@ def storage_bound_field_case_default(target: str, owner: str, fields: list[str])
         'name; add @wire(json.fieldCase: "snake_case") to the projection (or source model) '
         "if the physical schema uses snake_case columns",
     )
+
+
+def constraints_not_represented(target: str, declaration: str, fields: list[str]) -> str:
+    quoted = ", ".join(f"'{field}'" for field in fields)
+    return emit_warning(
+        "EMIT008",
+        f"{target} does not represent value constraints: {declaration} field(s) {quoted} "
+        "declare a constraint that is dropped from this target's output; the declared "
+        "domain is still enforced by schema targets (json-schema, openapi) and by any "
+        "narrower representation chosen for this target",
+    )
