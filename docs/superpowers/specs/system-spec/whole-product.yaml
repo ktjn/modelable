@@ -526,7 +526,7 @@ subject_bindings:
     version: "1.0"
     revision: 0bcd08104926e29de00a480359ca166ef0a2fb58
     artifacts:
-      cli/src/modelable/commands/compile.py: 1633c6b3e622f49baead94dc2d1c0b2dd4bc096318804a92d187cbd67c3670f7
+      cli/src/modelable/commands/compile.py: 30bda0d89ae8d35bc64240aa2f511d65d8d36de2cbbb4cc29742497cc828117d
   desktop-language-services:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
