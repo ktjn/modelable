@@ -91,16 +91,21 @@ def _emit_model_version(
     # property key, so a renamed field's property and its entry in
     # `required` always agree -- never the field's own source name once a
     # mapping overrides it.
+    resolved_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
     effective_names = {
-        field_name: options.get("name", field_name)
-        for field_name, (options, _origin) in explain_target_mapping(
-            mdl, domain.name, model_name, version.version, "json"
-        ).items()
+        field_name: options.get("name", field_name) for field_name, (options, _origin) in resolved_options.items()
     }
 
     for field in version.fields:
         effective_name = effective_names.get(field.name, field.name)
-        prop = _field_to_json_schema(field, field.type, defs=defs, path=[effective_name], mdl=mdl)
+        prop = _field_to_json_schema(
+            field,
+            field.type,
+            defs=defs,
+            path=[effective_name],
+            mdl=mdl,
+            effective_using=resolved_options.get(field.name, ({}, {}))[0].get("using"),
+        )
         default_value = _field_default(field)
         if default_value is not None:
             prop["default"] = default_value

@@ -2,10 +2,11 @@
 workspace today (Modelable 3.0 migration plan M06, D6/D8 -- preview half
 only).
 
-Orchestrates M01's `convert_projection_source` and M02's
-`convert_overlay` across the whole workspace: every projection declared
-with the legacy `{ from ... }` block source form, and every `[[target]]`
-entry in `modelable.toml` with a configured overlay. Writes nothing --
+Orchestrates M01's `convert_projection_source`, M02's `convert_overlay`
+and M02a's `convert_wire` across the whole workspace: every projection
+declared with the legacy `{ from ... }` block source form, every
+`[[target]]` entry in `modelable.toml` with a configured overlay, and every
+declaration carrying an inline `@wire(json: ...)` hint. Writes nothing --
 each entry reports either a ready diff (the underlying converter already
 verified byte-identical output) or the exact reason it is blocked.
 
@@ -29,6 +30,12 @@ from modelable.config import ModelableConfig, load_config
 from modelable.refactor._projection_source_block import discover_projection_source_blocks
 from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
 from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
+from modelable.refactor.convert_wire import (
+    WIRE_CONTRACT_TARGETS,
+    ConvertWireError,
+    convert_wire,
+    discover_wire_annotations,
+)
 
 _OVERLAY_TARGET_KEY = re.compile(r"^targets\.(?P<target>.+)\.overlay$")
 
@@ -59,21 +66,35 @@ class OverlayConversionPreview:
 
 
 @dataclass(frozen=True)
+class WireConversionPreview:
+    domain: str
+    declaration: str
+    version: int
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
 class MigrationPreview:
     projection_conversions: tuple[ProjectionConversionPreview, ...]
     overlay_conversions: tuple[OverlayConversionPreview, ...]
+    wire_conversions: tuple[WireConversionPreview, ...] = ()
+
+    @property
+    def _entries(self) -> tuple[ProjectionConversionPreview | OverlayConversionPreview | WireConversionPreview, ...]:
+        return (*self.projection_conversions, *self.overlay_conversions, *self.wire_conversions)
 
     @property
     def ready_count(self) -> int:
-        return sum(1 for entry in self.projection_conversions if entry.ready) + sum(
-            1 for entry in self.overlay_conversions if entry.ready
-        )
+        return sum(1 for entry in self._entries if entry.ready)
 
     @property
     def blocked_count(self) -> int:
-        return sum(1 for entry in self.projection_conversions if not entry.ready) + sum(
-            1 for entry in self.overlay_conversions if not entry.ready
-        )
+        return sum(1 for entry in self._entries if not entry.ready)
 
 
 def _configured_overlay_targets(config: ModelableConfig) -> list[str]:
@@ -114,4 +135,12 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
         except ConvertOverlayError as exc:
             overlay_previews.append(OverlayConversionPreview(target, None, None, str(exc)))
 
-    return MigrationPreview(tuple(projection_previews), tuple(overlay_previews))
+    wire_previews: list[WireConversionPreview] = []
+    for domain, declaration, version in discover_wire_annotations(sources_by_path):
+        try:
+            wire_result = convert_wire(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
+            wire_previews.append(WireConversionPreview(domain, declaration, version, wire_result.diff_text, None))
+        except ConvertWireError as exc:
+            wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
+
+    return MigrationPreview(tuple(projection_previews), tuple(overlay_previews), tuple(wire_previews))

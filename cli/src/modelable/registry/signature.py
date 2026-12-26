@@ -2,7 +2,14 @@ from __future__ import annotations
 
 import hashlib
 
-from modelable.parser.ir import EnumProjectionDecl, MdlFile, ModelVersion, ProjectionVersion, SemanticTypeDecl
+from modelable.parser.ir import (
+    AnnWire,
+    EnumProjectionDecl,
+    MdlFile,
+    ModelVersion,
+    ProjectionVersion,
+    SemanticTypeDecl,
+)
 
 
 def compute_version_signature(domain_name: str, model_name: str, version: ModelVersion | ProjectionVersion) -> str:
@@ -57,10 +64,10 @@ def compute_semantic_only_signature(
         raise LookupError(f"unknown domain {domain_name!r}")
     for version in domain.models.get(name, ()):
         if version.version == version_number:
-            return compute_version_signature(domain_name, name, version)
+            return compute_version_signature(domain_name, name, _without_wire_annotations(version))
     for projection_version in domain.projections.get(name, ()):
         if projection_version.version == version_number:
-            return compute_version_signature(domain_name, name, projection_version)
+            return compute_version_signature(domain_name, name, _without_wire_annotations(projection_version))
     for declaration in domain.semantic_types:
         if declaration.name == name and declaration.version == version_number:
             return compute_semantic_signature(domain_name, declaration)
@@ -68,6 +75,33 @@ def compute_semantic_only_signature(
         if enum_projection.name == name and enum_projection.version == version_number:
             return compute_enum_projection_signature(domain_name, enum_projection)
     raise LookupError(f"unknown declaration {domain_name}.{name}@{version_number}")
+
+
+def _without_wire_annotations[VersionT: (ModelVersion, ProjectionVersion)](version: VersionT) -> VersionT:
+    """Drop every `@wire` annotation, declaration-level and per-field (D5).
+
+    A wire annotation is pure representation, so it must not reach a
+    representation-free signature. `semantic_mdl` (C05) only protects a field's
+    *type* from 2.x `@wire(json: "number")` lowering; the annotation itself is
+    still carried, and `render_signature_model_version` renders it. Without this
+    the semantic-only signature changes when a representation option merely
+    moves from an inline `@wire` into an equivalent `mapping` -- exactly the
+    migration D1/D2 prescribe, which is semantically inert by construction.
+
+    The legacy :func:`compute_version_signature` is deliberately left alone: its
+    outputs are already published and pinned.
+    """
+    return version.model_copy(
+        update={
+            "annotations": [item for item in version.annotations if not isinstance(item, AnnWire)],
+            "fields": [
+                field.model_copy(
+                    update={"annotations": [item for item in field.annotations if not isinstance(item, AnnWire)]}
+                )
+                for field in version.fields
+            ],
+        }
+    )
 
 
 def _sorted_model_version(version: ModelVersion) -> ModelVersion:

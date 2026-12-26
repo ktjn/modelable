@@ -15,6 +15,7 @@ Scalable needs the same run, recorded separately.
 | 1 · Capture baseline manifest | `modelable migrate --prepare` | yes | complete |
 | 2 · Compare against the manifest | library only, no CLI | yes, via Python | complete, clean |
 | 3 · Apply and verify against a 3.0 build | `--apply` not implemented | **no** | not run |
+| 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | not run |
 
 Steps 1 and 2 are executable today and produce the evidence M07 requires. Step 3
 cannot start: see [Blockers](#blockers).
@@ -162,15 +163,27 @@ Ordered by what they block.
    file are deferred to a later slice. The command rejects `--apply` outright.
    Blocks step 3 entirely.
 
-2. **No inline `@wire(...)` → `mapping` conversion exists.** `--preview`
-   discovers only projection source-block and TOML overlay conversions. Run
-   against Observable it reports `0 ready, 0 blocked` and writes nothing: the
-   workspace has neither of those two forms, and its actual migration — 52
-   inline `@wire` annotations — is not something preview can see. The
-   `@wire(json: ...)` → mapping `as`/`using` conversion depends on the
-   `document` primitive type, deferred from C03, C05, C09 and M02. Those 52
-   annotations therefore have no automated migration path, and `--preview`
-   output is not evidence that a workspace is migration-free.
+2. **Inline `@wire(json: ...)` → `mapping` conversion now exists, partially.**
+   `--preview` discovers every declaration carrying an inline `json` wire hint
+   (M02a) and previews each conversion, so `0 ready, 0 blocked` is no longer a
+   blind spot. A field's `@wire(json: "<encoding>")` and `@wire(json.case: ...)`
+   convert and are verified semantically inert with every wire-bearing target's
+   representation preserved.
+
+   Still blocked, and likely the larger share of Observable's 52 annotations:
+
+   - a declaration-level `@wire(json.fieldCase: ...)` is refused, pending two
+     target defects it names — `json-schema` ignores a declaration-level
+     `fieldCase` altogether, and `typescript`/`csharp` do not consume a
+     mapping's per-field `as` for property names;
+   - any annotation that also carries a non-`json` target (`rust.type`,
+     `clickhouse`, `protobuf`) is refused, since those have no mapping
+     representation vocabulary yet.
+
+   Count Observable's annotations by form before estimating step 3: run
+   `--preview` and record the ready/blocked split with each blocked reason.
+   The `document` primitive type this was previously said to depend on now
+   exists (C16), and the `as`/`using` conversion turned out not to need it.
 
 3. **No `next` branch.** The release sequence requires 3.0 work on `next` with
    no public prereleases. It does not exist yet, so no pinned local 3.0 build

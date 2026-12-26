@@ -27,7 +27,10 @@ def register_migrate_commands(cli_group: click.Group) -> None:
     "--preview",
     "preview",
     is_flag=True,
-    help="Discover and preview every projection-source-block and overlay conversion available today. Writes nothing.",
+    help=(
+        "Discover and preview every projection-source-block, overlay and inline @wire conversion "
+        "available today. Writes nothing."
+    ),
 )
 @click.option(
     "--target",
@@ -106,6 +109,13 @@ def migrate(
                 console.print(
                     f"[yellow]BLOCKED[/yellow] overlay for target '{overlay_entry.target}': {overlay_entry.error}"
                 )
+        for wire_entry in result.wire_conversions:
+            identity = f"{wire_entry.domain}.{wire_entry.declaration}@{wire_entry.version}"
+            if wire_entry.ready:
+                console.print(f"[green]READY[/green] inline @wire on {identity}")
+                console.print(wire_entry.diff_text or "", markup=False)
+            else:
+                console.print(f"[yellow]BLOCKED[/yellow] inline @wire on {identity}: {wire_entry.error}")
         console.print(
             f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; "
             "no files written (--apply is not implemented yet)"
