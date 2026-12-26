@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
+from modelable.compat.projection_fields import resolve_projection_field_wire
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import missing_metadata
@@ -432,7 +433,9 @@ def _emit_projection(
         ref_names=ref_names,
         named_imports=named_import_names,
         named_enum_imports=named_enum_import_names,
-        wire_by_field={field.name: field.wire_targets().get("json") for field in version.fields},
+        wire_by_field={
+            field.name: resolve_projection_field_wire(field, version, mdl).get("json") for field in version.fields
+        },
         legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
     )
 

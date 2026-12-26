@@ -7,7 +7,10 @@ from dataclasses import field as dc_field
 from pathlib import Path
 from typing import Any, cast
 
-from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+from modelable.compat.projection_fields import (
+    resolve_projection_field_type_and_optionality,
+    resolve_projection_field_wire,
+)
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
@@ -1362,7 +1365,7 @@ def _emit_projection(
             warnings.append(type_loss(f"{domain.name}.{projection_name}.{field.name}"))
             field_specs.append(_FieldSpec(index=index, name=field.name, annotation="String", optional=False))
             continue
-        wire = _resolve_merged_projection_wire(field, version, mdl)
+        wire = resolve_projection_field_wire(field, version, mdl)
         _append_enum_collision_warnings(
             field_shape,
             owner=f"{type_name}.{field.name}",
@@ -1592,7 +1595,7 @@ def _projection_field_is_json_passthrough_to_string(
     )
     if not is_json_value:
         return False
-    wire = _resolve_merged_projection_wire(proj_field, version, mdl)
+    wire = resolve_projection_field_wire(proj_field, version, mdl)
     ch_hint = wire.get("clickhouse")
     return ch_hint is not None and getattr(ch_hint, "encoding", None) == "string"
 
@@ -2946,39 +2949,3 @@ def _resolve_projection_field_nullable(
     if nested_field is None:
         return False
     return _resolve_projection_field_nullable(nested_field, version, mdl, _visiting=_visiting | {key})
-
-
-def _resolve_merged_projection_wire(
-    field: ProjectionField,
-    projection: ProjectionVersion,
-    mdl: MdlFile,
-    *,
-    _visiting: frozenset[tuple[int, str]] = frozenset(),
-) -> dict[str, WireTargetHint]:
-    """Merge wire targets from the source entity field and the projection field.
-
-    Projection-level annotations win; entity-level annotations provide defaults.
-    This ensures e.g. @wire(rust.type: "u64") on an entity timestamp field is
-    inherited by projection fields that map it, without repeating the hint.
-    Recurses through a chained projection source (T11), merging at each hop
-    with the nearer projection's annotations winning, instead of only ever
-    resolving one hop against a model.
-    """
-    if not isinstance(field.mapping, DirectMapping):
-        return field.wire_targets()
-    key = (id(projection), field.name)
-    if key in _visiting:
-        return field.wire_targets()
-    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
-    if resolved is None:
-        return field.wire_targets()
-    version = resolved.version
-    if isinstance(version, ModelVersion):
-        source_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
-        source_wire = source_field.wire_targets() if source_field is not None else {}
-        return {**source_wire, **field.wire_targets()}
-    nested_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
-    if nested_field is None:
-        return field.wire_targets()
-    nested_wire = _resolve_merged_projection_wire(nested_field, version, mdl, _visiting=_visiting | {key})
-    return {**nested_wire, **field.wire_targets()}

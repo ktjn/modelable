@@ -1322,6 +1322,16 @@ def test_unconstrained_int_to_unsigned_rust_type_is_rejected_for_losing_negative
     assert any("u64" in error for error in errors)
 
 
+def test_the_rust_narrowing_diagnostic_offers_declaring_the_sized_type():
+    """Consumer report #981: for a field whose real domain *is* the unsigned
+    type (a u64 nanosecond timestamp), neither "add a constraint" nor "choose a
+    differently-signed rust.type" describes the right fix -- declaring the sized
+    type directly does, and the message now says so first."""
+    errors = _field_wire_errors('@wire(rust.type: "u64") startTimeUnixNano: int')
+
+    assert any("declare the sized type directly (startTimeUnixNano: u64)" in error for error in errors)
+
+
 def test_constrained_nonnegative_int_to_unsigned_rust_type_is_accepted():
     assert _field_wire_errors('@wire(rust.type: "u64") loyaltyPoints?: int constraint { min: 0 }') == []
 

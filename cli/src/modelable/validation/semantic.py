@@ -1350,7 +1350,8 @@ def _validate_rust_integer_representation_losslessness(
             _diag(
                 "SEM",
                 f"{fqn}: field '{label}' maps to Rust {hint.type}, which cannot represent every value in the "
-                f"declared domain [{source_low}, {source_high}] without loss; add a constraint narrowing the "
+                f"declared domain [{source_low}, {source_high}] without loss; declare the sized type directly "
+                f"({label}: {hint.type}) if that is the field's real domain, add a constraint narrowing the "
                 f"field to fit inside {hint.type}'s range [{target_low}, {target_high}], or choose a wider or "
                 "differently-signed rust.type",
                 path,
