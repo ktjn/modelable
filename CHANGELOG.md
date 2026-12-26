@@ -8,6 +8,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `rust` resolves a field's JSON representation through the `mapping` system, closing the gap T11 recorded. A mapping's per-field `using` now selects the wide-integer wire codec (`using: number` drops `#[serde(with = "modelable_json_str")]`) and a per-field `as` names the serialized field outright, winning over a declaration-level `@wire(json.fieldCase: ...)` convention -- the same precedence TypeScript, C#, Python and Go already applied. An explicit `@wire(rust.type: ...)` override still governs the native type. A workspace with no applicable mapping emits exactly as before.
+
 - `document` is accepted as a value type, the Modelable 3.0 spelling of `json`. Both keywords declare the same JSON value domain, so every generated artifact, canonical signature and compatibility result is byte-identical across the two spellings — respelling a field is lexical, never a type change. `render_mdl` reproduces whichever keyword was written, in field, semantic-type, `array<>`, `map<>`, `object {}` and `union<>` positions, so existing 2.x source is never rewritten. A `json`-typed declaration now reports a located `MIGRATE` warning naming `document`; neither keyword reserves the identifier, so a field named `document` or `json` still parses.
 
 ### Changed
