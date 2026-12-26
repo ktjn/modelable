@@ -1,0 +1,39 @@
+{
+  "recorded_date": "2026-12-26",
+  "package": "system-spec-ref",
+  "version": "0.18.0",
+  "index": "https://pypi.org/simple",
+  "pypi_metadata": "https://pypi.org/pypi/system-spec-ref/0.18.0/json",
+  "wheel": {
+    "filename": "system_spec_ref-0.18.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/da/fc/9dc8b34b4cc77c4c5f31149b86976fc9a0c90a7517717e94706837bb9449/system_spec_ref-0.18.0-py3-none-any.whl",
+    "sha256": "9ccbea25b2fe896e16d6c5a1bcaf9e577a43cdd402864cdac9194893b38c387a",
+    "uploaded": "2026-12-26T11:12:26.144746Z"
+  },
+  "installation": {
+    "command": [
+      "uv",
+      "tool",
+      "install",
+      "--index-url",
+      "https://pypi.org/simple",
+      "system-spec-ref==0.18.0"
+    ],
+    "reported_version": "0.18.0"
+  },
+  "export": {
+    "command": [
+      "system-spec",
+      "export",
+      "<fresh-destination>"
+    ],
+    "destination": "tools/system-spec",
+    "files": 121,
+    "all_files_match_wheel_entries": true,
+    "vendor_edits": false
+  },
+  "schema_sha256": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
+  "validator_sha256": "2207f276b675e173ce024d28f8d19d7871088a80d8fc172e7821a280bcc62548",
+  "previous_version": "0.17.5",
+  "previous_receipt": "toolkit-pypi-0.17.5.json"
+}

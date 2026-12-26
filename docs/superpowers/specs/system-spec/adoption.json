@@ -155,6 +155,17 @@
   ],
   "current_toolkit": {
     "distribution": "system-spec-ref",
+    "version": "0.18.0",
+    "receipt": "evidence/toolkit-pypi-0.18.0.json",
+    "schema_sha256": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
+    "validator_sha256": "2207f276b675e173ce024d28f8d19d7871088a80d8fc172e7821a280bcc62548",
+    "migration": "toolkit-upgrade-0.18.0.md",
+    "prior_manifest": "evidence/adoption-before-toolkit-0.18.0.json",
+    "prior_schema": "evidence/schema-before-toolkit-0.18.0.json",
+    "capture_policy": "Specifications validate across all five stage checks under 0.18.0 without metadata migration (schema hash unchanged from 0.17.5; validator hash changed). Source/evidence pins and hashes reflect 1.16.0 Phases 1-6 worktree state, carried forward unchanged from 0.17.5: this upgrade replaced the vendored toolkit only and rebound no specification or source."
+  },
+  "previous_toolkit_0_17_5": {
+    "distribution": "system-spec-ref",
     "version": "0.17.5",
     "receipt": "evidence/toolkit-pypi-0.17.5.json",
     "schema_sha256": "ce3b0aeab5b0127dbc0693e04f3ede10474eff440ead426a4097b2ebcb580b52",
