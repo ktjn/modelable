@@ -165,7 +165,7 @@ uv run python ../.github/scripts/check_mypy_baseline.py --baseline mypy-baseline
 uv run pytest --tb=short
 ```
 
-From the repository root before each commit, verify system-spec 0.17.5 and all three existing gates. Investigate stale source or evidence pins before proceeding.
+From the repository root before each commit, verify system-spec 0.18.0 and all three existing gates. Investigate stale source or evidence pins before proceeding.
 
 ```powershell
 system-spec --version

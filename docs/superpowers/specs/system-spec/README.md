@@ -2,7 +2,7 @@
 
 - Historical intake: 2026-10-31. Product baseline: `0fead2321bdef11c72b2746eb57f3a8b0e327c94` (Modelable 1.15.1).
 - Historical metamodel: system-specification `00188b037797fd37240dab9a0a11c431815e3ac9`; original schema retained as [schema-baseline.json](schema-baseline.json), original hashes/environment in [baseline.json](baseline.json). The manifest describes the original files at Modelable commit `5f48ed00`, not the migrated compilation/schema files.
-- Compilation characterization: Modelable 1.16.0 (`5c82de6f` + Phases 1–6 worktree edits; prior `deb6d668` / 1.15.2 captures retained as historical). Validated with `system-spec-ref==0.17.5`. Current [schema.json](schema.json), pins/hashes in [adoption.json](adoption.json), and [0.17.5 toolkit receipt](evidence/toolkit-pypi-0.17.5.json). Prior captures remain historical.
+- Compilation characterization: Modelable 1.16.0 (`5c82de6f` + Phases 1–6 worktree edits; prior `deb6d668` / 1.15.2 captures retained as historical). Validated with `system-spec-ref==0.18.0`. Current [schema.json](schema.json), pins/hashes in [adoption.json](adoption.json), and [0.18.0 toolkit receipt](evidence/toolkit-pypi-0.18.0.json). Prior captures remain historical.
 - Whole-product Level 3 **readiness record** (not accepted; release stage fails): [whole-product-level3.md](whole-product-level3.md).
 - Whole-product Level 2 **draft** (not accepted): five pinned behaviors with evidence in [evidence/level2](evidence/level2), [decision record](whole-product-level2.md); validates at `verification`.
 - Whole-product Level 1 **draft** (not accepted): [whole-product.yaml](whole-product.yaml), [decision record](whole-product-level1.md).
@@ -103,12 +103,12 @@ Prepared/reviewed by Codex from source and local test output; maintainers own ac
 
 ## Validation and bounded work
 
-Published toolkit onboarding: [toolkit-upgrade-0.17.5.md](toolkit-upgrade-0.17.5.md) (previous: [toolkit-upgrade-0.17.4.md](toolkit-upgrade-0.17.4.md), [toolkit-upgrade-0.5.0.md](toolkit-upgrade-0.5.0.md), [toolkit-upgrade-0.4.0.md](toolkit-upgrade-0.4.0.md)). Use PyPI `system-spec-ref==0.17.5`; its intact offline export is committed at [tools/system-spec](../../../../tools/system-spec/WIRING.md). Follow the exported constitution plus the brownfield track. Existing project specification paths remain authoritative; no duplicate idealized baseline is created.
+Published toolkit onboarding: [toolkit-upgrade-0.18.0.md](toolkit-upgrade-0.18.0.md) (previous: [toolkit-upgrade-0.17.5.md](toolkit-upgrade-0.17.5.md), [toolkit-upgrade-0.17.4.md](toolkit-upgrade-0.17.4.md), [toolkit-upgrade-0.5.0.md](toolkit-upgrade-0.5.0.md), [toolkit-upgrade-0.4.0.md](toolkit-upgrade-0.4.0.md)). Use PyPI `system-spec-ref==0.18.0`; its intact offline export is committed at [tools/system-spec](../../../../tools/system-spec/WIRING.md). Follow the exported constitution plus the brownfield track. Existing project specification paths remain authoritative; no duplicate idealized baseline is created.
 
 Run from the Modelable repository root:
 
 ```powershell
-uv tool install --index-url https://pypi.org/simple system-spec-ref==0.17.5
+uv tool install --index-url https://pypi.org/simple system-spec-ref==0.18.0
 system-spec --version
 system-spec docs/superpowers/specs/system-spec/inventory.yaml --stage inventory --check-artifacts --root .
 system-spec docs/superpowers/specs/system-spec/compilation.yaml --stage verification --check-artifacts --root .
@@ -129,9 +129,9 @@ Offline fallback (Pydantic/PyYAML are already native CLI dependencies):
 uv run --project cli python tools/system-spec/reference-implementation/metamodel.py docs/superpowers/specs/system-spec/compilation.yaml --stage verification --check-artifacts --root .
 ```
 
-- [toolkit-pypi-0.17.5.json](evidence/toolkit-pypi-0.17.5.json) records the published wheel (0.17.4: [receipt](evidence/toolkit-pypi-0.17.4.json); 0.5.0: [receipt](evidence/toolkit-pypi-0.5.0.json)), verified installation/export bytes and current schema/validator hashes. [packaged-toolkit-validation-0.5.0.json](evidence/packaged-toolkit-validation-0.5.0.json) records installed/offline parity and remaining acceptance blockers.
+- [toolkit-pypi-0.18.0.json](evidence/toolkit-pypi-0.18.0.json) records the published wheel (0.17.5: [receipt](evidence/toolkit-pypi-0.17.5.json); 0.17.4: [receipt](evidence/toolkit-pypi-0.17.4.json); 0.5.0: [receipt](evidence/toolkit-pypi-0.5.0.json)), verified installation/export bytes and current schema/validator hashes. [packaged-toolkit-validation-0.5.0.json](evidence/packaged-toolkit-validation-0.5.0.json) records installed/offline parity and remaining acceptance blockers.
 - [adoption.json](adoption.json) separates original capture/verifier pins from the current toolkit. Prior specifications, schemas and manifests are preserved in its `current_toolkit`, `previous_toolkit_0_17_4`, `previous_toolkit_0_5_0`, and `previous_toolkit_0_4_0` records. Active compilation source/evidence bindings and whole-product hashes match worktree files.
-- Toolkit version 0.17.5 is separate from modeled contract versions. The proposal still has three expected `COMPAT-04` diagnostics; compilation release and whole-product conformance remain open.
+- Toolkit version 0.18.0 is separate from modeled contract versions. The proposal still has three expected `COMPAT-04` diagnostics; compilation release and whole-product conformance remain open.
 - Paths in source/provenance/artifact maps remain repository-relative. Review source/dependency/environment changes before reusing evidence; native semantic/manual gates remain authoritative.
 - Upgrade using a pinned package version and a fresh destination, for example `system-spec export tools/system-spec-next` (it must not exist). Compare snapshots and their provenance, follow [WIRING.md](../../../../tools/system-spec/WIRING.md), revalidate active specs at their stages, and retain historical captures/decisions.
 
