@@ -56,6 +56,18 @@ class ModelableConfig:
             raise ValueError(f"[targets.{target}].overlay must be workspace-relative")
         return path
 
+    def generate_targets(self) -> list[str]:
+        """Targets a bare `modelable compile` builds, from `[generate].targets` (D7).
+
+        Empty when the table is absent, which keeps `--target` required for a
+        workspace that has not declared its generation choices.
+        """
+        configured = self.values.get("generate.targets")
+        if configured is None:
+            return []
+        assert isinstance(configured.value, list)
+        return list(configured.value)
+
     def rust_temporal(self) -> str | None:
         """Return the configured Rust temporal crate (``[targets.rust].temporal``), if any."""
         configured = self.values.get("targets.rust.temporal")
@@ -151,6 +163,28 @@ def load_config(path: str | Path) -> ModelableConfig:
                     values[f"targets.{target_name}.{name}"] = ConfigValue(
                         value, f"{config_path} [targets.{target_name}]"
                     )
+
+    generate = data.get("generate", {})
+    if not isinstance(generate, dict):
+        raise ValueError("[generate] in modelable.toml must be a table")
+    if "targets" in generate:
+        configured = generate["targets"]
+        if not isinstance(configured, list) or not all(isinstance(item, str) for item in configured):
+            raise ValueError("[generate].targets must be an array of target names")
+        if len(set(configured)) != len(configured):
+            raise ValueError("[generate].targets contains duplicate targets")
+        # Imported here, not at module scope: emitters.targets imports config
+        # for per-target settings, so a top-level import would cycle.
+        from modelable.emitters.targets import list_implemented_codegen_targets
+
+        known = {target.name for target in list_implemented_codegen_targets()}
+        unknown = [name for name in configured if name not in known]
+        if unknown:
+            raise ValueError(
+                f"[generate].targets names unsupported target(s): {', '.join(unknown)}; "
+                f"supported: {', '.join(sorted(known))}"
+            )
+        values["generate.targets"] = ConfigValue(configured, f"{config_path} [generate]")
 
     mappings = data.get("mappings", {})
     if not isinstance(mappings, dict):

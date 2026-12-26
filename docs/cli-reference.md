@@ -181,6 +181,22 @@ modelable validate ./my-project/
 modelable validate ./my-project/ --strict
 ```
 
+`--target` is optional. Omit it to build every target listed in
+`[generate].targets` in `modelable.toml`:
+
+```toml
+[generate]
+targets = ["json-schema", "typescript", "rust"]
+```
+
+Each target then writes into its own subdirectory of `--out` (default
+`./dist`), because every target writes its own
+`modelable-artifact-manifest.json` and a flat layout would have them overwrite
+each other. An explicit `--target` builds only that target and keeps the flat
+layout. With neither `--target` nor a `[generate]` table, `compile` reports
+both options and exits non-zero. An unknown or duplicated target name in
+`[generate].targets` is rejected when the configuration loads.
+
 Every `compile` invocation also writes `modelable-artifact-manifest.json` in
 the selected output directory. The manifest records the compiler version,
 input signatures, registry-lock identity, target profile, generated artifact

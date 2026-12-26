@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from modelable.commands.common import console, load_workspace_or_exit
+from modelable.config import load_config
 from modelable.diagnostics.model import render_diagnostic
 from modelable.emitters.base import EmittedArtifact
 from modelable.emitters.markdown import emit_markdown
@@ -44,9 +45,12 @@ def register_compile_commands(cli_group: click.Group) -> None:
 @click.argument("source", default=".", type=click.Path(exists=True, path_type=Path))
 @click.option(
     "--target",
-    required=True,
+    default=None,
     type=click.Choice([target.name for target in list_implemented_codegen_targets()]),
-    help="Artifact target to compile after registry indexing.",
+    help=(
+        "Artifact target to compile after registry indexing. Omit to build every target listed in "
+        "[generate].targets in modelable.toml, each into its own subdirectory of --out."
+    ),
 )
 @click.option(
     "--out",
@@ -137,7 +141,7 @@ def register_compile_commands(cli_group: click.Group) -> None:
 )
 def compile(
     source: Path,
-    target: str,
+    target: str | None,
     out_dir: Path | None,
     registry_path: str | None,
     snapshot_path: Path | None,
@@ -172,25 +176,44 @@ def compile(
             protobuf_numbers_path = (
                 legacy_protobuf_numbers if legacy_protobuf_numbers.exists() else cache_dir / "protobuf-numbers.lock"
             )
-        with use_legacy_numeric_json(True if legacy_ts_numbers else None):
-            result = CompilationService().execute_direct(
-                CompilationRequest(
-                    source=source,
-                    target=target,
-                    out_dir=out_dir,
-                    registry_path=resolved_registry,
-                    snapshot_path=snapshot_path,
-                    registry_ids_path=registry_ids_path,
-                    allow_orphaned_registry_ids=allow_orphaned_registry_ids,
-                    enum_numbers_path=enum_numbers_path,
-                    protobuf_numbers_path=protobuf_numbers_path,
-                    domains=domains,
-                    descriptor_set=descriptor_set,
-                    package=package,
-                    overlay_path=overlay_path,
-                    usage_manifest=usage_manifest,
+        if target is not None:
+            # An explicit single target keeps the existing flat --out layout.
+            build_targets: list[tuple[str, Path | None]] = [(target, out_dir)]
+        else:
+            configured = load_config(source_root).generate_targets()
+            if not configured:
+                raise click.ClickException(
+                    "modelable compile needs a target: pass --target, or list targets in "
+                    "[generate].targets in modelable.toml."
                 )
-            )
+            # Each target writes its own modelable-artifact-manifest.json, so a
+            # multi-target build gives each one its own subdirectory.
+            base = out_dir or Path("./dist")
+            build_targets = [(name, base / name) for name in configured]
+
+        results = []
+        with use_legacy_numeric_json(True if legacy_ts_numbers else None):
+            for build_target, build_out_dir in build_targets:
+                results.append(
+                    CompilationService().execute_direct(
+                        CompilationRequest(
+                            source=source,
+                            target=build_target,
+                            out_dir=build_out_dir,
+                            registry_path=resolved_registry,
+                            snapshot_path=snapshot_path,
+                            registry_ids_path=registry_ids_path,
+                            allow_orphaned_registry_ids=allow_orphaned_registry_ids,
+                            enum_numbers_path=enum_numbers_path,
+                            protobuf_numbers_path=protobuf_numbers_path,
+                            domains=domains,
+                            descriptor_set=descriptor_set,
+                            package=package,
+                            overlay_path=overlay_path,
+                            usage_manifest=usage_manifest,
+                        )
+                    )
+                )
     except CompilationDiagnosticsError as error:
         for diagnostic in error.diagnostics:
             message = f"[red]ERROR[/red] {escape(render_diagnostic(diagnostic))}"
@@ -223,8 +246,9 @@ def compile(
             if not gitignore_path.exists():
                 gitignore_path.write_text("*\n", encoding="utf-8")
 
-    for event in result.events:
-        render_compilation_event(event, console)
+    for result in results:
+        for event in result.events:
+            render_compilation_event(event, console)
     sys.exit(0)
 
 

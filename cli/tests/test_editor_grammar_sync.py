@@ -17,6 +17,10 @@ def _render(mode: str) -> str:
         [sys.executable, str(SCRIPT), "--grammar", str(GRAMMAR), "--output", mode],
         capture_output=True,
         text=True,
+        # Decode the generator's UTF-8 output explicitly; the platform's
+        # preferred encoding turns non-ASCII into mojibake on a cp1252 console
+        # and the comparison then fails for the wrong reason.
+        encoding="utf-8",
     )
     assert result.returncode == 0, result.stderr
     return result.stdout

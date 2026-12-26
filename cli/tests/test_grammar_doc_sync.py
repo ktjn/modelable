@@ -16,6 +16,11 @@ def test_grammar_page_is_up_to_date() -> None:
         [sys.executable, str(script), "--grammar", str(GRAMMAR), "--output", "-"],
         capture_output=True,
         text=True,
+        # The generator emits UTF-8 (em dashes in its header comment). Without
+        # this, stdout is decoded with the platform's preferred encoding, so on
+        # a cp1252 console the comparison fails on mojibake rather than on real
+        # grammar drift.
+        encoding="utf-8",
     )
     assert result.returncode == 0, result.stderr
     assert DOCS_GRAMMAR.read_text(encoding="utf-8") == result.stdout

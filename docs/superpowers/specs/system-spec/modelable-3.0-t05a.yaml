@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=./schema.json
+# `[generate]` target configuration and an optional `--target` (T05a),
+# the half T05 deferred. Bound to the requester-approved D7 direction in
+# ../modelable-3.0-design.md.
+#
+# T05 recorded this as "reading `[generate]` in `modelable.toml`,
+# connecting generation choices through config.py / targets.py, and
+# making the CLI's `--target` flag optional so a bare `modelable compile`
+# builds all configured `[generate]` targets -- a multi-surface
+# CLI/config/compile-pipeline change in its own right". M08 deferred the
+# same half, and M03 is a pure gap record that recommended binding this
+# first because it also blocks M05 and M08.
+#
+# One design decision this slice had to settle, since T05 did not: the
+# output layout for a multi-target build. Every target writes its own
+# `modelable-artifact-manifest.json`, so a flat `--out` would have the
+# targets overwrite each other's manifest. A multi-target build therefore
+# gives each target its own subdirectory of `--out`, while an explicit
+# single `--target` keeps today's flat layout unchanged.
+system: {id: modelable-3.0-t05a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: configured-generation-targets
+    version: "0.1"
+    status: specified
+    description: >-
+      A `[generate].targets` array in `modelable.toml` declares which
+      targets a bare `modelable compile` builds, and `--target` becomes
+      optional. Target names are validated against the implemented
+      codegen targets when the configuration loads, not at emission.
+    preconditions:
+      - a workspace that compiles, with or without a `modelable.toml`
+    postconditions:
+      - A bare compile builds every configured target, each into its own subdirectory of --out.
+      - An explicit --target builds only that target and keeps the existing flat --out layout.
+      - A compile with neither an explicit target nor a configured one reports both options and exits non-zero.
+      - A workspace with no `[generate]` table resolves to no configured targets, leaving --target effectively required.
+    invariants:
+      - Each built target keeps its own artifact manifest; no target's manifest can overwrite another's.
+      - An explicit --target's behaviour and output layout are unchanged from before this capability existed.
+    failure_modes: [ValueError, ClickException]
+components:
+  - id: configured-generation-targets-unit
+    version: "0.1"
+    status: specified
+    description: T05a targets-track follow-up; unblocks M03's generate_block conversion.
+    provides: [configured-generation-targets]
+    source_paths:
+      - cli/src/modelable/config.py
+      - cli/src/modelable/commands/compile.py
+      - docs/cli-reference.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_generate_config.py
+    formal_assessment:
+      applies: false
+      rationale: "Configuration parsing plus a loop over an existing single-target compile path; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-T05A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: configured-generation-targets
+    category: functional
+    criteria:
+      - "`[generate].targets` is read from modelable.toml and reported by `ModelableConfig.generate_targets()`; an absent table yields an empty list."
+      - "A bare `modelable compile` builds every configured target, each artifact and manifest under its own subdirectory of --out."
+      - "An explicit --target builds only that target, into the flat --out layout used before this capability."
+  - id: MOD-30-T05A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: configured-generation-targets
+    category: contract
+    criteria:
+      - "A non-array `[generate].targets`, an unknown target name, or a duplicated target name is rejected when the configuration loads, naming the offending value."
+      - "A compile with neither an explicit --target nor a configured target reports both options in one message and exits non-zero."
+  - id: MOD-30-T05A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t05a-slice
+    category: functional
+    criteria:
+      - "The multi-target output layout is a decision recorded in this slice, not inherited from T05: per-target subdirectories, because each target writes its own artifact manifest."
+      - "M03's `generate_block` to `[generate]` conversion is unblocked by this slice but deliberately not implemented in it."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: t05a-verification-category-gap
+    target: modelable-3.0-t05a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T05A-03]
+    waives: verification-category
+    expires: verification
+evidence: []
