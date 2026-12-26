@@ -524,9 +524,9 @@ subject_bindings:
       cli/src/modelable/operations/compilation.py: b6f31eed2fa56ac28d93b9f37cddffc71c084e30f9c7ba21e78aece3222a5e5a
   native-command-workflows:
     version: "1.0"
-    revision: d99b57914fdaa62ed5fcb8ab38afec818851e01a
+    revision: 0bcd08104926e29de00a480359ca166ef0a2fb58
     artifacts:
-      cli/src/modelable/commands/compile.py: 3329a46fa88dd9c6f42fbdff82bc23f9cb5d96cc42d780a959dd381097544d3c
+      cli/src/modelable/commands/compile.py: 1633c6b3e622f49baead94dc2d1c0b2dd4bc096318804a92d187cbd67c3670f7
   desktop-language-services:
     version: "1.0"
     revision: 68d8cf8ccabb7e3797c949c402d82d31e05279eb
