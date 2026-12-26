@@ -13,12 +13,12 @@ Scalable needs the same run, recorded separately.
 | Step | Command exists | Runnable now | Observable |
 |---|---|---|---|
 | 1 · Capture baseline manifest | `modelable migrate --prepare` | yes | complete |
-| 2 · Compare against the manifest | library only, no CLI | yes, via Python | complete, clean |
-| 3 · Apply and verify against a 3.0 build | `--apply` not implemented | **no** | not run |
+| 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete, clean |
+| 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | no — needs a `next` build | not run |
 | 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | not run |
 
 Steps 1 and 2 are executable today and produce the evidence M07 requires. Step 3
-cannot start: see [Blockers](#blockers).
+is blocked only on the absent `next` branch; see [Blockers](#blockers).
 
 Observable's result is recorded in that repository at
 `docs/modelable-3.0-consumer-checks.md`, against revision `593784e9`:
@@ -146,7 +146,8 @@ candidate build. Reopen affected entries rather than reusing an earlier pass.
 
 ## Step 3 — Apply and verify against a local 3.0 build
 
-**Blocked.** Do not attempt. Nothing to run and nothing to record yet.
+**Still blocked, on the `next` branch only.** The conversion and apply commands
+now exist; what is missing is a pinned local 3.0 build to verify against.
 
 When unblocked the step is: apply the migration, run Observable's own build and
 tests against a pinned local 3.0 build, and record Q01 recovery and Q02
@@ -154,14 +155,32 @@ compatibility results per entry. On failed qualification, stop promotion,
 preserve the failed revision and its evidence, and keep the last stable
 artifacts available.
 
+The apply itself is runnable today against 2.3.x to size the work and surface
+blocked entries:
+
+```bash
+modelable migrate . --preview
+modelable migrate . --apply --accept <key> [--accept <key> ...]
+```
+
+Review each printed diff before passing its key. `--apply` writes nothing until
+every discovered entry is both ready and accepted.
+
 ## Blockers
 
 Ordered by what they block.
 
-1. **`modelable migrate --apply` is not implemented.** Per-difference
-   review/acceptance binding and all-or-nothing rollback across every written
-   file are deferred to a later slice. The command rejects `--apply` outright.
-   Blocks step 3 entirely.
+1. **`modelable migrate --apply` now exists** (M06a). Per-difference
+   review/acceptance is bound to each entry's exact comparison by an
+   acceptance key printed by `--preview`; any drift invalidates it. Nothing is
+   written unless every discovered entry is ready and accepted, and any
+   mid-batch failure restores every written file's original bytes. There is no
+   `--force`.
+
+   `--split-mappings` still refuses: D7 prescribes `<domain>.mappings.mdl`, but
+   a `mapping` is a domain body item and the compiler rejects a domain declared
+   in two files, so splitting needs a prerequisite that does not exist yet. Use
+   the default placement, immediately after each declaration.
 
 2. **Inline `@wire(json: ...)` → `mapping` conversion now exists, partially.**
    `--preview` discovers every declaration carrying an inline `json` wire hint
@@ -181,16 +200,18 @@ Ordered by what they block.
      representation vocabulary yet.
 
    Count Observable's annotations by form before estimating step 3: run
-   `--preview` and record the ready/blocked split with each blocked reason.
+   `modelable migrate . --preview` and record the ready/blocked split with each
+   blocked reason.
    The `document` primitive type this was previously said to depend on now
    exists (C16), and the `as`/`using` conversion turned out not to need it.
 
 3. **No `next` branch.** The release sequence requires 3.0 work on `next` with
    no public prereleases. It does not exist yet, so no pinned local 3.0 build
-   can be produced for step 3.
+   can be produced for step 3. **This is now the one blocker left on step 3.**
 
-4. **Manifest comparison has no CLI surface.** Step 2 requires the Python
-   invocation above.
+4. **Manifest comparison now has a CLI surface**: `modelable migrate --compare`
+   (M06a). The Python invocation above still works and remains useful for
+   reading `drifted_fields` programmatically.
 
 Steps 1 and 2 are unaffected by all four. Run them now; they are the evidence
 M07 is waiting on.
@@ -253,7 +274,8 @@ Return for Observable:
   reviewer and decision for anything not clean.
 - Generated-output diff across the 2.3.x upgrade, with intentional differences
   marked.
-- Step 3: explicitly "not run", citing blocker 1.
+- Step 3: explicitly "not run", citing blocker 3 (no `next` branch). Include the
+  `--preview` ready/blocked split, since that is now obtainable on 2.3.x.
 
 Record results against
 [`modelable-3.0-roadmap.md`](modelable-3.0-roadmap.md#consumer-checks); the

@@ -55,7 +55,8 @@ representation moves out of the legacy hint into a mapping.
 from __future__ import annotations
 
 import difflib
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -106,14 +107,23 @@ class ConvertWireError(ValueError):
 @dataclass(frozen=True)
 class ConvertWireResult:
     path: Path
+    """The source file the declaration itself lives in."""
+    changes: dict[Path, str]
+    """Every file the conversion rewrites or creates, with its candidate text."""
+    created: tuple[Path, ...]
+    """The subset of `changes` that does not exist on disk yet."""
     diff_text: str
-    candidate_text: str
     mapping: MappingDecl
     workspace: Workspace
     semantic_signature: str
     legacy_signature_before: str
     legacy_signature_after: str
     signature_only_artifacts: tuple[str, ...]
+
+    @property
+    def candidate_text(self) -> str:
+        """The declaration's own file's candidate text."""
+        return self.changes[self.path]
 
 
 @dataclass(frozen=True)
@@ -336,6 +346,7 @@ def convert_wire(
     version: int,
     *,
     targets: Sequence[str] | None = None,
+    split_mappings: bool = False,
 ) -> ConvertWireResult:
     """Convert one declaration's inline json wire hints, verifying `targets`.
 
@@ -346,6 +357,9 @@ def convert_wire(
     documentation, so it reports a difference for any conversion by design --
     byte-identity there would require printing retired `@wire` syntax into 3.0
     documentation.
+
+    `split_mappings` is accepted but not implemented: see the raise in the body
+    for the exact missing prerequisite.
     """
     root = Path(root)
     try:
@@ -381,17 +395,35 @@ def convert_wire(
         targets=[MappingTargetBlock(target="json", fields=options)],
     )
 
-    lines = text.splitlines(keepends=True)
-    insert_offset = _offset(lines, decl_node.meta.end_line, decl_node.meta.end_column)
+    rendered = "\n".join(_indent(_render_mapping(mapping), 2))
     stripped = _strip_spans(text, [span for span, _ in spans])
-    shift = len(stripped) - len(text)
-    # Placed immediately after its declaration's closing brace, separated by a
-    # blank line (the roadmap's M06 default placement); the declaration's own
-    # trailing newline still follows the inserted block.
-    insertion = "\n\n" + "\n".join(_indent(_render_mapping(mapping), 2))
-    candidate_text = stripped[: insert_offset + shift] + insertion + stripped[insert_offset + shift :]
+    changes: dict[Path, str] = {path: stripped}
+    created: list[Path] = []
+    if split_mappings:
+        # The approved design (D7, "Split filenames") prescribes writing
+        # `<domain>.mappings.mdl` beside `<domain>.mdl`. That is not
+        # implementable yet: a `mapping` is a domain body item, so such a file
+        # has to open a `domain` block of the same name, and the compiler
+        # rejects a domain declared in two files outright ("duplicate domain
+        # 'X' also defined in ...", and the second file is separately required
+        # to carry its own `owner`). Splitting needs either a domain body that
+        # may span files or a top-level `mapping` form, neither of which
+        # exists -- its own slice, not a flag bolted onto this one.
+        raise ConvertWireError(
+            f"--split-mappings is not implemented: writing '{domain}.mappings.mdl' requires a domain body "
+            "that may span files (the compiler rejects a duplicate domain) or a top-level mapping form; "
+            "neither exists yet. Convert without splitting, which places each mapping after its declaration."
+        )
+    else:
+        lines = text.splitlines(keepends=True)
+        insert_offset = _offset(lines, decl_node.meta.end_line, decl_node.meta.end_column)
+        shift = len(stripped) - len(text)
+        # Placed immediately after its declaration's closing brace, separated by
+        # a blank line (the roadmap's M06 default placement); the declaration's
+        # own trailing newline still follows the inserted block.
+        changes[path] = stripped[: insert_offset + shift] + "\n\n" + rendered + stripped[insert_offset + shift :]
 
-    candidate_by_path = {**sources_by_path, path: candidate_text}
+    candidate_by_path = {**sources_by_path, **changes}
     candidate_sources = [
         WorkspaceDocumentSource(
             path=candidate_path, uri=candidate_path.resolve().as_uri(), text=candidate_by_path[candidate_path]
@@ -426,8 +458,11 @@ def convert_wire(
 
     return ConvertWireResult(
         path=path,
-        diff_text=_build_diff(path, text, candidate_text),
-        candidate_text=candidate_text,
+        changes=changes,
+        created=tuple(created),
+        diff_text="".join(
+            _build_diff(changed, sources_by_path.get(changed, ""), changes[changed]) for changed in sorted(changes)
+        ),
         mapping=mapping,
         workspace=candidate_workspace,
         semantic_signature=semantic_after,
@@ -444,11 +479,12 @@ def apply_convert_wire(
     version: int,
     *,
     targets: Sequence[str] | None = None,
+    split_mappings: bool = False,
 ) -> ConvertWireResult:
-    result = convert_wire(root, domain, name, version, targets=targets)
-    original_bytes = result.path.read_bytes()
-    try:
-        result.path.write_text(result.candidate_text, encoding="utf-8", newline="\n")
+    result = convert_wire(root, domain, name, version, targets=targets, split_mappings=split_mappings)
+    with restore_on_failure(result.changes, result.created):
+        for changed, candidate in result.changes.items():
+            changed.write_text(candidate, encoding="utf-8", newline="\n")
         reloaded = load_workspace(Path(root))
         reload_errors = [item for item in reloaded.errors if item.severity == "error"]
         if reload_errors:
@@ -456,10 +492,47 @@ def apply_convert_wire(
                 "reloaded workspace has validation errors: "
                 + "; ".join(render_diagnostic(item) for item in reload_errors)
             )
-    except Exception:
-        result.path.write_bytes(original_bytes)
-        raise
     return result
+
+
+class RecoveryFailedError(ConvertWireError):
+    """Raised when restoring original bytes after a failed write itself failed.
+
+    Carries the original failure as its cause, so the report names both what
+    went wrong and what could not be put back.
+    """
+
+
+@contextmanager
+def restore_on_failure(changes: Mapping[Path, str], created: Sequence[Path]) -> Iterator[None]:
+    """Restore every file in `changes` to its exact original bytes, and delete
+    every path in `created`, if the body raises.
+
+    Files absent from disk are recorded as absent and removed again on
+    rollback, so a newly created file never survives a failed apply. A file
+    outside `changes` is never read or written, so unrelated edits elsewhere in
+    the workspace survive untouched.
+    """
+    snapshot: dict[Path, bytes | None] = {
+        path: (path.read_bytes() if path.exists() else None) for path in sorted(changes)
+    }
+    try:
+        yield
+    except Exception as failure:
+        unrecovered: list[str] = []
+        for path, original in snapshot.items():
+            try:
+                if original is None or path in set(created):
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(original)
+            except OSError as recovery_error:
+                unrecovered.append(f"{path}: {recovery_error}")
+        if unrecovered:
+            raise RecoveryFailedError(
+                f"apply failed ({failure}) and the workspace could not be fully restored: " + "; ".join(unrecovered)
+            ) from failure
+        raise
 
 
 def _signature_renderings(digest: str) -> list[str]:

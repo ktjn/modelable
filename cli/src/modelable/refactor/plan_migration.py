@@ -21,6 +21,7 @@ alongside preview.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +39,11 @@ from modelable.refactor.convert_wire import (
 )
 
 _OVERLAY_TARGET_KEY = re.compile(r"^targets\.(?P<target>.+)\.overlay$")
+
+
+def acceptance_key(*parts: str) -> str:
+    """A short digest binding an acceptance decision to one exact comparison."""
+    return hashlib.sha256(" ".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,14 @@ class WireConversionPreview:
     version: int
     diff_text: str | None
     error: str | None
+    acceptance_key: str = ""
+    """Binds an acceptance decision to this exact comparison (M06a, D6).
+
+    Derived from the entry's identity, its computed diff and the legacy
+    signature pair the conversion moves it to, so any drift in the source or in
+    the resulting representation yields a different key and a previously
+    recorded acceptance stops matching.
+    """
 
     @property
     def ready(self) -> bool:
@@ -139,7 +153,21 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
     for domain, declaration, version in discover_wire_annotations(sources_by_path):
         try:
             wire_result = convert_wire(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
-            wire_previews.append(WireConversionPreview(domain, declaration, version, wire_result.diff_text, None))
+            wire_previews.append(
+                WireConversionPreview(
+                    domain,
+                    declaration,
+                    version,
+                    wire_result.diff_text,
+                    None,
+                    acceptance_key=acceptance_key(
+                        f"{domain}.{declaration}@{version}",
+                        wire_result.diff_text,
+                        wire_result.legacy_signature_before,
+                        wire_result.legacy_signature_after,
+                    ),
+                )
+            )
         except ConvertWireError as exc:
             wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
 
