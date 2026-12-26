@@ -8,6 +8,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `[generate].targets` in `modelable.toml` declares which targets a bare `modelable compile` builds, and `--target` is now optional. Each target writes into its own subdirectory of `--out` (default `./dist`), because every target writes its own `modelable-artifact-manifest.json` and a flat layout would have them overwrite each other; an explicit `--target` builds only that target and keeps the existing flat layout. An unknown or duplicated target name, or a non-array value, is rejected when the configuration loads. A compile with neither an explicit target nor a configured one reports both options.
+
 - `modelable migrate --apply` writes every discovered conversion whose representation difference was accepted with `--accept`, as one all-or-nothing batch. `--preview` prints each ready entry's acceptance key and the exact `--accept` argument for it; a key is a digest over that entry's identity, its computed diff and the resulting signature pair, so any drift invalidates it rather than silently authorizing a changed conversion. Nothing is written unless every discovered entry is both ready and accepted — accepting one of two differences applies neither — and a blocked entry anywhere blocks the whole apply. On any mid-batch failure every written file is restored to its exact original bytes and every created file removed; a file the apply never touched is neither read nor written. A restore that itself fails raises rather than reporting success. There is deliberately no `--force`.
 
 - `modelable migrate --compare` exposes the migration-manifest comparison on the CLI, reporting a clean result or each drifted field. It previously existed only as a Python call.
