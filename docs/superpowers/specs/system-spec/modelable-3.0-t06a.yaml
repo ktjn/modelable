@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=./schema.json
+# Mapping-aware and convention-aware property names across json-schema,
+# TypeScript and C# (T06a/T07a/T08a), closing the two defects M02a
+# recorded as blocking conversion of a declaration-level
+# `@wire(json.fieldCase: ...)`. Bound to the requester-approved D1
+# direction in ../modelable-3.0-design.md.
+#
+# Both defects are pre-existing cross-target inconsistencies, not new
+# 3.0 wiring:
+#
+# - `json_schema.py` ignored a declaration-level `@wire(json.fieldCase:
+#   ...)` entirely, emitting the field's source name where
+#   `typescript.py`, `csharp.py` and `rust.py` all emit the cased one, so
+#   one field's serialized name disagreed across targets for the same
+#   declaration.
+# - `typescript.py` and `csharp.py` consumed a mapping's `using` (T07/T08)
+#   but resolved the property name only from the source name and the
+#   declaration convention, so an explicit per-field `as` was silently
+#   ignored -- unlike `json-schema` (T06), `sql` (T13) and `rust` (T11a).
+#
+# With both fixed, M02a's converter translates a declaration-level
+# `fieldCase` into one explicit per-field `as` and still passes its
+# semantic-inertness and output-equivalence gate; the refusal it
+# previously recorded is withdrawn.
+system: {id: modelable-3.0-t06a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: consistent-resolved-property-names
+    version: "0.1"
+    status: specified
+    description: >-
+      `json-schema`, `typescript` and `csharp` resolve a field's emitted
+      property name through one order: an explicit per-field mapping `as`,
+      then a declaration-level `@wire(json.fieldCase: ...)` convention,
+      then the field's own source name. No target silently ignores either
+      input, so one field's serialized name is the same across all three.
+    preconditions:
+      - a model version whose fields carry a declaration-level json field-case convention, a mapping per-field `as`, or neither
+    postconditions:
+      - An explicit mapping `as` names the property in every one of the three targets.
+      - A declaration-level field-case convention applies in every one of the three targets when no mapping `as` overrides it.
+      - An explicit `as` wins over a computed convention, matching C06's scope order.
+      - A field with neither input keeps its own source name.
+      - A json-schema property's key and its entry in `required` always agree.
+      - Two named mappings targeting one declaration's same target raise MappingSelectionError at emission rather than resolving to either name.
+    invariants:
+      - The three targets never disagree about one field's resolved serialized name.
+      - A workspace declaring no mapping and no field-case convention emits exactly as before.
+    failure_modes: [MappingSelectionError]
+components:
+  - id: consistent-resolved-property-names-unit
+    version: "0.1"
+    status: specified
+    description: T06a/T07a/T08a targets-track follow-up, bound after M02a.
+    provides: [consistent-resolved-property-names]
+    source_paths:
+      - cli/src/modelable/emitters/json_schema.py
+      - cli/src/modelable/emitters/typescript.py
+      - cli/src/modelable/emitters/csharp.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_property_names.py
+      - cli/tests/test_convert_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "Pure name resolution in three emitters, reading an already-computed resolution table; no I/O, concurrency, or state change."
+requirements:
+  - id: MOD-30-T06A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: consistent-resolved-property-names
+    category: functional
+    criteria:
+      - "json-schema emits a declaration-level field-case convention's cased name, matching TypeScript, and the property key and `required` entry agree."
+      - "TypeScript and C# emit a mapping's explicit per-field `as` as the property name."
+      - "An explicit `as` wins over a declaration-level convention in all three targets."
+  - id: MOD-30-T06A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: consistent-resolved-property-names
+    category: contract
+    criteria:
+      - "json-schema, TypeScript and C# all report the same resolved serialized name for one renamed field."
+      - "A workspace declaring neither a mapping nor a field-case convention emits unchanged output."
+  - id: MOD-30-T06A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t06a-slice
+    category: functional
+    criteria:
+      - "M02a's converter now translates a declaration-level `@wire(json.fieldCase: ...)` into per-field `as` entries and still passes its semantic-inertness and output-equivalence gate; the refusal it recorded is withdrawn and its test asserts the conversion instead."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: t06a-verification-category-gap
+    target: modelable-3.0-t06a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T06A-03]
+    waives: verification-category
+    expires: verification
+evidence: []

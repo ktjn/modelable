@@ -89,14 +89,19 @@ def test_converting_a_field_encoding_hint_produces_an_equivalent_mapping(tmp_pat
     assert "amount using number" in result.candidate_text
 
 
-def test_a_declaration_field_case_is_refused_with_its_exact_reason(tmp_path: Path) -> None:
-    """Converting a declaration-level `fieldCase` is blocked on two separate,
-    recorded target defects, so it is refused rather than silently changing
-    json-schema, typescript and csharp output."""
+def test_a_declaration_field_case_expands_to_per_field_names(tmp_path: Path) -> None:
+    """A declaration-level convention expands to one explicit per-field `as`,
+    because `naming` resolves only at domain scope (C06) and would otherwise
+    change every other declaration in the domain. Unblocked by T06a/T07a/T08a,
+    which made json-schema honour the convention and TypeScript/C# consume a
+    mapping's per-field `as`."""
     _write(tmp_path, _DECLARATION_FIELD_CASE)
 
-    with pytest.raises(ConvertWireError, match=r"json\.fieldCase"):
-        convert_wire(tmp_path, "orders", "Order", 1, targets=WIRE_TARGETS)
+    result = convert_wire(tmp_path, "orders", "Order", 1, targets=WIRE_TARGETS)
+
+    assert "@wire" not in result.candidate_text
+    assert 'total_amount as "totalAmount"' in result.candidate_text
+    assert 'orderId as "orderId"' not in result.candidate_text
 
 
 def test_conversion_changes_only_the_embedded_legacy_signature(tmp_path: Path) -> None:

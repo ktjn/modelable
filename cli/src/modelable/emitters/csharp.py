@@ -100,8 +100,15 @@ def _emit_model(
     field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     # A mapping's `using` option (C06/C07, T08) takes priority over the
     # legacy `@wire(json: ...)` encoding hint for a wide integer field's
-    # JSON attribute choice.
+    # JSON attribute choice, and its explicit per-field `as` (T08a) names the
+    # JSON property outright, winning over a declaration-level
+    # `@wire(json.fieldCase: ...)` convention.
     effective_options = explain_target_mapping(mdl, domain.name, model_name, version.version, "json")
+    mapped_names = {
+        name: options["name"]
+        for name, (options, origin) in effective_options.items()
+        if options.get("name") is not None and origin.get("name") != "built-in"
+    }
     params: list[str] = []
     for field in version.fields:
         shape = TypeShape.from_field_type(
@@ -120,7 +127,7 @@ def _emit_model(
             current_domain=domain.name,
         )
         wire_targets = field.wire_targets()
-        json_name = apply_case_style(field.name, field_case) if field_case else field.name
+        json_name = mapped_names.get(field.name, apply_case_style(field.name, field_case) if field_case else field.name)
         params.append(f'    [JsonPropertyName("{json_name}")]')
         if shape.optional and not shape.nullable:
             params.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")

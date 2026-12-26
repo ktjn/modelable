@@ -22,6 +22,12 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- `json-schema` now honours a declaration-level `@wire(json.fieldCase: ...)`. It ignored the hint entirely, emitting a field's source name where TypeScript, C# and rust all emit the cased one, so one field's serialized name disagreed across targets for the same declaration.
+
+- `typescript` and `csharp` now resolve a property name through a mapping's explicit per-field `as`. They consumed a mapping's `using` but not its `as`, so an explicit rename was silently ignored on those targets while `json-schema`, `sql` and `rust` honoured it. All three targets now resolve one order: explicit `as`, then the declaration convention, then the source name.
+
+  Together these unblock converting a declaration-level `@wire(json.fieldCase: ...)` into a mapping: `modelable migrate --preview` now reports it ready instead of refusing it.
+
 - `registry.signature.compute_semantic_only_signature` is now independent of a field's `@wire` annotation. `Workspace.semantic_mdl` protects a field's resolved *type* from 2.x `@wire(json: "number")` lowering, but the annotation itself was still carried and rendered into the signature, so a declaration's "semantic-only" identity changed when a representation option merely moved from an inline annotation into an equivalent `mapping` — a semantically inert edit. The legacy `compute_version_signature` is deliberately unchanged, since its outputs are already published and pinned.
 
 - `json-schema` resolves a field's string-vs-number representation through the `mapping` system. T06 made the emitted property *name* mapping-aware but left the type choice reading only the legacy `@wire(json: ...)` hint, so a mapping's `using` silently reverted the target to its default representation. The resolved `using` is now folded into the same hint view, so the declared type and the emitted `x-modelable-wire` metadata follow from one source.

@@ -14,15 +14,10 @@ Translation, per declaration:
 - a field's `@wire(json: "<encoding>")` becomes `json { <field> using <encoding> }`
 - a field's `@wire(json.case: "<style>")` becomes an explicit per-field `as`
 
-A declaration-level `@wire(json.fieldCase: ...)` is *not* converted yet, and is
-reported untranslatable with that reason. Expanding it to one explicit per-field
-`as` is mechanically correct -- `naming` resolves only at domain scope (C06), so
-per-field entries are the only declaration-scoped form -- but two separate
-target defects make the result non-inert today: `json_schema.py` ignores a
-declaration-level `fieldCase` altogether, emitting the source name where
-`typescript.py` and `rust.py` emit the cased one, and `typescript.py` /
-`csharp.py` consume a mapping's `using` but not its per-field `as` for property
-names. Both need fixing before that half can be proven inert.
+- a declaration's `@wire(json.fieldCase: "<style>")` expands to one explicit
+  per-field `as` for each field whose cased name differs from its own, because
+  `naming` resolves only at domain scope (C06) and would otherwise change every
+  other declaration in the domain
 
 Anything else under the `json` target, and any annotation that also carries a
 non-`json` target, is likewise reported untranslatable and the declaration is
@@ -300,22 +295,16 @@ def _translate(
                 elif modifier == "case" and span.field_name is not None:
                     record(span.field_name, as_name=apply_case_style(span.field_name, value))
                 elif modifier == "fieldCase" and span.field_name is None:
-                    # Translating this to per-field `as` entries is mechanically
-                    # correct -- `naming` resolves only at domain scope (C06),
-                    # so per-field `as` entries are the only declaration-scoped
-                    # form -- but it currently changes
-                    # output, because two targets disagree about it today:
-                    # `json_schema.py` ignores a declaration-level `fieldCase`
-                    # altogether (emitting the source name where typescript and
-                    # rust emit the cased one), and `typescript.py`/`csharp.py`
-                    # consume a mapping's `using` but not its per-field `as` for
-                    # property names. Both are their own defects to fix before
-                    # this conversion can be proven inert.
-                    untranslatable.append(
-                        f"{owner}: 'json.fieldCase' cannot be converted yet -- json-schema ignores a "
-                        "declaration-level fieldCase, and typescript/csharp do not consume a mapping's "
-                        "per-field 'as' for property names"
-                    )
+                    # `naming` resolves only at domain scope (C06) and would
+                    # change every other declaration in the domain, so a
+                    # declaration-level convention expands to one explicit
+                    # per-field `as`. Unblocked by T06a/T07a/T08a, which made
+                    # json-schema honour the convention and TypeScript/C#
+                    # consume a mapping's per-field `as`.
+                    for field_name in field_names:
+                        cased = apply_case_style(field_name, value)
+                        if cased != field_name:
+                            record(field_name, as_name=cased)
                 else:
                     key = f"json.{modifier}" if modifier else "json"
                     untranslatable.append(f"{owner}: '{key}' has no equivalent mapping option")
