@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
 from modelable.compiler.workspace import Workspace
@@ -60,6 +61,7 @@ from modelable.parser.ir import (
 from modelable.planner.plans import build_plan_documents
 from modelable.planner.protocol import PLAN_V1_SCHEMA, PlanDocument
 from modelable.registry.enum_numbers import EnumNumberAllocation, resolve_projection_numbers
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import (
     AmbiguousSemanticTypeError,
     latest_enum_projection_declarations,
@@ -1235,6 +1237,13 @@ def _emit_model(
         package_for_domain=package_for_domain,
     )
 
+    # A mapping's resolved per-field name/using (C06/C07, T11a) takes priority
+    # over the legacy `@wire(json: ...)` hint for this declaration's JSON
+    # representation, mirroring T07/T08/T10/T12.
+    effective_options = (
+        explain_target_mapping(mdl, domain.name, model_name, version.version, "json") if mdl is not None else {}
+    )
+
     field_specs = _field_specs_from_model_fields(
         version.fields,
         owner_type=type_name,
@@ -1243,6 +1252,7 @@ def _emit_model(
         named_type_map=named_type_map,
         declaration_wire=version.wire_targets(),
         suppress_skip_serializing=suppress_skip_serializing,
+        effective_options=effective_options,
     )
 
     warnings: list[str] = []
@@ -1706,10 +1716,23 @@ def _emit_from_impl(
     return lines
 
 
-def _serde_attrs_for_field(wire: dict[str, WireTargetHint], shape: TypeShape, *, clickhouse: bool = False) -> list[str]:
-    """Return per-field #[serde(...)] attributes derived from @wire hints."""
+def _serde_attrs_for_field(
+    wire: dict[str, WireTargetHint],
+    shape: TypeShape,
+    *,
+    clickhouse: bool = False,
+    using: str | None = None,
+) -> list[str]:
+    """Return per-field #[serde(...)] attributes derived from @wire hints.
+
+    A mapping's resolved ``using`` option (C06/C07, T11a) takes priority over
+    the legacy ``@wire(json: ...)`` encoding hint, mirroring T07/T08/T10/T12.
+    An explicit ``@wire(rust.type: ...)`` override still wins over both, since
+    it selects the native type the codec has to agree with.
+    """
     rust_hint = wire.get("rust")
     json_hint = wire.get("json")
+    json_encoding = using if using is not None else (getattr(json_hint, "encoding", None) if json_hint else None)
     temporal = (
         shape.ref if shape.kind == "primitive" and shape.ref in {"date", "time", "timestamp", "duration"} else None
     )
@@ -1742,8 +1765,7 @@ def _serde_attrs_for_field(wire: dict[str, WireTargetHint], shape: TypeShape, *,
     if (
         rust_hint is not None
         and getattr(rust_hint, "type", None)
-        and json_hint is not None
-        and getattr(json_hint, "encoding", None) == "string"
+        and json_encoding == "string"
         and shape.kind == "primitive"
     ):
         return ['#[serde(with = "serde_with::rust::display_fromstr")]']
@@ -1752,7 +1774,6 @@ def _serde_attrs_for_field(wire: dict[str, WireTargetHint], shape: TypeShape, *,
         ch_hint = wire.get("clickhouse")
         if ch_hint is not None and getattr(ch_hint, "encoding", None) == "uuid":
             return ['#[serde(with = "clickhouse::serde::uuid")]']
-    json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
     if (
         not clickhouse
         and not has_type_override
@@ -1798,9 +1819,22 @@ def _merge_declaration_wire(
     return merged
 
 
-def _serde_json_name_attrs(field_name: str, wire: dict[str, WireTargetHint]) -> list[str]:
-    """Keep Rust's identifier spelling separate from the canonical JSON name."""
+def _serde_json_name_attrs(
+    field_name: str,
+    wire: dict[str, WireTargetHint],
+    *,
+    mapped_name: str | None = None,
+) -> list[str]:
+    """Keep Rust's identifier spelling separate from the canonical JSON name.
+
+    A mapping's explicit per-field ``as`` (C06, T11a) names the JSON field
+    outright and so wins over a declaration-level ``@wire(json.fieldCase: ...)``
+    convention, matching the resolution order every other target applies.
+    """
     json_hint = wire.get("json")
+    if mapped_name is not None and mapped_name != field_name:
+        rust_name = _field_name(field_name)
+        return [] if mapped_name == rust_name else [f'#[serde(rename = "{mapped_name}")]']
     field_case = getattr(json_hint, "field_case", None) if json_hint is not None else None
     if field_case == "snake_case":
         json_name = _snake_case(field_name)
@@ -2619,9 +2653,11 @@ def _field_specs_from_model_fields(
     named_type_map: dict[str, str] | None = None,
     declaration_wire: dict[str, WireTargetHint] | None = None,
     suppress_skip_serializing: bool = False,
+    effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
 ) -> list[_FieldSpec]:
     specs: list[_FieldSpec] = []
     for index, field in enumerate(fields):
+        resolved_options = (effective_options or {}).get(field.name, ({}, {}))[0]
         shape = TypeShape.from_field_type(
             field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
         )
@@ -2636,9 +2672,15 @@ def _field_specs_from_model_fields(
             named_type_map=named_type_map,
         )
         is_optional = shape.optional or shape.nullable
-        serde_attrs = _serde_attrs_for_field(wire, shape, clickhouse=suppress_skip_serializing)
+        serde_attrs = _serde_attrs_for_field(
+            wire, shape, clickhouse=suppress_skip_serializing, using=resolved_options.get("using")
+        )
         serde_attrs = [
-            *_serde_json_name_attrs(field.name, _merge_declaration_wire(declaration_wire, wire)),
+            *_serde_json_name_attrs(
+                field.name,
+                _merge_declaration_wire(declaration_wire, wire),
+                mapped_name=resolved_options.get("name"),
+            ),
             *serde_attrs,
         ]
         # Optional arrays use Vec<T> + #[serde(default)] — Option<Vec<T>> forces unwrap before iteration.

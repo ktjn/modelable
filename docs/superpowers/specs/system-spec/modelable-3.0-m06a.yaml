@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=./schema.json
+# `modelable migrate --apply` plus `--compare` (M06a), the apply half M06
+# deferred. Bound to the requester-approved D6 direction in
+# ../modelable-3.0-design.md, and to blockers 1 and 4 in
+# ../../plans/modelable-3.0-consumer-checks-observable.md.
+#
+# Depends on M02a: without a conversion that real workspaces actually
+# need, an apply orchestration would have nothing to apply.
+#
+# Acceptance is a key, not a flag. Each preview entry derives a short
+# digest over its identity, its exact computed diff and the legacy
+# signature pair the conversion moves it to. A key is therefore bound to
+# one comparison and stops matching on any drift, satisfying D6's "bind
+# acceptance to that comparison and invalidate it on drift" without a
+# separate persisted decision store. There is deliberately no `--force`.
+#
+# A design dependency was found to be unimplementable as written and is
+# recorded rather than faked: D7's "Split filenames" prescribes writing
+# `<domain>.mappings.mdl` beside `<domain>.mdl`, but a `mapping` is a
+# domain body item, so such a file must open a `domain` block of the same
+# name -- and the compiler rejects a domain declared in two files
+# outright, separately requiring the second file to carry its own
+# `owner`. `--split-mappings` therefore refuses with that exact
+# prerequisite instead of writing a workspace that will not load.
+system: {id: modelable-3.0-m06a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: migration-apply-orchestration
+    version: "0.1"
+    status: specified
+    description: >-
+      `refactor.apply_migration.apply_migration` and `modelable migrate
+      --apply` write every discovered conversion whose representation
+      difference the caller accepted by key, as one all-or-nothing batch.
+      `modelable migrate --compare` exposes M05's manifest comparison on
+      the CLI for the first time.
+    preconditions:
+      - a workspace whose discovered conversions are all ready
+      - an acceptance key supplied for every discovered difference
+    postconditions:
+      - Nothing is written unless every discovered entry is both ready and accepted.
+      - A blocked entry blocks the whole apply, so the workspace is never left part-converted.
+      - On any failure mid-batch every written file is restored to its exact original bytes and every created file is removed.
+      - A file the apply never touched is neither read nor written, so unrelated edits survive.
+      - A stale acceptance key, invalidated by drift, is rejected like a missing one.
+    invariants:
+      - There is no `--force` and no blanket bypass; an unreviewed difference always blocks the write.
+      - An acceptance key is bound to one exact comparison, never to an entry's identity alone.
+    failure_modes: [MigrationApplyError, UnacceptedDifferenceError, RecoveryFailedError]
+components:
+  - id: migration-apply-orchestration-unit
+    version: "0.1"
+    status: specified
+    description: M06a migration-track slice, bound after M02a.
+    provides: [migration-apply-orchestration]
+    source_paths:
+      - cli/src/modelable/refactor/apply_migration.py
+      - cli/src/modelable/refactor/convert_wire.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/commands/migrate.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_apply_migration.py
+      - cli/tests/test_convert_wire.py
+      - cli/tests/test_plan_migration.py
+    formal_assessment:
+      applies: false
+      rationale: "Sequential single-process file writes guarded by an explicit original-bytes snapshot and restore; no concurrency and no distributed state."
+requirements:
+  - id: MOD-30-M06A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-apply-orchestration
+    category: functional
+    criteria:
+      - "Every ready preview entry reports a stable acceptance key, and `--preview` prints the exact `--accept` argument for it."
+      - "Accepting every discovered difference applies them all and the workspace reloads without errors."
+      - "`modelable migrate --compare` reports a clean comparison, or each drifted field with the no-blanket-bypass instruction, and rejects a missing manifest."
+  - id: MOD-30-M06A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-apply-orchestration
+    category: functional
+    criteria:
+      - "Applying with no acceptance writes nothing and names every entry awaiting review with its key."
+      - "Accepting one of two differences applies neither, so the workspace is never left between states."
+      - "An acceptance key captured before a source edit no longer matches after it."
+      - "A blocked entry anywhere in the workspace blocks the whole apply."
+  - id: MOD-30-M06A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: migration-apply-orchestration
+    kind: non-functional
+    category: resilience
+    criteria:
+      - "A failure after the first file is written restores every written file's exact original bytes."
+      - "A file outside the apply's own change set survives a failed apply untouched."
+      - "A restore that itself fails raises RecoveryFailedError naming each path that could not be restored, rather than reporting success."
+  - id: MOD-30-M06A-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m06a-slice
+    category: functional
+    criteria:
+      - "`--split-mappings` refuses with its exact missing prerequisite -- a domain body that may span files, or a top-level mapping form -- rather than writing a workspace that will not load."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m06a-split-mappings-blocked-on-split-domain-files
+    target: migration-apply-orchestration
+    treatment: mitigation
+    mitigated_by: [MOD-30-M06A-04]
+    waives: verification-category
+    expires: verification
+  - id: m06a-verification-category-gap
+    target: modelable-3.0-m06a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M06A-04]
+    waives: verification-category
+    expires: verification
+evidence: []

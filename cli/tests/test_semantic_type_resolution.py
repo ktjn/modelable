@@ -353,6 +353,47 @@ def test_semantic_only_signature_unaffected_by_2x_wire_lowering():
     assert old_plain != old_wired
 
 
+def test_semantic_only_signature_unaffected_by_a_field_wire_annotation():
+    """A field's own `@wire` annotation is pure representation and must not
+    reach the semantic-only signature (C10, D5).
+
+    `semantic_mdl` (C05) only protects a field's resolved *type* from 2.x
+    lowering; the annotation itself is still carried on the declaration, and
+    `render_signature_model_version` renders it. Without stripping it, moving a
+    representation option from an inline `@wire` into an equivalent `mapping` --
+    the migration D1/D2 prescribe, which is semantically inert -- changed this
+    signature.
+    """
+    from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
+
+    def build(wired: bool):
+        hint = '@wire(json: "number")\n            ' if wired else ""
+        return _ws(f"""
+        domain customer {{
+          owner: "test-team"
+          entity Customer @ 1 (additive) {{
+            @key id: uuid
+            {hint}points: u64
+          }}
+        }}
+        """)
+
+    plain = build(False)
+    wired = build(True)
+    assert plain.errors == []
+    assert wired.errors == []
+
+    assert compute_semantic_only_signature(plain.semantic_mdl, "customer", "Customer", 1) == (
+        compute_semantic_only_signature(wired.semantic_mdl, "customer", "Customer", 1)
+    )
+
+    # Contrast: the legacy signature counts the annotation as schema identity
+    # and is deliberately left unchanged, since its outputs are already pinned.
+    assert compute_version_signature(
+        "customer", "Customer", plain.mdl.domains[0].models["Customer"][0]
+    ) != compute_version_signature("customer", "Customer", wired.mdl.domains[0].models["Customer"][0])
+
+
 def test_semantic_only_signature_unaffected_by_mapping_presence():
     from modelable.registry.signature import compute_semantic_only_signature
 

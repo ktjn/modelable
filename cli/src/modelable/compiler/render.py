@@ -153,7 +153,7 @@ def render_signature_semantic_type(domain_name: str, declaration: SemanticTypeDe
     """
     header = (
         f"semantic {domain_name}.{declaration.name} @ {declaration.version} "
-        f"({declaration.change_kind}): {_render_type(declaration.underlying)}"
+        f"({declaration.change_kind}): {_render_type(_canonical_json_spelling(declaration.underlying))}"
     )
     # Wire annotations are part of the schema identity, as they are for fields and
     # models. Declarations without one keep their existing signature text.
@@ -636,10 +636,50 @@ def _render_workspace_label(label: str) -> str:
     return json.dumps(label)
 
 
+def _canonical_json_spelling(field_type: FieldType) -> FieldType:
+    """Collapse the ``document``/``json`` keyword choice (D3) to one spelling.
+
+    Applied before signature text is rendered so respelling a 2.x ``json`` type
+    as 3.0's ``document`` never changes a declaration's canonical signature.
+    """
+    if isinstance(field_type, PrimitiveType):
+        return field_type.spelled("json") if field_type.kind == "json" else field_type
+    if isinstance(field_type, ArrayType):
+        return field_type.model_copy(update={"item": _canonical_json_spelling(field_type.item)})
+    if isinstance(field_type, MapType):
+        return field_type.model_copy(
+            update={
+                "key": _canonical_json_spelling(field_type.key),
+                "value": _canonical_json_spelling(field_type.value),
+            }
+        )
+    if isinstance(field_type, ObjectType):
+        return field_type.model_copy(
+            update={
+                "fields": [
+                    field.model_copy(update={"type": _canonical_json_spelling(field.type)})
+                    for field in field_type.fields
+                ]
+            }
+        )
+    if isinstance(field_type, UnionType):
+        return field_type.model_copy(
+            update={
+                "variants": [
+                    variant.model_copy(update={"type": _canonical_json_spelling(variant.type)})
+                    for variant in field_type.variants
+                ]
+            }
+        )
+    return field_type
+
+
 def _render_type(field_type: FieldType) -> str:
     if isinstance(field_type, PrimitiveType):
         if field_type.kind == "uuid" and field_type.version != 4:
             return f"uuid({field_type.version})"
+        if field_type.kind == "json":
+            return field_type.spelling
         return field_type.kind
     if isinstance(field_type, DecimalType):
         return f"decimal({field_type.precision}, {field_type.scale})"

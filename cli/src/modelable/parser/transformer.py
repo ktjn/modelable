@@ -953,6 +953,9 @@ class MdlTransformer(Transformer[list[object], Any]):
     def pt_json(self, _items: list[object]) -> PrimitiveType:
         return PrimitiveType(kind="json")
 
+    def pt_document(self, _items: list[object]) -> PrimitiveType:
+        return PrimitiveType(kind="json").spelled("document")
+
     def pt_u8(self, _items: list[object]) -> PrimitiveType:
         return PrimitiveType(kind="u8")
 

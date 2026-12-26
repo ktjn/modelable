@@ -68,6 +68,11 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
         "an inline `generate {}` block is removed in Modelable 3.0; target selection and output "
         "paths move entirely to `[generate]` in `modelable.toml`."
     ),
+    "pt_json": (
+        "the `json` value type is renamed to `document` in Modelable 3.0; both keywords "
+        "declare the same JSON value domain, so respelling changes no generated artifact, "
+        "signature or compatibility result."
+    ),
     "reservation_block": (
         "`reserved protobuf {}` is removed in Modelable 3.0; reservations move to a "
         "version-controlled Protobuf field-number lockfile, allocated per mapping."

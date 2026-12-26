@@ -8,9 +8,23 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `modelable migrate --apply` writes every discovered conversion whose representation difference was accepted with `--accept`, as one all-or-nothing batch. `--preview` prints each ready entry's acceptance key and the exact `--accept` argument for it; a key is a digest over that entry's identity, its computed diff and the resulting signature pair, so any drift invalidates it rather than silently authorizing a changed conversion. Nothing is written unless every discovered entry is both ready and accepted — accepting one of two differences applies neither — and a blocked entry anywhere blocks the whole apply. On any mid-batch failure every written file is restored to its exact original bytes and every created file removed; a file the apply never touched is neither read nor written. A restore that itself fails raises rather than reporting success. There is deliberately no `--force`.
+
+- `modelable migrate --compare` exposes the migration-manifest comparison on the CLI, reporting a clean result or each drifted field. It previously existed only as a Python call.
+
+- `modelable migrate --preview` discovers inline `@wire(json: ...)` hints and previews converting each one into an equivalent `mapping` declaration. A workspace whose only 2.x representation syntax is the inline annotation form previously reported `0 ready, 0 blocked` and had no automated migration path at all. The conversion is verified semantically inert (the declaration's semantic-only signature is unchanged) with every verified target's generated representation preserved; the only byte difference permitted is an embedded legacy signature, reported per artifact. An option with no equivalent mapping form, a mixed-target annotation, or any wider output difference refuses the declaration and leaves the source file's exact original bytes. A declaration-level `@wire(json.fieldCase: ...)` is refused for now, naming the two target defects that block it.
+
+- `rust` resolves a field's JSON representation through the `mapping` system, closing the gap T11 recorded. A mapping's per-field `using` now selects the wide-integer wire codec (`using: number` drops `#[serde(with = "modelable_json_str")]`) and a per-field `as` names the serialized field outright, winning over a declaration-level `@wire(json.fieldCase: ...)` convention -- the same precedence TypeScript, C#, Python and Go already applied. An explicit `@wire(rust.type: ...)` override still governs the native type. A workspace with no applicable mapping emits exactly as before.
+
+- `document` is accepted as a value type, the Modelable 3.0 spelling of `json`. Both keywords declare the same JSON value domain, so every generated artifact, canonical signature and compatibility result is byte-identical across the two spellings — respelling a field is lexical, never a type change. `render_mdl` reproduces whichever keyword was written, in field, semantic-type, `array<>`, `map<>`, `object {}` and `union<>` positions, so existing 2.x source is never rewritten. A `json`-typed declaration now reports a located `MIGRATE` warning naming `document`; neither keyword reserves the identifier, so a field named `document` or `json` still parses.
+
 ### Changed
 
 ### Fixed
+
+- `registry.signature.compute_semantic_only_signature` is now independent of a field's `@wire` annotation. `Workspace.semantic_mdl` protects a field's resolved *type* from 2.x `@wire(json: "number")` lowering, but the annotation itself was still carried and rendered into the signature, so a declaration's "semantic-only" identity changed when a representation option merely moved from an inline annotation into an equivalent `mapping` — a semantically inert edit. The legacy `compute_version_signature` is deliberately unchanged, since its outputs are already published and pinned.
+
+- `json-schema` resolves a field's string-vs-number representation through the `mapping` system. T06 made the emitted property *name* mapping-aware but left the type choice reading only the legacy `@wire(json: ...)` hint, so a mapping's `using` silently reverted the target to its default representation. The resolved `using` is now folded into the same hint view, so the declared type and the emitted `x-modelable-wire` metadata follow from one source.
 
 ## [2.3.2] - 2026-12-26
 

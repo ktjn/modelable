@@ -200,6 +200,33 @@ class PrimitiveType(BaseModel):
     ]
     version: Literal[4, 7] = 4
 
+    _spelling: Literal["json", "document"] = PrivateAttr(default="json")
+    """Source keyword a ``json``-kind type was written with (D3).
+
+    Modelable 3.0 replaces the ``json`` keyword with ``document`` for the same
+    JSON value domain, so both spellings share one ``kind`` and every emitter,
+    plan, signature and compatibility result stays byte-identical across the
+    rename. Only ``render_mdl`` reads this, to reproduce the author's keyword
+    instead of silently rewriting 2.x source. Excluded from ``model_dump`` and
+    from equality: a respelling is lexical, never a type change.
+    """
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, PrimitiveType):
+            return self.kind == other.kind and self.version == other.version
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def spelled(self, spelling: Literal["json", "document"]) -> PrimitiveType:
+        copy = self.model_copy()
+        copy._spelling = spelling
+        return copy
+
+    @property
+    def spelling(self) -> Literal["json", "document"]:
+        return self._spelling
+
 
 class DecimalType(BaseModel):
     kind: Literal["decimal"] = "decimal"

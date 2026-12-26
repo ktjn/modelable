@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=./schema.json
+# Sixteenth implemented slice of the Modelable 3.0 compiler track
+# (C16), bound after the targets, migration/authoring and initially-
+# bindable qualification tracks closed. Bound to the requester-
+# approved D3 direction in ../modelable-3.0-design.md.
+#
+# Builds the `document` value type that C03, C05, C09 and M02 each
+# deferred as "a new value type across the grammar, IR and every
+# emitter", and that the Observable consumer-check record names as
+# the second of three blockers on consumer-check step 3.
+#
+# The emitter blast radius those deferrals feared is avoided rather
+# than paid: `document` and `json` declare the same JSON value domain
+# (D3 reuses facets.py's JSON-value contract verbatim), so both
+# keywords parse to one `PrimitiveType.kind == "json"` and no emitter,
+# plan, signature or compatibility path distinguishes them at all. The
+# author's keyword is carried on a pydantic private attribute read
+# only by `render_mdl`, so a 2.x source file still renders as `json`
+# and is never silently rewritten -- the roadmap's "keep 2.x
+# releasable with its existing syntax" constraint.
+#
+# PrimitiveType.__eq__ is narrowed to (kind, version) so a respelling
+# is invisible to `compat/checker.py`'s direct `old_field.type !=
+# new_field.type` comparison; every serialization-based comparison
+# (compat/diff.py's model_dump, plans, snapshots) already excluded it.
+# `render_signature_semantic_type` normalizes the spelling before
+# rendering, since it is the one signature path that renders through
+# the source-oriented `_render_type` rather than
+# `_render_signature_type`.
+system: {id: modelable-3.0-c16-slice, version: "0.1", status: draft}
+capabilities:
+  - id: document-value-type
+    version: "0.1"
+    status: specified
+    description: >-
+      `document` is accepted as the Modelable 3.0 spelling of the
+      `json` value type, in every position a value type is legal
+      (field, semantic type underlying, and nested inside `array<>`,
+      `map<>`, `object {}` and `union<>`). The retired `json` keyword
+      stays accepted and reports a `MIGRATE` warning naming its
+      replacement. Adds no failure mode of its own: a `document` value
+      reaching a target that cannot represent a JSON value losslessly
+      is rejected by that target's existing capability gate, unchanged
+      from `json`.
+    preconditions: ["an MDL source declaring a field or semantic type whose value type is `document` or `json`"]
+    postconditions:
+      - A document-typed field parses to the same value type as a json-typed field.
+      - Every generated artifact, canonical signature and compatibility result is byte-identical across the two spellings.
+      - render_mdl reproduces the keyword the author wrote, for both spellings, including nested positions.
+      - A json-typed declaration reports one MIGRATE warning per occurrence, with a source location, naming document.
+      - A document-typed declaration reports no MIGRATE warning.
+    invariants:
+      - A respelling is lexical, never a type change - it must not appear as a compatibility change, a signature change or an artifact difference.
+      - 2.x source is never rewritten by rendering; the json keyword stays renderable for as long as it stays accepted.
+      - Adding the keyword does not reserve the identifier - a field named document (or json) still parses, since the grammar's contextual lexer only reads either as a keyword in value-type position.
+    failure_modes: [ParseError]
+components:
+  - id: document-value-type-unit
+    version: "0.1"
+    status: specified
+    description: C16 compiler-track slice, bound after Q03.
+    provides: [document-value-type]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/validation/deferred_syntax.py
+      - docs/grammar.md
+      - vscode/syntaxes/modelable.tmLanguage.json
+      - web/src/language/monaco-providers.ts
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_document_type.py
+      - cli/tests/test_grammar_doc_sync.py
+      - cli/tests/test_editor_grammar_sync.py
+      - cli/tests/test_workspace_warnings.py
+    formal_assessment:
+      applies: false
+      rationale: "Adds one grammar alternative and one lexical marker read only by source rendering; no I/O, concurrency, or state change."
+requirements:
+  - id: MOD-30-C16-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-value-type
+    category: functional
+    criteria:
+      - "`document` parses to the same value type as `json`, in a field position and nested inside array<> and map<>."
+      - "A document-typed model emits byte-identical json-schema and typescript artifacts to the same model spelled json."
+  - id: MOD-30-C16-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-value-type
+    category: contract
+    criteria:
+      - "A document-spelled and a json-spelled version of the same declaration compute the same canonical signature."
+      - "compare_model_versions reports no change between a json-spelled and a document-spelled version of the same declaration."
+  - id: MOD-30-C16-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-value-type
+    category: functional
+    criteria:
+      - "render_mdl renders document as document and json as json, including nested positions, and is stable across a second parse-render cycle."
+      - "A json-typed declaration reports one located MIGRATE warning per occurrence naming document; a document-typed declaration reports none."
+      - "A field named document still parses as a field name, so the new keyword reserves no previously-legal identifier."
+  - id: MOD-30-C16-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c16-slice
+    category: functional
+    criteria:
+      - "The grammar-derived docs/grammar.md page, VS Code TextMate grammar and Monaco provider keyword lists are regenerated from the changed grammar by their existing scripts, not hand-edited."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply to a value-type spelling addition; add requirements and evidence for any that do."
+risks:
+  - id: c16-spelling-crosses-a-serialization-boundary
+    target: document-value-type
+    treatment: mitigation
+    mitigated_by: [MOD-30-C16-02]
+    waives: verification-category
+    expires: verification
+  - id: c16-verification-category-gap
+    target: modelable-3.0-c16-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C16-04]
+    waives: verification-category
+    expires: verification
+evidence: []

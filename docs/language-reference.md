@@ -117,7 +117,12 @@ adding a variant (`union_variant_added`), removing one
 (`union_variant_removed`), or changing an existing variant's type
 (`union_variant_changed`) each produce their own compatibility finding, so
 version bumps can be validated against exactly which part of the union moved.
-| `json` | Arbitrary JSON value, opaque to Modelable; maps to `serde_json::Value` (Rust), `unknown` (TypeScript), `{}` (JSON Schema) |
+| `document` | Arbitrary JSON value, opaque to Modelable; maps to `serde_json::Value` (Rust), `unknown` (TypeScript), `{}` (JSON Schema) |
+| `json` | The 2.x spelling of `document`, retired in Modelable 3.0. Accepted, reports a `MIGRATE` warning |
+
+`document` and `json` declare the same value domain. Respelling one as the
+other changes no generated artifact, canonical signature or compatibility
+result, and `render_mdl` reproduces whichever keyword was written.
 
 An `object` type is an inline record of named fields:
 

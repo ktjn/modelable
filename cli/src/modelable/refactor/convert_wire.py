@@ -1,0 +1,617 @@
+"""Convert a declaration's inline `@wire(json: ...)` hints into an equivalent
+3.0 `mapping` declaration (migration plan M02a, D1/D2/D6).
+
+M02 converted a *configured TOML overlay*; this is the other half it
+deliberately narrowed away -- the inline annotation form, which is the only
+2.x representation syntax some workspaces use at all. The Observable
+consumer-check record lists it as the second of three blockers on
+consumer-check step 3: with neither a projection source block nor an overlay,
+`modelable migrate --preview` reported `0 ready, 0 blocked` for a workspace
+carrying 52 inline `@wire` annotations.
+
+Translation, per declaration:
+
+- a field's `@wire(json: "<encoding>")` becomes `json { <field> using <encoding> }`
+- a field's `@wire(json.case: "<style>")` becomes an explicit per-field `as`
+
+A declaration-level `@wire(json.fieldCase: ...)` is *not* converted yet, and is
+reported untranslatable with that reason. Expanding it to one explicit per-field
+`as` is mechanically correct -- `naming` resolves only at domain scope (C06), so
+per-field entries are the only declaration-scoped form -- but two separate
+target defects make the result non-inert today: `json_schema.py` ignores a
+declaration-level `fieldCase` altogether, emitting the source name where
+`typescript.py` and `rust.py` emit the cased one, and `typescript.py` /
+`csharp.py` consume a mapping's `using` but not its per-field `as` for property
+names. Both need fixing before that half can be proven inert.
+
+Anything else under the `json` target, and any annotation that also carries a
+non-`json` target, is likewise reported untranslatable and the declaration is
+refused rather than partially converted -- M02's zero-tolerance stance.
+
+The equivalence gate is not plain byte-identity, because it cannot be: the 2.x
+`registry.signature.compute_version_signature` counts a declaration's wire
+annotations as part of its schema identity, so moving a representation option
+out of an inline `@wire` and into a sibling `mapping` necessarily changes that
+signature -- and every artifact embedding it (rust's
+`SCHEMA_CONTENT_SIGNATURE`, protobuf's `modelable_signature`, the registry
+manifest). That is the identity split D5 anticipated and C10/T24 began. The
+gate instead requires:
+
+1. the declaration's C10 semantic-only signature is unchanged -- the
+   conversion must be semantically inert;
+2. every implemented target's artifact bytes are identical, except where the
+   difference is provably confined to an embedded legacy signature, checked by
+   substituting the recorded old signature for the new one in each of its known
+   renderings and requiring an exact match afterwards.
+
+Clause 2 is what verifies the *effective* representation is preserved. A
+declaration whose hint still reaches a target that does not yet consume
+mappings therefore fails clause 2 with that target named, rather than silently
+changing its output. C13's representation fingerprint is deliberately not part
+of the gate: it reads only the mapping system, so it necessarily changes when a
+representation moves out of the legacy hint into a mapping.
+"""
+
+from __future__ import annotations
+
+import difflib
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from lark import Token, Tree
+
+from modelable.compiler.render import _indent, _render_mapping
+from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
+from modelable.diagnostics.model import render_diagnostic
+from modelable.emitters.naming import apply_case_style
+from modelable.parser.ir import MappingDecl, MappingFieldOption, MappingTargetBlock, ParseError, VersionExact
+from modelable.parser.parse import parse_text
+from modelable.refactor._projection_source_block import _domain_name, _offset
+from modelable.refactor._target_emitters import TARGET_EMITTERS
+from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
+
+_DECLARATION_RULES = ("model_decl", "projection_decl", "model_evolution_decl")
+
+WIRE_CONTRACT_TARGETS: tuple[str, ...] = (
+    "json-schema",
+    "typescript",
+    "csharp",
+    "python",
+    "go",
+    "rust",
+    "protobuf",
+    "grpc",
+    "avro",
+    "openapi",
+    "event-sink",
+    "registry",
+)
+"""Every target carrying a wire or schema contract this conversion must preserve.
+
+`markdown`, `dbt-yaml`, `odcs`, `openmetadata`, `openlineage` and the `sql-*`
+dialects are excluded: they document or physically model a declaration rather
+than defining its JSON wire representation, and `markdown` in particular lists a
+field's annotations verbatim, so byte-identity there would require printing
+retired `@wire` syntax into 3.0 documentation. A caller that needs one of them
+verified passes it explicitly.
+"""
+
+
+class ConvertWireError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class ConvertWireResult:
+    path: Path
+    """The source file the declaration itself lives in."""
+    changes: dict[Path, str]
+    """Every file the conversion rewrites or creates, with its candidate text."""
+    created: tuple[Path, ...]
+    """The subset of `changes` that does not exist on disk yet."""
+    diff_text: str
+    mapping: MappingDecl
+    workspace: Workspace
+    semantic_signature: str
+    legacy_signature_before: str
+    legacy_signature_after: str
+    signature_only_artifacts: tuple[str, ...]
+
+    @property
+    def candidate_text(self) -> str:
+        """The declaration's own file's candidate text."""
+        return self.changes[self.path]
+
+
+@dataclass(frozen=True)
+class _WireSpan:
+    start: int
+    end: int
+    field_name: str | None
+
+
+def _declaration_identity(node: Tree[Any]) -> tuple[str, int] | None:
+    tokens = [child for child in node.children if isinstance(child, Token)]
+    name = next((str(token) for token in tokens if token.type == "IDENT"), None)
+    version = next((int(token) for token in tokens if token.type == "INT"), None)
+    if version is None:
+        # `model_decl` carries its version inside `model_header`, not as a
+        # direct child the way `projection_decl` does.
+        header = next(
+            (child for child in node.children if isinstance(child, Tree) and child.data == "model_header"), None
+        )
+        if header is not None:
+            version = next((int(token) for token in header.children if isinstance(token, Token)), None)
+    if name is None or version is None:
+        return None
+    return name, version
+
+
+def _wire_targets(node: Tree[Any]) -> dict[str, dict[str, str]]:
+    """Read one `ann_wire` node's `target[.modifier] = value` options from the raw tree."""
+    options: dict[str, dict[str, str]] = {}
+    for option in node.find_data("wire_option"):
+        key_node = next(child for child in option.children if isinstance(child, Tree) and child.data == "wire_key")
+        key_tokens = [str(token) for token in key_node.children if isinstance(token, Token)]
+        target = key_tokens[0]
+        modifier = key_tokens[1] if len(key_tokens) > 1 else ""
+        value_node = next(
+            (child for child in option.children if isinstance(child, Tree) and child.data == "wire_string"), None
+        )
+        value = str(value_node.children[0]).strip('"') if value_node is not None else ""
+        options.setdefault(target, {})[modifier] = value
+    return options
+
+
+def _field_decl_name(field_node: Tree[Any]) -> str | None:
+    """Read a `field_decl`'s name from its `field_ident` alternative.
+
+    `field_ident` aliases every branch to `fi_<name>`; only `fi_ident` carries
+    a token, the keyword branches spell the name in the alias itself.
+    """
+    ident = next(
+        (
+            child
+            for child in field_node.children
+            if isinstance(child, Tree) and isinstance(child.data, str) and child.data.startswith("fi_")
+        ),
+        None,
+    )
+    if ident is None:
+        return None
+    token = next((child for child in ident.children if isinstance(child, Token)), None)
+    return str(token) if token is not None else str(ident.data).removeprefix("fi_")
+
+
+def _collect_wire_spans(text: str, node: Tree[Any]) -> list[tuple[_WireSpan, dict[str, dict[str, str]]]]:
+    lines = text.splitlines(keepends=True)
+    collected: list[tuple[_WireSpan, dict[str, dict[str, str]]]] = []
+    for wire_node in node.children:
+        if isinstance(wire_node, Tree) and wire_node.data == "ann_wire":
+            collected.append((_span(lines, wire_node, None), _wire_targets(wire_node)))
+    for field_node in node.find_data("field_decl"):
+        field_name = _field_decl_name(field_node)
+        if field_name is None:
+            continue
+        for wire_node in field_node.find_data("ann_wire"):
+            collected.append((_span(lines, wire_node, field_name), _wire_targets(wire_node)))
+    return collected
+
+
+def _span(lines: list[str], node: Tree[Any], field_name: str | None) -> _WireSpan:
+    meta = node.meta
+    return _WireSpan(
+        start=_offset(lines, meta.line, meta.column),
+        end=_offset(lines, meta.end_line, meta.end_column),
+        field_name=field_name,
+    )
+
+
+def _find_declaration(
+    sources_by_path: dict[Path, str],
+    domain: str,
+    name: str,
+    version: int,
+) -> tuple[Path, str, Tree[Any]]:
+    for path, text in sources_by_path.items():
+        tree = parse_text(text)
+        for domain_node in tree.find_data("domain_decl"):
+            if _domain_name(domain_node) != domain:
+                continue
+            for rule in _DECLARATION_RULES:
+                for decl_node in domain_node.find_data(rule):
+                    if _declaration_identity(decl_node) == (name, version):
+                        return path, text, decl_node
+    raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found")
+
+
+def discover_wire_annotations(sources_by_path: dict[Path, str]) -> list[tuple[str, str, int]]:
+    """List every `(domain, declaration, version)` carrying an inline `json` wire
+    hint -- the discovery step `modelable migrate --preview` (M06) needs before
+    previewing each conversion individually."""
+    found: list[tuple[str, str, int]] = []
+    for text in sources_by_path.values():
+        tree = parse_text(text)
+        for domain_node in tree.find_data("domain_decl"):
+            domain_name = _domain_name(domain_node)
+            if domain_name is None:
+                continue
+            for rule in _DECLARATION_RULES:
+                for decl_node in domain_node.find_data(rule):
+                    identity = _declaration_identity(decl_node)
+                    if identity is None:
+                        continue
+                    spans = _collect_wire_spans(text, decl_node)
+                    if any("json" in targets for _, targets in spans):
+                        entry = (domain_name, *identity)
+                        if entry not in found:
+                            found.append(entry)
+    return found
+
+
+def _legacy_signature(workspace: Workspace, domain: str, name: str, version: int) -> str:
+    domain_def = next(item for item in workspace.mdl.domains if item.name == domain)
+    for versions in (domain_def.models.get(name, ()), domain_def.projections.get(name, ())):
+        for candidate in versions:
+            if candidate.version == version:
+                return compute_version_signature(domain, name, candidate)
+    raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found in the resolved workspace")
+
+
+def _field_names(workspace: Workspace, domain: str, name: str, version: int) -> list[str]:
+    domain_def = next((item for item in workspace.mdl.domains if item.name == domain), None)
+    if domain_def is None:
+        raise ConvertWireError(f"domain '{domain}' not found")
+    for versions in (domain_def.models.get(name, ()), domain_def.projections.get(name, ())):
+        for candidate in versions:
+            if candidate.version == version:
+                return [field.name for field in candidate.fields]
+    raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found in the resolved workspace")
+
+
+def _translate(
+    spans: list[tuple[_WireSpan, dict[str, dict[str, str]]]],
+    field_names: list[str],
+) -> tuple[list[MappingFieldOption], list[str]]:
+    """Return the per-field mapping options, plus every untranslatable option found."""
+    by_field: dict[str, MappingFieldOption] = {}
+    untranslatable: list[str] = []
+
+    def record(field_name: str, *, as_name: str | None = None, using: str | None = None) -> None:
+        existing = by_field.get(field_name, MappingFieldOption(field_path=field_name))
+        by_field[field_name] = MappingFieldOption(
+            field_path=field_name,
+            as_name=as_name if as_name is not None else existing.as_name,
+            using=using if using is not None else existing.using,
+        )
+
+    for span, targets in spans:
+        owner = span.field_name or "<declaration>"
+        for target, modifiers in targets.items():
+            if target != "json":
+                untranslatable.append(f"{owner}: target '{target}' has no mapping representation")
+                continue
+            for modifier, value in modifiers.items():
+                if modifier == "" and span.field_name is not None:
+                    record(span.field_name, using=value)
+                elif modifier == "case" and span.field_name is not None:
+                    record(span.field_name, as_name=apply_case_style(span.field_name, value))
+                elif modifier == "fieldCase" and span.field_name is None:
+                    # Translating this to per-field `as` entries is mechanically
+                    # correct -- `naming` resolves only at domain scope (C06),
+                    # so per-field `as` entries are the only declaration-scoped
+                    # form -- but it currently changes
+                    # output, because two targets disagree about it today:
+                    # `json_schema.py` ignores a declaration-level `fieldCase`
+                    # altogether (emitting the source name where typescript and
+                    # rust emit the cased one), and `typescript.py`/`csharp.py`
+                    # consume a mapping's `using` but not its per-field `as` for
+                    # property names. Both are their own defects to fix before
+                    # this conversion can be proven inert.
+                    untranslatable.append(
+                        f"{owner}: 'json.fieldCase' cannot be converted yet -- json-schema ignores a "
+                        "declaration-level fieldCase, and typescript/csharp do not consume a mapping's "
+                        "per-field 'as' for property names"
+                    )
+                else:
+                    key = f"json.{modifier}" if modifier else "json"
+                    untranslatable.append(f"{owner}: '{key}' has no equivalent mapping option")
+
+    return [by_field[field_name] for field_name in field_names if field_name in by_field], untranslatable
+
+
+def _strip_spans(text: str, spans: list[_WireSpan]) -> str:
+    out = text
+    for span in sorted(spans, key=lambda item: item.start, reverse=True):
+        line_start = out.rfind("\n", 0, span.start) + 1
+        trailing = span.end
+        while trailing < len(out) and out[trailing] in " \t":
+            trailing += 1
+        leading_blank = out[line_start : span.start].strip() == ""
+        trailing_blank = trailing < len(out) and out[trailing] == "\n"
+        if leading_blank and trailing_blank:
+            out = out[:line_start] + out[trailing + 1 :]
+        else:
+            out = out[: span.start] + out[trailing:]
+    return out
+
+
+def convert_wire(
+    root: Path,
+    domain: str,
+    name: str,
+    version: int,
+    *,
+    targets: Sequence[str] | None = None,
+    split_mappings: bool = False,
+) -> ConvertWireResult:
+    """Convert one declaration's inline json wire hints, verifying `targets`.
+
+    `targets` defaults to every implemented target, the strictest choice. A
+    caller migrating a real workspace names the targets it actually emits, the
+    same way `modelable migrate --prepare` already takes a repeatable
+    `--target`. Note that `markdown` lists a field's annotations verbatim as
+    documentation, so it reports a difference for any conversion by design --
+    byte-identity there would require printing retired `@wire` syntax into 3.0
+    documentation.
+
+    `split_mappings` is accepted but not implemented: see the raise in the body
+    for the exact missing prerequisite.
+    """
+    root = Path(root)
+    try:
+        workspace = load_workspace(root)
+    except ParseError as exc:
+        raise ConvertWireError(str(exc)) from exc
+    errors = [item for item in workspace.errors if item.severity == "error"]
+    if errors:
+        raise ConvertWireError(
+            "workspace has validation errors: " + "; ".join(render_diagnostic(item) for item in errors)
+        )
+
+    sources_by_path = {source.path: source.text for source in workspace.sources if source.path is not None}
+    path, text, decl_node = _find_declaration(sources_by_path, domain, name, version)
+    spans = [entry for entry in _collect_wire_spans(text, decl_node) if "json" in entry[1]]
+    if not spans:
+        raise ConvertWireError(f"{domain}.{name}@{version}: no inline json wire hint found, nothing to convert")
+
+    options, untranslatable = _translate(spans, _field_names(workspace, domain, name, version))
+    if untranslatable:
+        raise ConvertWireError(
+            f"{domain}.{name}@{version} has untranslatable wire option(s), not converting: " + "; ".join(untranslatable)
+        )
+    if not options:
+        raise ConvertWireError(
+            f"{domain}.{name}@{version}: every json wire hint already matches the 3.0 default, nothing to convert"
+        )
+
+    mapping = MappingDecl(
+        name=f"{name}Json",
+        for_declaration=name,
+        for_version=VersionExact(version=version),
+        targets=[MappingTargetBlock(target="json", fields=options)],
+    )
+
+    rendered = "\n".join(_indent(_render_mapping(mapping), 2))
+    stripped = _strip_spans(text, [span for span, _ in spans])
+    changes: dict[Path, str] = {path: stripped}
+    created: list[Path] = []
+    if split_mappings:
+        # The approved design (D7, "Split filenames") prescribes writing
+        # `<domain>.mappings.mdl` beside `<domain>.mdl`. That is not
+        # implementable yet: a `mapping` is a domain body item, so such a file
+        # has to open a `domain` block of the same name, and the compiler
+        # rejects a domain declared in two files outright ("duplicate domain
+        # 'X' also defined in ...", and the second file is separately required
+        # to carry its own `owner`). Splitting needs either a domain body that
+        # may span files or a top-level `mapping` form, neither of which
+        # exists -- its own slice, not a flag bolted onto this one.
+        raise ConvertWireError(
+            f"--split-mappings is not implemented: writing '{domain}.mappings.mdl' requires a domain body "
+            "that may span files (the compiler rejects a duplicate domain) or a top-level mapping form; "
+            "neither exists yet. Convert without splitting, which places each mapping after its declaration."
+        )
+    else:
+        lines = text.splitlines(keepends=True)
+        insert_offset = _offset(lines, decl_node.meta.end_line, decl_node.meta.end_column)
+        shift = len(stripped) - len(text)
+        # Placed immediately after its declaration's closing brace, separated by
+        # a blank line (the roadmap's M06 default placement); the declaration's
+        # own trailing newline still follows the inserted block.
+        changes[path] = stripped[: insert_offset + shift] + "\n\n" + rendered + stripped[insert_offset + shift :]
+
+    candidate_by_path = {**sources_by_path, **changes}
+    candidate_sources = [
+        WorkspaceDocumentSource(
+            path=candidate_path, uri=candidate_path.resolve().as_uri(), text=candidate_by_path[candidate_path]
+        )
+        for candidate_path in sorted(candidate_by_path)
+    ]
+    candidate_workspace = load_workspace_from_sources(candidate_sources)
+    candidate_errors = [item for item in candidate_workspace.errors if item.severity == "error"]
+    if candidate_errors:
+        raise ConvertWireError(
+            "conversion would produce an invalid workspace: "
+            + "; ".join(render_diagnostic(item) for item in candidate_errors)
+        )
+
+    semantic_before = compute_semantic_only_signature(workspace.semantic_mdl, domain, name, version)
+    semantic_after = compute_semantic_only_signature(candidate_workspace.semantic_mdl, domain, name, version)
+    if semantic_before != semantic_after:
+        raise ConvertWireError(
+            f"{domain}.{name}@{version}: conversion changed the semantic-only signature "
+            f"({semantic_before} -> {semantic_after}); it must be semantically inert"
+        )
+
+    old_digest = _legacy_signature(workspace, domain, name, version)
+    new_digest = _legacy_signature(candidate_workspace, domain, name, version)
+    signature_only = _assert_equivalent_target_outputs(
+        workspace,
+        candidate_workspace,
+        old_digest=old_digest,
+        new_digest=new_digest,
+        targets=targets,
+    )
+
+    return ConvertWireResult(
+        path=path,
+        changes=changes,
+        created=tuple(created),
+        diff_text="".join(
+            _build_diff(changed, sources_by_path.get(changed, ""), changes[changed]) for changed in sorted(changes)
+        ),
+        mapping=mapping,
+        workspace=candidate_workspace,
+        semantic_signature=semantic_after,
+        legacy_signature_before=old_digest,
+        legacy_signature_after=new_digest,
+        signature_only_artifacts=tuple(signature_only),
+    )
+
+
+def apply_convert_wire(
+    root: Path,
+    domain: str,
+    name: str,
+    version: int,
+    *,
+    targets: Sequence[str] | None = None,
+    split_mappings: bool = False,
+) -> ConvertWireResult:
+    result = convert_wire(root, domain, name, version, targets=targets, split_mappings=split_mappings)
+    with restore_on_failure(result.changes, result.created):
+        for changed, candidate in result.changes.items():
+            changed.write_text(candidate, encoding="utf-8", newline="\n")
+        reloaded = load_workspace(Path(root))
+        reload_errors = [item for item in reloaded.errors if item.severity == "error"]
+        if reload_errors:
+            raise ConvertWireError(
+                "reloaded workspace has validation errors: "
+                + "; ".join(render_diagnostic(item) for item in reload_errors)
+            )
+    return result
+
+
+class RecoveryFailedError(ConvertWireError):
+    """Raised when restoring original bytes after a failed write itself failed.
+
+    Carries the original failure as its cause, so the report names both what
+    went wrong and what could not be put back.
+    """
+
+
+@contextmanager
+def restore_on_failure(changes: Mapping[Path, str], created: Sequence[Path]) -> Iterator[None]:
+    """Restore every file in `changes` to its exact original bytes, and delete
+    every path in `created`, if the body raises.
+
+    Files absent from disk are recorded as absent and removed again on
+    rollback, so a newly created file never survives a failed apply. A file
+    outside `changes` is never read or written, so unrelated edits elsewhere in
+    the workspace survive untouched.
+    """
+    snapshot: dict[Path, bytes | None] = {
+        path: (path.read_bytes() if path.exists() else None) for path in sorted(changes)
+    }
+    try:
+        yield
+    except Exception as failure:
+        unrecovered: list[str] = []
+        for path, original in snapshot.items():
+            try:
+                if original is None or path in set(created):
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(original)
+            except OSError as recovery_error:
+                unrecovered.append(f"{path}: {recovery_error}")
+        if unrecovered:
+            raise RecoveryFailedError(
+                f"apply failed ({failure}) and the workspace could not be fully restored: " + "; ".join(unrecovered)
+            ) from failure
+        raise
+
+
+def _signature_renderings(digest: str) -> list[str]:
+    """Every textual form an embedded legacy signature is written in.
+
+    Plain lowercase hex covers protobuf's `modelable_signature` and the
+    registry manifest; the row-wrapped `0xNN` byte list is the exact shape
+    `emitters/rust.py` renders `SCHEMA_CONTENT_SIGNATURE` in.
+    """
+    values = bytes.fromhex(digest)
+    rows = [
+        "        " + ", ".join(f"0x{value:02x}" for value in values[offset : offset + 8]) + ","
+        for offset in range(0, len(values), 8)
+    ]
+    return [digest, "\n".join(rows)]
+
+
+def _without_signature(content: Any, old_digest: str, new_digest: str) -> Any:
+    """Replace either signature's renderings with one placeholder, so an
+    otherwise-identical artifact compares equal."""
+    if isinstance(content, str):
+        out = content
+        for old, new in zip(_signature_renderings(old_digest), _signature_renderings(new_digest), strict=True):
+            out = out.replace(old, "<signature>").replace(new, "<signature>")
+        return out
+    if isinstance(content, dict):
+        return {key: _without_signature(value, old_digest, new_digest) for key, value in content.items()}
+    if isinstance(content, list):
+        return [_without_signature(item, old_digest, new_digest) for item in content]
+    return content
+
+
+def _assert_equivalent_target_outputs(
+    original: Workspace,
+    candidate: Workspace,
+    *,
+    old_digest: str,
+    new_digest: str,
+    targets: Sequence[str] | None = None,
+) -> list[str]:
+    """Verify clause 2 of the gate, returning every artifact whose only
+    difference was the embedded legacy signature."""
+    mismatches: list[str] = []
+    signature_only: list[str] = []
+    selected = dict(TARGET_EMITTERS) if targets is None else {name: TARGET_EMITTERS[name] for name in targets}
+    for target_name, emitter in selected.items():
+        out_dir = Path("convert-wire-preview")
+        try:
+            original_artifacts = {item.ref: item for item in emitter(original, out_dir)}  # type: ignore[operator]
+            candidate_artifacts = {item.ref: item for item in emitter(candidate, out_dir)}  # type: ignore[operator]
+        except Exception as exc:
+            raise ConvertWireError(f"target '{target_name}' failed to generate: {exc}") from exc
+        if original_artifacts.keys() != candidate_artifacts.keys():
+            mismatches.append(f"{target_name}: artifact set changed")
+            continue
+        for ref, original_artifact in original_artifacts.items():
+            candidate_artifact = candidate_artifacts[ref]
+            if original_artifact.warnings != candidate_artifact.warnings:
+                mismatches.append(f"{target_name}:{ref} warnings differ")
+            if original_artifact.content == candidate_artifact.content:
+                continue
+            if _without_signature(original_artifact.content, old_digest, new_digest) == _without_signature(
+                candidate_artifact.content, old_digest, new_digest
+            ):
+                signature_only.append(f"{target_name}:{ref}")
+            else:
+                mismatches.append(f"{target_name}:{ref} content differs")
+    if mismatches:
+        raise ConvertWireError(
+            "conversion would change generated output beyond the embedded legacy signature: " + "; ".join(mismatches)
+        )
+    return signature_only
+
+
+def _build_diff(path: Path, original_text: str, candidate_text: str) -> str:
+    diff = difflib.unified_diff(
+        original_text.splitlines(keepends=True),
+        candidate_text.splitlines(keepends=True),
+        fromfile=f"a/{path.name}",
+        tofile=f"b/{path.name}",
+    )
+    return "".join(diff)

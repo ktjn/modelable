@@ -123,3 +123,31 @@ def test_preview_never_writes_any_file(tmp_path: Path) -> None:
 
     assert (tmp_path / "orders.mdl").read_bytes() == original_bytes
     assert list(tmp_path.iterdir()) == [tmp_path / "orders.mdl"]
+
+
+def test_preview_discovers_an_inline_wire_declaration(tmp_path: Path) -> None:
+    """M02a: a workspace with neither a block source nor an overlay used to
+    report `0 ready, 0 blocked` even when every declaration carried an inline
+    `@wire` -- the blind spot the Observable consumer-check record named."""
+    (tmp_path / "orders.mdl").write_text(
+        """domain orders {
+          owner: "orders-team"
+          entity Order @ 1 (additive) {
+            @key
+            orderId: uuid
+            @wire(json: "number")
+            amount: u64
+          }
+        }
+        """,
+        encoding="utf-8",
+    )
+
+    preview = preview_migration(tmp_path)
+
+    assert preview.projection_conversions == ()
+    assert preview.overlay_conversions == ()
+    assert [(entry.domain, entry.declaration, entry.version) for entry in preview.wire_conversions] == [
+        ("orders", "Order", 1)
+    ]
+    assert preview.ready_count + preview.blocked_count == 1

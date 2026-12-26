@@ -186,6 +186,7 @@ primitive_type: "string"    -> pt_string
               | "duration"  -> pt_duration
               | "binary"    -> pt_binary
               | "json"      -> pt_json
+              | "document"  -> pt_document
               | "u8"        -> pt_u8
               | "u16"       -> pt_u16
               | "u32"       -> pt_u32
@@ -571,7 +572,7 @@ Alphabetical listing of every named rule and its production.
 | `pick_or_omit_clause` | `"pick" "(" enum_member ("," enum_member)* ")"  -> pick_selection \| "omit" "(" enum_member ("," enum_member)* ")"  -> omit_selection` |
 | `pinned_import` | `"at" dotted_ref "@" INT "#" IDENT` |
 | `primary_index` | `"primary" IDENT ("," IDENT)*` |
-| `primitive_type` | `"string"    -> pt_string \| "int"       -> pt_int \| "float"     -> pt_float \| "bool"      -> pt_bool \| "date"      -> pt_date \| "time"      -> pt_time \| "timestamp" -> pt_timestamp \| "uuid" ("(" INT ")")?  -> pt_uuid \| "duration"  -> pt_duration \| "binary"    -> pt_binary \| "json"      -> pt_json \| "u8"        -> pt_u8 \| "u16"       -> pt_u16 \| "u32"       -> pt_u32 \| "u64"       -> pt_u64 \| "u128"      -> pt_u128 \| "i8"        -> pt_i8 \| "i16"       -> pt_i16 \| "i32"       -> pt_i32 \| "i64"       -> pt_i64 \| "i128"      -> pt_i128` |
+| `primitive_type` | `"string"    -> pt_string \| "int"       -> pt_int \| "float"     -> pt_float \| "bool"      -> pt_bool \| "date"      -> pt_date \| "time"      -> pt_time \| "timestamp" -> pt_timestamp \| "uuid" ("(" INT ")")?  -> pt_uuid \| "duration"  -> pt_duration \| "binary"    -> pt_binary \| "json"      -> pt_json \| "document"  -> pt_document \| "u8"        -> pt_u8 \| "u16"       -> pt_u16 \| "u32"       -> pt_u32 \| "u64"       -> pt_u64 \| "u128"      -> pt_u128 \| "i8"        -> pt_i8 \| "i16"       -> pt_i16 \| "i32"       -> pt_i32 \| "i64"       -> pt_i64 \| "i128"      -> pt_i128` |
 | `principal` | `PRINCIPAL` |
 | `proj_field` | `annotation* field_ident "<-" qualified_field -> direct_field \| annotation* field_ident "=" FIELD_EXPRESSION  -> computed_field` |
 | `projection_body_item` | `proj_field \| access_block \| subscription_block \| generate_block \| materialisation_block \| reservation_block` |

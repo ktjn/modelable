@@ -8,6 +8,12 @@ from modelable.commands.common import console
 from modelable.migration_manifest import build_migration_manifest, write_migration_manifest
 from modelable.operations.compilation import CompilationError
 from modelable.operations.file_transaction import FileTransactionError, LockContentionError
+from modelable.refactor.apply_migration import MigrationApplyError, apply_migration
+from modelable.refactor.compare_migration_manifest import (
+    MigrationManifestComparisonError,
+    compare_against_manifest,
+)
+from modelable.refactor.convert_wire import ConvertWireError
 from modelable.refactor.plan_migration import preview_migration
 from modelable.registry.ids import RegistryIdLockContentionError
 
@@ -27,7 +33,36 @@ def register_migrate_commands(cli_group: click.Group) -> None:
     "--preview",
     "preview",
     is_flag=True,
-    help="Discover and preview every projection-source-block and overlay conversion available today. Writes nothing.",
+    help=(
+        "Discover and preview every projection-source-block, overlay and inline @wire conversion "
+        "available today. Writes nothing."
+    ),
+)
+@click.option(
+    "--apply",
+    "apply_",
+    is_flag=True,
+    help=(
+        "Apply every discovered conversion whose difference was accepted with --accept. "
+        "Writes nothing unless every entry is ready and accepted."
+    ),
+)
+@click.option(
+    "--accept",
+    "accept",
+    multiple=True,
+    help=(
+        "Acceptance key of one reviewed representation difference, as printed by --preview (repeatable). "
+        "A key is bound to that exact comparison and stops matching on any drift."
+    ),
+)
+@click.option(
+    "--compare",
+    "compare",
+    is_flag=True,
+    help=(
+        "Compare the workspace against its captured migration manifest, reporting any drifted field. Writes nothing."
+    ),
 )
 @click.option(
     "--target",
@@ -74,6 +109,9 @@ def migrate(
     source: Path,
     prepare: bool,
     preview: bool,
+    compare: bool,
+    apply_: bool,
+    accept: tuple[str, ...],
     targets: tuple[str, ...],
     registry_ids_path: Path | None,
     enum_numbers_path: Path | None,
@@ -81,12 +119,30 @@ def migrate(
     overlay_path: Path | None,
     domains: tuple[str, ...],
 ) -> None:
-    """Prepare, preview or apply a 2.x -> 3.0 migration.
+    """Prepare, compare, preview or apply a 2.x -> 3.0 migration.
 
-    ``--apply`` is not implemented yet; binding an explicit per-difference
-    review/acceptance decision and an all-or-nothing rollback across every
-    written file land with a later slice.
+    ``--apply`` requires every discovered difference to be accepted by its key
+    from ``--preview``. A key is bound to that exact comparison, so any drift
+    invalidates it. There is deliberately no ``--force``.
     """
+    if compare:
+        workspace_root = source if source.is_dir() else source.parent
+        try:
+            comparison = compare_against_manifest(workspace_root.resolve())
+        except MigrationManifestComparisonError as exc:
+            raise click.ClickException(str(exc)) from exc
+        if comparison.clean:
+            console.print("[green]OK[/green] workspace matches its captured migration manifest")
+            return
+        console.print(
+            f"[yellow]DRIFT[/yellow] {len(comparison.drifted_fields)} field(s) differ from the captured manifest:"
+        )
+        for field_name in comparison.drifted_fields:
+            console.print(f"  - {field_name}")
+        raise click.ClickException(
+            "record each intentional difference against this exact comparison, with reviewer and decision, "
+            "before any write; there is no blanket bypass"
+        )
     if preview:
         workspace_root = source if source.is_dir() else source.parent
         result = preview_migration(workspace_root.resolve())
@@ -106,13 +162,31 @@ def migrate(
                 console.print(
                     f"[yellow]BLOCKED[/yellow] overlay for target '{overlay_entry.target}': {overlay_entry.error}"
                 )
-        console.print(
-            f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; "
-            "no files written (--apply is not implemented yet)"
-        )
+        for wire_entry in result.wire_conversions:
+            identity = f"{wire_entry.domain}.{wire_entry.declaration}@{wire_entry.version}"
+            if wire_entry.ready:
+                console.print(f"[green]READY[/green] inline @wire on {identity}")
+                console.print(wire_entry.diff_text or "", markup=False)
+            else:
+                console.print(f"[yellow]BLOCKED[/yellow] inline @wire on {identity}: {wire_entry.error}")
+            if wire_entry.ready:
+                console.print(f"  accept with: --accept {wire_entry.acceptance_key}")
+        console.print(f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; no files written")
+        return
+    if apply_:
+        workspace_root = source if source.is_dir() else source.parent
+        try:
+            applied = apply_migration(workspace_root.resolve(), accept=accept)
+        except (MigrationApplyError, ConvertWireError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        for conversion in applied.applied:
+            identity = f"{conversion.domain}.{conversion.declaration}@{conversion.version}"
+            paths = ", ".join(str(path) for path in conversion.changed_paths)
+            console.print(f"[green]APPLIED[/green] {identity} [dim]{paths}[/dim]")
+        console.print(f"[green]OK[/green] applied {len(applied.applied)} conversion(s)")
         return
     if not prepare:
-        raise click.ClickException("modelable migrate requires --prepare or --preview; --apply is not implemented yet.")
+        raise click.ClickException("modelable migrate requires --prepare, --preview, --compare or --apply.")
     if not targets:
         raise click.ClickException("modelable migrate --prepare requires at least one --target.")
     try:

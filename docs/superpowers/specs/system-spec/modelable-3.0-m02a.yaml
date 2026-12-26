@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=./schema.json
+# Inline `@wire` -> `mapping` conversion (M02a), the half M02 narrowed
+# away. Bound to the requester-approved D1/D2/D6 direction in
+# ../modelable-3.0-design.md, and to the second of the three blockers
+# recorded in ../../plans/modelable-3.0-consumer-checks-observable.md.
+#
+# Depends on C16 (the `document` value type) and T11a (rust's
+# mapping-aware JSON representation), both landed first in this chain.
+#
+# Two defects were found and fixed while building the equivalence gate,
+# each a prerequisite rather than a side quest:
+#
+# - C10's "semantic-only" signature was not representation-free: C05's
+#   semantic_mdl protects a field's resolved *type* from 2.x lowering,
+#   but the `@wire` annotation itself is still carried and
+#   render_signature_model_version renders it. Moving an option from an
+#   inline annotation into an equivalent mapping -- semantically inert
+#   by construction -- therefore changed it. Fixed by stripping wire
+#   annotations in compute_semantic_only_signature only; the legacy
+#   compute_version_signature is untouched because its outputs are
+#   already published and pinned.
+# - json-schema consumed a mapping's per-field *name* (T06) but not its
+#   `using`, so a converted encoding option silently reverted that
+#   target to the default representation. Fixed by folding the resolved
+#   `using` into the same `@wire(json: ...)` hint view _schema_mapping.py
+#   already reads, so the declared type choice and the emitted
+#   x-modelable-wire metadata both follow from one source.
+#
+# The gate is deliberately NOT plain byte-identity, which is
+# unachievable: the legacy signature counts wire annotations as schema
+# identity, so rust's SCHEMA_CONTENT_SIGNATURE and protobuf's
+# modelable_signature necessarily change. The gate instead proves the
+# conversion semantically inert and every byte difference confined to an
+# embedded legacy signature, checked by substitution rather than waived.
+system: {id: modelable-3.0-m02a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: inline-wire-to-mapping-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      `refactor.convert_wire` converts one declaration's inline
+      `@wire(json: ...)` hints into an equivalent `mapping` declaration
+      written after that declaration, removing the now-redundant
+      annotations, and `modelable migrate --preview` discovers every such
+      declaration. Refuses rather than partially converting whenever an
+      option has no equivalent mapping form or the result would change
+      generated output beyond an embedded legacy signature.
+    preconditions:
+      - a workspace that loads without validation errors
+      - a model or projection version carrying at least one inline `json` wire hint
+    postconditions:
+      - A converted declaration's semantic-only signature is unchanged.
+      - Every verified target's artifact bytes are unchanged except where the difference is confined to an embedded legacy signature, which is reported per artifact.
+      - The converted source reloads cleanly and declares the new mapping.
+      - A failed apply restores the source file's exact original bytes.
+      - Re-running the converter against its own output is rejected rather than writing a second time.
+    invariants:
+      - An option with no equivalent mapping form is reported, never dropped.
+      - A declaration whose hint still reaches a target that does not consume mappings is refused with that target named, never silently re-represented.
+    failure_modes: [ConvertWireError]
+components:
+  - id: inline-wire-to-mapping-conversion-unit
+    version: "0.1"
+    status: specified
+    description: M02a migration-track slice, bound after C16 and T11a.
+    provides: [inline-wire-to-mapping-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_wire.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/commands/migrate.py
+      - cli/src/modelable/registry/signature.py
+      - cli/src/modelable/emitters/_schema_mapping.py
+      - cli/src/modelable/emitters/json_schema.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_wire.py
+      - cli/tests/test_semantic_type_resolution.py
+      - cli/tests/test_plan_migration.py
+    formal_assessment:
+      applies: false
+      rationale: "Single-file, single-declaration source rewrite with an explicit original-bytes restore on failure; no concurrency and no distributed state."
+requirements:
+  - id: MOD-30-M02A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-to-mapping-conversion
+    category: functional
+    criteria:
+      - "A field's `@wire(json: \"<encoding>\")` converts to a mapping `using <encoding>` and the annotation is removed from the source."
+      - "Discovery lists every declaration carrying an inline json wire hint and ignores one carrying only non-json hints."
+      - "`modelable migrate --preview` reports each discovered declaration as ready with its diff or blocked with its exact reason."
+  - id: MOD-30-M02A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-to-mapping-conversion
+    category: contract
+    criteria:
+      - "The converted declaration's semantic-only signature is unchanged; a conversion that changes it is refused."
+      - "Every verified target's generated representation is unchanged, with the only permitted byte difference confined to an embedded legacy signature and reported per artifact."
+      - "compute_semantic_only_signature is independent of a field's `@wire` annotation, while the legacy compute_version_signature deliberately still depends on it."
+  - id: MOD-30-M02A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-to-mapping-conversion
+    kind: non-functional
+    category: resilience
+    criteria:
+      - "An untranslatable option, a mixed-target annotation, or an output difference beyond the legacy signature leaves the source file's exact original bytes on disk."
+      - "Re-running the converter against its own converted output is rejected without writing."
+  - id: MOD-30-M02A-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02a-slice
+    category: functional
+    criteria:
+      - "A declaration-level `@wire(json.fieldCase: ...)` is refused with its exact reason, naming both blocking target defects, rather than silently changing json-schema, typescript and csharp output."
+      - "`markdown` is excluded from the verified target set by the caller, because it lists a field's annotations verbatim as documentation; byte-identity there would require printing retired `@wire` syntax into 3.0 documentation."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02a-field-case-half-not-converted
+    target: inline-wire-to-mapping-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02A-04]
+    waives: verification-category
+    expires: verification
+  - id: m02a-verification-category-gap
+    target: modelable-3.0-m02a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02A-04]
+    waives: verification-category
+    expires: verification
+evidence: []
