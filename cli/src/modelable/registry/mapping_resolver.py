@@ -318,6 +318,35 @@ def resolve_field_representation(
                 f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
                 f"target {target!r} declares an empty physical type"
             )
+        if target == "rust":
+            # Validated here, at workspace load, rather than at emission: C09
+            # rejects an override that cannot hold the field's declared value
+            # domain, and a mapping must not become a way around that check.
+            # The rule is reused rather than restated -- it is handed the
+            # mapped type as the hint it already knows how to judge.
+            from modelable.parser.ir import WireTargetHint
+            from modelable.validation.semantic import (
+                _validate_rust_integer_representation_losslessness,
+                is_safe_rust_wire_type,
+            )
+
+            if not is_safe_rust_wire_type(physical):
+                raise MappingRepresentationError(
+                    f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
+                    f"target {target!r} declares an unsafe native type {physical!r}"
+                )
+            field_def = next((item for item in fields if item.name == field_path.split(".")[0]), None)
+            if isinstance(field_def, FieldDef):
+                lossy = _validate_rust_integer_representation_losslessness(
+                    f"{candidate.domain_name}.{candidate.name}@{candidate.version_number}",
+                    field_def,
+                    WireTargetHint(type=physical),
+                    None,
+                    label=field_path,
+                    field_type=field_def.type,
+                )
+                if lossy:
+                    raise MappingRepresentationError(lossy[0].message)
         if target.startswith("sql-"):
             # Imported here, not at module scope: emitters.sql imports this
             # module for name resolution, so a top-level import would cycle.

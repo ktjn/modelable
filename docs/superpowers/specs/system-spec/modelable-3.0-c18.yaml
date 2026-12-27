@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=./schema.json
+# A mapping carries a field's native Rust type (C18). Bound to the
+# requester-approved D1/D7 direction. Targets `next`, stacked on C17
+# (#999), whose `type` clause this reuses rather than inventing a second
+# spelling for the same idea.
+#
+# Second of the three destinations M07a recorded as missing before
+# `@wire` can be rejected rather than warned about. C17 built the first
+# (SQL physical types); this one covers `@wire(rust.type: ...)`. The
+# third -- `clickhouse`'s closed encoding vocabulary -- is `using`-shaped
+# rather than `type`-shaped and remains.
+#
+# What makes this one delicate is C09's losslessness rule: an override to
+# an unsigned or narrower Rust type is rejected unless an explicit
+# `constraint { min, max }` proves it lossless. A mapping must not become
+# a way around that check, so the same rule runs on the mapped type --
+# reused by handing it the mapped type as the hint it already knows how
+# to judge, not restated -- and at workspace load, where the author sees
+# it, rather than at emission.
+#
+# One resolution point, not many: the mapped type is folded into the
+# field's wire view (`_effective_rust_wire`), so every consumer of the
+# `rust` hint -- the struct field's annotation and the serde attributes
+# that must agree with it -- follows the mapping without each learning
+# about mappings separately.
+system: {id: modelable-3.0-c18-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-native-rust-type
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping's `rust` target block may declare a field's native Rust
+      type, replacing the derived type and the legacy
+      `@wire(rust.type: ...)` override.
+    preconditions:
+      - a workspace with a mapping whose rust target block names a field
+    postconditions:
+      - The declared native type appears in the generated struct field.
+      - The serde attributes that depend on a native-type override follow the mapped type.
+      - A field with no mapped type keeps its derived type.
+    invariants:
+      - "C09's losslessness rule applies to a mapped type exactly as to the legacy override: a narrowing type without a proving constraint is rejected."
+      - An unsafe native type is rejected before it can reach generated code.
+      - Generated output matches the legacy override's, modulo the embedded legacy schema signature.
+    failure_modes: [MappingRepresentationError]
+components:
+  - id: mapping-native-rust-type-unit
+    version: "0.1"
+    status: specified
+    description: Second destination for `@wire` retirement; stacked on C17's `type` clause.
+    provides: [mapping-native-rust-type]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/emitters/rust.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_rust_type.py
+      - cli/tests/test_emit_rust_mapping.py
+    formal_assessment:
+      applies: false
+      rationale: "Reuses an existing clause, an existing validation rule and an existing hint-consumption path; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C18-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-native-rust-type
+    category: functional
+    criteria:
+      - "A `rust` target block's `type \"u64\"` entry sets the generated struct field's Rust type, and round-trips through `render_mdl`."
+      - "The mapped type takes priority over a legacy `@wire(rust.type: ...)` on the same field, mirroring T11a's and C17's precedence."
+      - "A field with no mapped type keeps its derived type, and a workspace with no mapping is unaffected."
+      - "Generated output equals the legacy override's modulo the embedded `SCHEMA_CONTENT_SIGNATURE`, which necessarily differs because the legacy signature counts a wire annotation as schema identity (D5, as M02a recorded)."
+  - id: MOD-30-C18-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-native-rust-type
+    category: contract
+    criteria:
+      - "C09's losslessness rule is applied to the mapped type at workspace load: a narrowing or differently-signed type without a proving `constraint { min, max }` is rejected with the same message the legacy override produces."
+      - "The rule is reused, not restated: the resolver hands `_validate_rust_integer_representation_losslessness` the mapped type as a hint."
+      - "An unsafe native type string is rejected at load, before the emitter's own check would have raised at emission."
+  - id: MOD-30-C18-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c18-slice
+    category: functional
+    criteria:
+      - "The mapped type is folded into the field's wire view at one point, so every consumer of the `rust` hint follows the mapping without separately learning about mappings."
+      - "The third `@wire` destination -- `clickhouse`'s closed encoding vocabulary (`uuid`/`u8`/`string`) -- is not built here: it is `using`-shaped rather than `type`-shaped, so it extends the per-target vocabulary instead."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c18-mapping-bypasses-losslessness-rule
+    target: mapping-native-rust-type
+    treatment: mitigation
+    mitigated_by: [MOD-30-C18-02]
+  - id: c18-verification-category-gap
+    target: modelable-3.0-c18-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C18-03]
+    waives: verification-category
+    expires: verification
+evidence: []

@@ -1246,6 +1246,11 @@ def _emit_model(
     effective_options = (
         explain_target_mapping(mdl, domain.name, model_name, version.version, "json") if mdl is not None else {}
     )
+    # The `rust` target block carries the native type (C18), separate from
+    # `json`'s representation options above.
+    rust_options = (
+        explain_target_mapping(mdl, domain.name, model_name, version.version, "rust") if mdl is not None else {}
+    )
 
     field_specs = _field_specs_from_model_fields(
         version.fields,
@@ -1256,6 +1261,7 @@ def _emit_model(
         declaration_wire=version.wire_targets(),
         suppress_skip_serializing=suppress_skip_serializing,
         effective_options=effective_options,
+        rust_options=rust_options,
     )
 
     warnings: list[str] = []
@@ -2657,6 +2663,7 @@ def _field_specs_from_model_fields(
     declaration_wire: dict[str, WireTargetHint] | None = None,
     suppress_skip_serializing: bool = False,
     effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
+    rust_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
 ) -> list[_FieldSpec]:
     specs: list[_FieldSpec] = []
     for index, field in enumerate(fields):
@@ -2664,7 +2671,7 @@ def _field_specs_from_model_fields(
         shape = TypeShape.from_field_type(
             field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
         )
-        wire = field.wire_targets()
+        wire = _effective_rust_wire(field.wire_targets(), (rust_options or {}).get(field.name, ({}, {}))[0])
         annotation = _shape_annotation(
             shape,
             owner_type=owner_type,
@@ -2747,6 +2754,28 @@ def _field_specs_from_object_fields(
             )
         )
     return specs
+
+
+def _effective_rust_wire(
+    wire: dict[str, WireTargetHint],
+    resolved_options: Mapping[str, Any],
+) -> dict[str, WireTargetHint]:
+    """Fold a mapping's resolved native `type` into the field's wire view (C18).
+
+    Replacing the `rust` hint in one place makes the mapping win wherever the
+    hint is consumed -- the struct field's annotation and the serde attributes
+    that must agree with it -- instead of each consumer learning about mappings
+    separately. Precedence mirrors T11a and C17: a mapping beats the legacy
+    `@wire(rust.type: ...)`.
+    """
+    mapped = resolved_options.get("type")
+    if mapped is None:
+        return wire
+    existing = wire.get("rust")
+    replacement = (
+        WireTargetHint(type=str(mapped)) if existing is None else existing.model_copy(update={"type": str(mapped)})
+    )
+    return {**wire, "rust": replacement}
 
 
 def _shape_annotation(
