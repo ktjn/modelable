@@ -1,5 +1,6 @@
 """Editor grammar keyword/type lists must stay in sync with modelable.lark."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,10 +18,12 @@ def _render(mode: str) -> str:
         [sys.executable, str(SCRIPT), "--grammar", str(GRAMMAR), "--output", mode],
         capture_output=True,
         text=True,
-        # Decode the generator's UTF-8 output explicitly; the platform's
-        # preferred encoding turns non-ASCII into mojibake on a cp1252 console
-        # and the comparison then fails for the wrong reason.
+        # Pin both ends to UTF-8: the child encodes its stdout as UTF-8 rather
+        # than the console codepage, and this process decodes it the same way.
+        # Otherwise a cp1252 console fails the comparison on mojibake instead of
+        # on real grammar drift.
         encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert result.returncode == 0, result.stderr
     return result.stdout

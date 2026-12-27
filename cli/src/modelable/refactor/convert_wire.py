@@ -312,19 +312,21 @@ def _translate(
     return [by_field[field_name] for field_name in field_names if field_name in by_field], untranslatable
 
 
-def _strip_spans(text: str, spans: list[_WireSpan]) -> str:
+def _strip_spans(text: str, spans: Sequence[tuple[int, int]]) -> str:
+    """Remove each `(start, end)` span, taking the whole line when the span is
+    all the line holds. Shared with `convert_generate.py`."""
     out = text
-    for span in sorted(spans, key=lambda item: item.start, reverse=True):
-        line_start = out.rfind("\n", 0, span.start) + 1
-        trailing = span.end
+    for start, end in sorted(spans, reverse=True):
+        line_start = out.rfind("\n", 0, start) + 1
+        trailing = end
         while trailing < len(out) and out[trailing] in " \t":
             trailing += 1
-        leading_blank = out[line_start : span.start].strip() == ""
+        leading_blank = out[line_start:start].strip() == ""
         trailing_blank = trailing < len(out) and out[trailing] == "\n"
         if leading_blank and trailing_blank:
             out = out[:line_start] + out[trailing + 1 :]
         else:
-            out = out[: span.start] + out[trailing:]
+            out = out[:start] + out[trailing:]
     return out
 
 
@@ -385,7 +387,7 @@ def convert_wire(
     )
 
     rendered = "\n".join(_indent(_render_mapping(mapping), 2))
-    stripped = _strip_spans(text, [span for span, _ in spans])
+    stripped = _strip_spans(text, [(span.start, span.end) for span, _ in spans])
     changes: dict[Path, str] = {path: stripped}
     created: list[Path] = []
     if split_mappings:

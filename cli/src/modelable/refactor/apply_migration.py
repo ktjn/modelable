@@ -28,6 +28,7 @@ from pathlib import Path
 
 from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
+from modelable.refactor.convert_generate import convert_generate
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
@@ -60,8 +61,26 @@ class AppliedConversion:
 
 
 @dataclass(frozen=True)
+class AppliedGenerateConversion:
+    """The workspace-wide `generate {}` -> `[generate]` move (M03).
+
+    Recorded separately from `AppliedConversion`: `[generate]` is one
+    workspace-level table, so every block converts together and the entry has
+    no single declaration identity. It carries no acceptance key either -- the
+    conversion is verified byte-identical for every target it selects, so there
+    is no representation difference to review.
+    """
+
+    scopes: tuple[str, ...]
+    targets: tuple[str, ...]
+    changed_paths: tuple[Path, ...]
+    created_paths: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
 class MigrationApplyResult:
     applied: tuple[AppliedConversion, ...]
+    generate: AppliedGenerateConversion | None = None
 
 
 def apply_migration(
@@ -94,6 +113,7 @@ def apply_migration(
         if not entry.ready
     ]
     blocked += [f"overlay '{entry.target}': {entry.error}" for entry in preview.overlay_conversions if not entry.ready]
+    blocked += [f"generate block(s): {entry.error}" for entry in preview.generate_conversions if not entry.ready]
     if blocked:
         raise MigrationApplyError(
             "the workspace has blocked conversion(s); resolve them before applying any: " + "; ".join(blocked)
@@ -121,10 +141,18 @@ def apply_migration(
         )
         for entry in preview.wire_conversions
     ]
+    generate_entry = next(iter(preview.generate_conversions), None)
+    planned_generate = convert_generate(workspace_root) if generate_entry is not None else None
+
     all_changes = {path: text for result in planned for path, text in result.changes.items()}
+    if planned_generate is not None:
+        all_changes.update(planned_generate.changes)
     all_created = tuple(path for result in planned for path in result.created)
+    if planned_generate is not None:
+        all_created += planned_generate.created
 
     applied: list[AppliedConversion] = []
+    applied_generate: AppliedGenerateConversion | None = None
     with restore_on_failure(all_changes, all_created):
         for entry in preview.wire_conversions:
             # Recomputed against current disk state rather than reusing the
@@ -150,6 +178,19 @@ def apply_migration(
                     created_paths=fresh.created,
                 )
             )
+        if generate_entry is not None:
+            # Recomputed last, against current disk state: a wire conversion in
+            # this batch may have rewritten the same file, which moves the
+            # block spans this conversion strips.
+            fresh_generate = convert_generate(workspace_root)
+            for changed, candidate in fresh_generate.changes.items():
+                changed.write_text(candidate, encoding="utf-8", newline="\n")
+            applied_generate = AppliedGenerateConversion(
+                scopes=fresh_generate.scopes,
+                targets=fresh_generate.targets,
+                changed_paths=tuple(sorted(fresh_generate.changes)),
+                created_paths=fresh_generate.created,
+            )
         reloaded = load_workspace(workspace_root)
         reload_errors = [item for item in reloaded.errors if item.severity == "error"]
         if reload_errors:
@@ -158,4 +199,4 @@ def apply_migration(
                 + "; ".join(render_diagnostic(item) for item in reload_errors)
             )
 
-    return MigrationApplyResult(applied=tuple(applied))
+    return MigrationApplyResult(applied=tuple(applied), generate=applied_generate)

@@ -2,13 +2,14 @@
 workspace today (Modelable 3.0 migration plan M06, D6/D8 -- preview half
 only).
 
-Orchestrates M01's `convert_projection_source`, M02's `convert_overlay`
-and M02a's `convert_wire` across the whole workspace: every projection
-declared with the legacy `{ from ... }` block source form, every
-`[[target]]` entry in `modelable.toml` with a configured overlay, and every
-declaration carrying an inline `@wire(json: ...)` hint. Writes nothing --
-each entry reports either a ready diff (the underlying converter already
-verified byte-identical output) or the exact reason it is blocked.
+Orchestrates M01's `convert_projection_source`, M02's `convert_overlay`,
+M02a's `convert_wire` and M03's `convert_generate` across the whole
+workspace: every projection declared with the legacy `{ from ... }` block
+source form, every `[[target]]` entry in `modelable.toml` with a configured
+overlay, every declaration carrying an inline `@wire(json: ...)` hint, and
+every inline `generate {}` block. Writes nothing -- each entry reports
+either a ready diff (the underlying converter already verified
+byte-identical output) or the exact reason it is blocked.
 
 `--apply` is deliberately not built here. Binding an explicit per-
 difference review/acceptance decision to its exact inputs and
@@ -29,6 +30,11 @@ from pathlib import Path
 from modelable.compiler.workspace import load_workspace
 from modelable.config import ModelableConfig, load_config
 from modelable.refactor._projection_source_block import discover_projection_source_blocks
+from modelable.refactor.convert_generate import (
+    ConvertGenerateError,
+    convert_generate,
+    discover_generate_blocks,
+)
 from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
 from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
 from modelable.refactor.convert_wire import (
@@ -93,14 +99,37 @@ class WireConversionPreview:
 
 
 @dataclass(frozen=True)
+class GenerateConversionPreview:
+    scopes: tuple[str, ...]
+    targets: tuple[str, ...]
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
 class MigrationPreview:
     projection_conversions: tuple[ProjectionConversionPreview, ...]
     overlay_conversions: tuple[OverlayConversionPreview, ...]
     wire_conversions: tuple[WireConversionPreview, ...] = ()
+    generate_conversions: tuple[GenerateConversionPreview, ...] = ()
 
     @property
-    def _entries(self) -> tuple[ProjectionConversionPreview | OverlayConversionPreview | WireConversionPreview, ...]:
-        return (*self.projection_conversions, *self.overlay_conversions, *self.wire_conversions)
+    def _entries(
+        self,
+    ) -> tuple[
+        ProjectionConversionPreview | OverlayConversionPreview | WireConversionPreview | GenerateConversionPreview,
+        ...,
+    ]:
+        return (
+            *self.projection_conversions,
+            *self.overlay_conversions,
+            *self.wire_conversions,
+            *self.generate_conversions,
+        )
 
     @property
     def ready_count(self) -> int:
@@ -171,4 +200,21 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
         except ConvertWireError as exc:
             wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
 
-    return MigrationPreview(tuple(projection_previews), tuple(overlay_previews), tuple(wire_previews))
+    generate_previews: list[GenerateConversionPreview] = []
+    generate_sites = discover_generate_blocks(sources_by_path)
+    if generate_sites:
+        scopes = tuple(scope for _, scope in generate_sites)
+        try:
+            generate_result = convert_generate(workspace_root)
+            generate_previews.append(
+                GenerateConversionPreview(scopes, generate_result.targets, generate_result.diff_text, None)
+            )
+        except ConvertGenerateError as exc:
+            generate_previews.append(GenerateConversionPreview(scopes, (), None, str(exc)))
+
+    return MigrationPreview(
+        tuple(projection_previews),
+        tuple(overlay_previews),
+        tuple(wire_previews),
+        tuple(generate_previews),
+    )

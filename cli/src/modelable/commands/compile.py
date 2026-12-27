@@ -41,6 +41,11 @@ def register_compile_commands(cli_group: click.Group) -> None:
     cli_group.add_command(docs)
 
 
+def _configured_out(config_root: Path, configured: Path | None) -> Path | None:
+    """Resolve a `[generate.out]` entry against the configuration's own directory."""
+    return None if configured is None else config_root / configured
+
+
 @click.command()
 @click.argument("source", default=".", type=click.Path(exists=True, path_type=Path))
 @click.option(
@@ -176,11 +181,16 @@ def compile(
             protobuf_numbers_path = (
                 legacy_protobuf_numbers if legacy_protobuf_numbers.exists() else cache_dir / "protobuf-numbers.lock"
             )
+        config = load_config(source_root)
+        configured_out_dirs = config.generate_out_dirs()
+        config_root = config.path.parent if config.path is not None else source_root
         if target is not None:
             # An explicit single target keeps the existing flat --out layout.
-            build_targets: list[tuple[str, Path | None]] = [(target, out_dir)]
+            configured_out = configured_out_dirs.get(target)
+            resolved_out = out_dir if out_dir is not None else _configured_out(config_root, configured_out)
+            build_targets: list[tuple[str, Path | None]] = [(target, resolved_out)]
         else:
-            configured = load_config(source_root).generate_targets()
+            configured = config.generate_targets()
             if not configured:
                 raise click.ClickException(
                     "modelable compile needs a target: pass --target, or list targets in "
@@ -189,7 +199,15 @@ def compile(
             # Each target writes its own modelable-artifact-manifest.json, so a
             # multi-target build gives each one its own subdirectory.
             base = out_dir or Path("./dist")
-            build_targets = [(name, base / name) for name in configured]
+            build_targets = [
+                (
+                    name,
+                    base / name
+                    if out_dir is not None
+                    else (_configured_out(config_root, configured_out_dirs.get(name)) or base / name),
+                )
+                for name in configured
+            ]
 
         results = []
         with use_legacy_numeric_json(True if legacy_ts_numbers else None):
