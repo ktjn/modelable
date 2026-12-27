@@ -592,18 +592,24 @@ class MdlTransformer(Transformer[list[object], Any]):
         field_path = str(items[0])
         as_name: str | None = None
         using: str | None = None
+        physical_type: str | None = None
         for item in items[1:]:
             if isinstance(item, tuple) and item[0] == "mapping_as":
                 as_name = cast(str, item[1])
             elif isinstance(item, tuple) and item[0] == "mapping_using":
                 using = cast(str, item[1])
-        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using)
+            elif isinstance(item, tuple) and item[0] == "mapping_type":
+                physical_type = cast(str, item[1])
+        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using, physical_type=physical_type)
 
     def mapping_as_clause(self, items: list[object]) -> tuple[str, str]:
         return ("mapping_as", _str(items[0]))
 
     def mapping_using_clause(self, items: list[object]) -> tuple[str, str]:
         return ("mapping_using", str(items[0]))
+
+    def mapping_type_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_type", _str(items[0]))
 
     def fi_ident(self, items: list[object]) -> Token:
         return items[0]  # type: ignore[return-value]

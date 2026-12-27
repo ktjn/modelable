@@ -397,9 +397,14 @@ mapping_target_block: IDENT "{" mapping_item* "}"
 mapping_item: mapping_naming_item | mapping_decl_as_item | mapping_field_item
 mapping_naming_item: "naming" IDENT
 mapping_decl_as_item: "as" ESCAPED_STRING
-mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause?
+mapping_field_item: dotted_ref mapping_as_clause? mapping_using_clause? mapping_type_clause?
 mapping_as_clause: "as" ESCAPED_STRING
 mapping_using_clause: "using" IDENT
+// `type "<physical type>"` (D7): the target's own physical type for this
+// field. Distinct from `using`, which selects from a closed per-value-family
+// vocabulary; a physical type is an open string the target understands, so
+// the emitter validates it before it reaches generated DDL.
+mapping_type_clause: "type" ESCAPED_STRING
 
 // `ownership Model @ N { owner: "..." contact: "..." }` (3.0 D7): an
 // independent declaration overriding the domain's default owner/contact
@@ -535,11 +540,12 @@ Alphabetical listing of every named rule and its production.
 | `mapping_as_clause` | `"as" ESCAPED_STRING` |
 | `mapping_decl` | `"mapping" IDENT mapping_version? mapping_for_clause? "{" mapping_target_block* "}"` |
 | `mapping_decl_as_item` | `"as" ESCAPED_STRING` |
-| `mapping_field_item` | `dotted_ref mapping_as_clause? mapping_using_clause?` |
+| `mapping_field_item` | `dotted_ref mapping_as_clause? mapping_using_clause? mapping_type_clause?` |
 | `mapping_for_clause` | `"for" dotted_ref "@" version_spec` |
 | `mapping_item` | `mapping_naming_item \| mapping_decl_as_item \| mapping_field_item` |
 | `mapping_naming_item` | `"naming" IDENT` |
 | `mapping_target_block` | `IDENT "{" mapping_item* "}"` |
+| `mapping_type_clause` | `"type" ESCAPED_STRING` |
 | `mapping_using_clause` | `"using" IDENT` |
 | `mapping_version` | `"@" INT` |
 | `materialisation_block` | `"materialisation" "{" materialisation_item* "}"` |
