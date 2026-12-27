@@ -1,0 +1,6 @@
+[generate]
+targets = ["markdown", "typescript"]
+
+[generate.out]
+markdown = "./generated/docs/"
+typescript = "./generated/types/"

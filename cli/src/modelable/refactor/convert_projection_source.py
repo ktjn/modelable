@@ -19,6 +19,7 @@ from pathlib import Path
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.diagnostics.model import render_diagnostic
 from modelable.parser.ir import ParseError
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._projection_source_block import find_projection_source_block
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 
@@ -39,7 +40,7 @@ def convert_projection_source(root: Path, domain: str, projection: str, version:
         workspace = load_workspace(root)
     except ParseError as exc:
         raise ConvertProjectionSourceError(str(exc)) from exc
-    error_diagnostics = [d for d in workspace.errors if d.severity == "error"]
+    error_diagnostics = blocking_errors(workspace.errors)
     if error_diagnostics:
         rendered = "; ".join(render_diagnostic(d) for d in error_diagnostics)
         raise ConvertProjectionSourceError(f"workspace has validation errors: {rendered}")
@@ -66,7 +67,7 @@ def convert_projection_source(root: Path, domain: str, projection: str, version:
         for path in sorted(candidate_text_by_path)
     ]
     candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = [d for d in candidate_workspace.errors if d.severity == "error"]
+    candidate_errors = blocking_errors(candidate_workspace.errors)
     if candidate_errors:
         rendered = "; ".join(render_diagnostic(d) for d in candidate_errors)
         raise ConvertProjectionSourceError(f"conversion would produce an invalid workspace: {rendered}")
@@ -86,7 +87,7 @@ def apply_convert_projection_source(
     try:
         result.written_path.write_text(candidate_text, encoding="utf-8", newline="\n")
         reloaded = load_workspace(root)
-        reload_errors = [d for d in reloaded.errors if d.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             rendered = "; ".join(render_diagnostic(d) for d in reload_errors)
             raise ConvertProjectionSourceError(f"reloaded workspace has validation errors: {rendered}")

@@ -26,6 +26,7 @@ from modelable.overlay_conversion import convert_overlay_to_mapping
 from modelable.overlays import load_overlay
 from modelable.parser.ir import MappingDecl
 from modelable.parser.parse import parse_text
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._projection_source_block import _domain_name, _offset
 
 
@@ -89,7 +90,7 @@ def convert_overlay(root: Path, target_name: str) -> ConvertOverlayResult:
     dialect = document.target.removeprefix("sql-")
 
     workspace = load_workspace(root)
-    error_diagnostics = [d for d in workspace.errors if d.severity == "error"]
+    error_diagnostics = blocking_errors(workspace.errors)
     if error_diagnostics:
         rendered = "; ".join(render_diagnostic(d) for d in error_diagnostics)
         raise ConvertOverlayError(f"workspace has validation errors: {rendered}")
@@ -127,7 +128,7 @@ def convert_overlay(root: Path, target_name: str) -> ConvertOverlayResult:
         for path in sorted(candidate_text_by_path)
     ]
     candidate_workspace = load_workspace_from_sources(candidate_sources, config=config)
-    candidate_errors = [d for d in candidate_workspace.errors if d.severity == "error"]
+    candidate_errors = blocking_errors(candidate_workspace.errors)
     if candidate_errors:
         rendered = "; ".join(render_diagnostic(d) for d in candidate_errors)
         raise ConvertOverlayError(f"conversion would produce an invalid workspace: {rendered}")
@@ -183,7 +184,7 @@ def apply_convert_overlay(root: Path, target_name: str) -> ConvertOverlayResult:
         result.mdl_path.write_text(candidate_mdl_text, encoding="utf-8", newline="\n")
         result.config_path.write_text(result.candidate_config_text, encoding="utf-8", newline="\n")
         reloaded = load_workspace(root)
-        reload_errors = [d for d in reloaded.errors if d.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             rendered = "; ".join(render_diagnostic(d) for d in reload_errors)
             raise ConvertOverlayError(f"reloaded workspace has validation errors: {rendered}")

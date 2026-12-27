@@ -26,7 +26,11 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- **Breaking (3.0, `next` only):** an inline `generate {}` block and a `@custom(...)` annotation are now rejected with a located diagnostic instead of a warning, each naming its replacement — `[generate]` in `modelable.toml` with the `modelable migrate` command that converts the block, and typed facets (`modelable.facets/v1`) for the annotation. Only the retired forms with a complete conversion are rejected: `@wire`, the `json` value-type spelling and `reserved protobuf {}` still warn, because an annotation carrying a non-`json` target, a `json`-to-`document` respelling and an inline reservation transfer each lack a converter, and rejecting them would leave a workspace nowhere to go. The grammar still accepts every retired form so `modelable migrate --preview` can read and convert a rejected workspace; every conversion gate admits a retired-form rejection and stops only for a genuine validation error. `samples/` is converted accordingly.
+
 ### Fixed
+
+- A conversion no longer loses the workspace's own configuration when checking its candidate. `refactor.convert_generate` and `refactor.convert_wire` loaded the candidate workspace without `modelable.toml`, so a `[defaults] auto_projections` setting vanished and the candidate reported unresolved references for projections the conversion never touched — a workspace configured that way could not be converted at all. Found converting this repository's own `samples/scenarios/09-auto-projections`.
 
 - A direct-mapped projection field now inherits its source field's `@wire` hints in TypeScript. The same value emitted as `number` from its entity and `string` from a projection of it, silently, until the hint was repeated on every projection field — reported by a consumer (#981). `emitters/rust.py` already resolved this through a private chain walk, so the two targets disagreed about one value; that walk is now the shared `compat.projection_fields.resolve_projection_field_wire`, used by both, and the private duplicate is gone. A projection field's own hint still overrides its source's, and inheritance reaches through a chained projection.
 

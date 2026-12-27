@@ -50,10 +50,4 @@ workspace "analytics-platform" {
     }
   ]
 
-  generate {
-    docs          -> "./generated/docs/"
-    typescript    -> "./generated/types/"
-    jsonschema    -> "./generated/jsonschema/"
-    sql(postgres) -> "./generated/sql/"
-  }
 }

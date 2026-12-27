@@ -1375,12 +1375,13 @@ def test_runtime_command_is_not_registered():
     assert "No such command 'runtime'" in result.output
 
 
-def test_validate_prints_migrate_warnings_with_literal_brackets_intact(tmp_path):
+def test_validate_prints_migrate_diagnostics_with_literal_brackets_intact(tmp_path):
     """A diagnostic message containing literal `[...]` text (the generate_block
     MIGRATE message points at `[generate]` in modelable.toml) must survive Rich
     console rendering unescaped -- Rich's markup parser otherwise silently
     consumes unrecognized `[...]` tags, corrupting the message (Modelable 3.0
-    migration plan M12)."""
+    migration plan M12). M07 turned this diagnostic into a rejection, so the
+    same escaping has to hold on the error path."""
     mdl = tmp_path / "workspace.mdl"
     mdl.write_text(
         """
@@ -1400,7 +1401,7 @@ domain customer {
 
     result = CliRunner().invoke(cli, ["validate", str(mdl)])
 
-    assert result.exit_code == 0
+    assert result.exit_code != 0
     assert "[generate]" in result.output
 
 

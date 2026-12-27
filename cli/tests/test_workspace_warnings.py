@@ -79,7 +79,7 @@ def test_inline_wire_annotation_produces_migration_warning_with_location():
     assert migrate_warnings[0].line is not None
 
 
-def test_generate_block_produces_migration_warning():
+def test_generate_block_is_rejected():
     source = WorkspaceDocumentSource(
         path=Path("orders.mdl"),
         uri="file:///orders.mdl",
@@ -98,13 +98,15 @@ def test_generate_block_produces_migration_warning():
 
     workspace = load_workspace_from_sources([source])
 
-    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
-    assert len(migrate_warnings) == 1
-    assert "generate" in migrate_warnings[0].message
-    assert "[generate]" in migrate_warnings[0].message
+    rejections = [e for e in workspace.errors if e.code == "MIGRATE"]
+    assert len(rejections) == 1
+    assert "generate" in rejections[0].message
+    assert "[generate]" in rejections[0].message
+    assert "modelable migrate" in rejections[0].message
+    assert not [w for w in workspace.warnings if w.code == "MIGRATE"]
 
 
-def test_custom_annotation_produces_migration_warning():
+def test_custom_annotation_is_rejected():
     source = WorkspaceDocumentSource(
         path=Path("orders.mdl"),
         uri="file:///orders.mdl",
@@ -122,10 +124,11 @@ def test_custom_annotation_produces_migration_warning():
 
     workspace = load_workspace_from_sources([source])
 
-    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
-    assert len(migrate_warnings) == 1
-    assert "@custom" in migrate_warnings[0].message
-    assert "facet" in migrate_warnings[0].message
+    rejections = [e for e in workspace.errors if e.code == "MIGRATE"]
+    assert len(rejections) == 1
+    assert "@custom" in rejections[0].message
+    assert "facet" in rejections[0].message
+    assert not [w for w in workspace.warnings if w.code == "MIGRATE"]
 
 
 def test_reservation_block_produces_migration_warning():

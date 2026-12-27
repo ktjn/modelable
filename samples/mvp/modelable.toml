@@ -1,0 +1,6 @@
+[generate]
+targets = ["json-schema", "markdown"]
+
+[generate.out]
+json-schema = "./generated/schema/"
+markdown = "./generated/docs/"

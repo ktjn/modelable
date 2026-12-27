@@ -52,9 +52,9 @@ Definition files use the Modelable IDL with the `.mdl` extension. The grammar is
 
 | Keyword | Purpose |
 |:--------|:--------|
-| `domain` | Owns models, projections, and a `generate` block |
+| `domain` | Owns models, projections, mappings, and ownership declarations |
 | `binding` | Wires a model to a concrete adapter instance |
-| `workspace` | Workspace-level `generate` block |
+| `workspace` | Workspace name, description, and package declarations |
 
 **Within a domain:**
 
@@ -65,7 +65,7 @@ Definition files use the Modelable IDL with the `.mdl` extension. The grammar is
 | `event` | Immutable fact (no `@key`) |
 | `value` | Embedded value object (no `@key`) |
 | `projection` | Versioned derived contract |
-| `generate` | Output target declarations |
+| `mapping` | Per-target representation rules (`as`, `using`) |
 
 **Projection field operators:**
 

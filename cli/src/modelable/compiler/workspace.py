@@ -210,7 +210,9 @@ def load_workspace_from_sources(
             migration_diags = find_migration_diagnostics(tree, path=source_location)
             source_errors.extend(d for d in syntax_diags if d.severity == "error")
             source_warnings = [d for d in syntax_diags if d.severity != "error"]
-            source_warnings.extend(migration_diags)
+            # A retired form whose replacement exists is rejected, not warned (M07).
+            source_errors.extend(d for d in migration_diags if d.severity == "error")
+            source_warnings.extend(d for d in migration_diags if d.severity != "error")
             cloned_domains = [_clone_domain_containers(domain) for domain in raw_mdl.domains]
             mdl = raw_mdl.model_copy(update={"domains": cloned_domains})
             ws_source = WorkspaceSource(

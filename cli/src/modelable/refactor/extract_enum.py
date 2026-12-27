@@ -50,6 +50,7 @@ from modelable.compiler.workspace import (
 )
 from modelable.diagnostics.model import render_diagnostic
 from modelable.parser.ir import EnumType
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 
 _DOMAIN_PATTERN = re.compile(r'^\s*domain\s+(?:"(?P<quoted>[^"]+)"|(?P<name>[A-Za-z_][A-Za-z0-9_]*))')
@@ -124,7 +125,7 @@ def extract_enum(root: Path, plan: ExtractEnumPlan) -> ExtractEnumResult:
         raise ExtractEnumError("duplicate field selection: each location may only be selected once")
 
     workspace = load_workspace(root)
-    error_diagnostics = [d for d in workspace.errors if d.severity == "error"]
+    error_diagnostics = blocking_errors(workspace.errors)
     if error_diagnostics:
         rendered = "; ".join(render_diagnostic(d) for d in error_diagnostics)
         raise ExtractEnumError(f"workspace has validation errors: {rendered}")
@@ -173,7 +174,7 @@ def extract_enum(root: Path, plan: ExtractEnumPlan) -> ExtractEnumResult:
         for path in sorted(candidate_texts)
     ]
     candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = [d for d in candidate_workspace.errors if d.severity == "error"]
+    candidate_errors = blocking_errors(candidate_workspace.errors)
     if candidate_errors:
         rendered = "; ".join(render_diagnostic(d) for d in candidate_errors)
         raise ExtractEnumError(f"extraction would produce an invalid workspace: {rendered}")
@@ -203,7 +204,7 @@ def apply_extract_enum(root: Path, plan: ExtractEnumPlan) -> ExtractEnumResult:
             path.write_text(candidate_texts[path], encoding="utf-8", newline="\n")
             written.append(path)
         reloaded = load_workspace(root)
-        reload_errors = [d for d in reloaded.errors if d.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             rendered = "; ".join(render_diagnostic(d) for d in reload_errors)
             raise ExtractEnumError(f"reloaded workspace has validation errors: {rendered}")

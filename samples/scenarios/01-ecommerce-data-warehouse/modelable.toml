@@ -1,0 +1,8 @@
+[generate]
+targets = ["json-schema", "markdown", "sql-clickhouse", "typescript"]
+
+[generate.out]
+json-schema = "./generated/jsonschema/"
+markdown = "./generated/docs/"
+sql-clickhouse = "./generated/sql/"
+typescript = "./generated/types/"

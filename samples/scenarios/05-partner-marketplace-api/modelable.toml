@@ -1,0 +1,8 @@
+[generate]
+targets = ["json-schema", "markdown", "openapi", "protobuf", "typescript"]
+
+[generate.out]
+markdown = "./generated/docs/"
+openapi = "./generated/openapi/"
+protobuf = "./generated/proto/"
+typescript = "./generated/types/"
