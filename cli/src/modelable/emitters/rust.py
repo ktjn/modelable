@@ -1363,6 +1363,12 @@ def _emit_projection(
 
     field_specs: list[_FieldSpec] = []
     warnings: list[str] = []
+    # A mapping's `rust` block for this projection: the native type (C18) and
+    # the clickhouse-rs codec (C19). The projection path resolved no mapping
+    # options at all before, so C18's `type` silently did not apply here.
+    projection_rust_options = (
+        explain_target_mapping(mdl, domain.name, projection_name, version.version, "rust") if mdl is not None else {}
+    )
     storage_gated = sqlx_fromrow or clickhouse_row
     default_cased_fields: list[str] = []
     for index, field in enumerate(version.fields):
@@ -1371,7 +1377,10 @@ def _emit_projection(
             warnings.append(type_loss(f"{domain.name}.{projection_name}.{field.name}"))
             field_specs.append(_FieldSpec(index=index, name=field.name, annotation="String", optional=False))
             continue
-        wire = resolve_projection_field_wire(field, version, mdl)
+        wire = _effective_rust_wire(
+            resolve_projection_field_wire(field, version, mdl),
+            projection_rust_options.get(field.name, ({}, {}))[0],
+        )
         _append_enum_collision_warnings(
             field_shape,
             owner=f"{type_name}.{field.name}",
@@ -2756,6 +2765,10 @@ def _field_specs_from_object_fields(
     return specs
 
 
+_CLICKHOUSE_CODECS: dict[str, str] = {"clickhouse_uuid": "uuid"}
+"""A rust-target `using` codec value mapped to the encoding its consumer reads."""
+
+
 def _effective_rust_wire(
     wire: dict[str, WireTargetHint],
     resolved_options: Mapping[str, Any],
@@ -2769,13 +2782,28 @@ def _effective_rust_wire(
     `@wire(rust.type: ...)`.
     """
     mapped = resolved_options.get("type")
-    if mapped is None:
+    codec = resolved_options.get("using")
+    if mapped is None and codec not in _CLICKHOUSE_CODECS:
         return wire
-    existing = wire.get("rust")
-    replacement = (
-        WireTargetHint(type=str(mapped)) if existing is None else existing.model_copy(update={"type": str(mapped)})
-    )
-    return {**wire, "rust": replacement}
+    out = dict(wire)
+    if mapped is not None:
+        existing = out.get("rust")
+        out["rust"] = (
+            WireTargetHint(type=str(mapped)) if existing is None else existing.model_copy(update={"type": str(mapped)})
+        )
+    if codec in _CLICKHOUSE_CODECS:
+        # The clickhouse-rs codec is expressed as a `using` value on the rust
+        # target (C19) and consumed through the same `clickhouse` hint the
+        # retired annotation populated, so every reader follows the mapping
+        # without learning about mappings separately.
+        existing_ch = out.get("clickhouse")
+        encoding = _CLICKHOUSE_CODECS[str(codec)]
+        out["clickhouse"] = (
+            WireTargetHint(encoding=encoding)
+            if existing_ch is None
+            else existing_ch.model_copy(update={"encoding": encoding})
+        )
+    return out
 
 
 def _shape_annotation(
