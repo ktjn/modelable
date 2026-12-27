@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=./schema.json
+# M07's fourth removal surface (M07d): reject unsupported `binding {}`
+# properties. Bound to the requester-approved D4 direction and to the
+# G0/M07 approval in ../../plans/modelable-3.0-roadmap.md. Targets `next`.
+#
+# T04 recorded this as outstanding: "binding/adapter/table/dialect
+# resolution and 'reject unsupported binding properties' -- binding_decl
+# remains the opaque, deferred top-level form it already was."
+#
+# A binding honours exactly `adapter`, `model` and `table`. Everything
+# else parsed into nothing behind a single DEFERRED warning. Unlike
+# M07a's `@wire`, there is no destination to convert to and none is
+# coming: ROADMAP's "Explicitly not planned" lists broker abstraction,
+# database synchronization and runtime execution. The guidance is
+# therefore to delete the property, and the diagnostic is located on the
+# property so the author can see exactly what to remove.
+#
+# Scope decision the requester settled, because it costs real sample
+# content: this repository's own scenarios declared ~470 lines of
+# `role`/`config {}`/`fields`/`topic`/`source`/`projection`/`mode` that
+# the compiler never read, and three samples/README.md highlights
+# advertised features (ClickHouse engine selection, S3 object-lock,
+# per-binding column maps) that lived entirely in that ignored content.
+# The samples are stripped to the honoured properties, so they now show
+# exactly what the compiler honours -- gate 7 -- and the README no longer
+# advertises parsed-and-ignored behaviour.
+system: {id: modelable-3.0-m07d-slice, version: "0.1", status: draft}
+capabilities:
+  - id: binding-property-rejection
+    version: "0.1"
+    status: specified
+    description: >-
+      A `binding {}` property outside `adapter`, `model` and `table` is
+      rejected with a located error naming the binding and the property.
+    preconditions:
+      - a workspace declaring a binding
+    postconditions:
+      - Each unsupported property yields one located error naming it and its binding.
+      - Content nested inside an unsupported property yields no additional diagnostic.
+      - A binding declaring only honoured properties loads with no binding diagnostic at all.
+    invariants:
+      - The grammar still parses the opaque form, so a 2.x file can be read and corrected rather than failing to parse.
+      - "`modelable capabilities` reports the construct as removed rather than deferred."
+    failure_modes: [CompilationDiagnosticsError]
+components:
+  - id: binding-property-rejection-unit
+    version: "0.1"
+    status: specified
+    description: M07's fourth removal surface; closes the half T04 recorded as outstanding.
+    provides: [binding-property-rejection]
+    source_paths:
+      - cli/src/modelable/validation/deferred_syntax.py
+      - cli/src/modelable/capabilities.py
+      - docs/language-reference.md
+      - samples/README.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_binding_property_rejection.py
+      - cli/tests/test_deferred_syntax.py
+      - cli/tests/test_capabilities.py
+      - cli/tests/test_capability_manifest_linkage.py
+    formal_assessment:
+      applies: false
+      rationale: "Diagnostic severity and location for a parsed-and-discarded construct; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M07D-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: binding-property-rejection
+    category: functional
+    criteria:
+      - "An unsupported scalar property and an unsupported block property are each rejected with an error naming the binding, the property, and the three honoured properties."
+      - "Each rejection carries its own source span, located on the property rather than on the binding."
+      - "Exactly one diagnostic is produced per unsupported property: content nested inside an opaque property's braces adds none."
+      - "A binding declaring only `adapter`, `model` and `table` produces no binding diagnostic of any severity."
+      - "Every property this repository's samples actually used -- role, config, fields, topic, source, projection, mode -- is rejected, each pinned by a parametrised case."
+  - id: MOD-30-M07D-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: binding-property-rejection
+    category: contract
+    criteria:
+      - "`modelable capabilities` reports `binding-opaque-content` with status `removed` in a `removed_features` group, not as a deferred feature, so the rejection is discoverable without a failed compile."
+      - "The manifest's `all()` covers the new group, and the deferred-feature invariant that every entry has status `deferred` still holds."
+      - "The grammar is unchanged, so a 2.x file carrying an unsupported property still parses and reports a located error rather than a parse failure."
+  - id: MOD-30-M07D-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: binding-property-rejection
+    category: semantic
+    criteria:
+      - "Every sample binding is stripped to the honoured properties, using each unsupported property's own parse-tree span rather than a text pattern, so nested braces cannot confuse the removal."
+      - "`samples/README.md` no longer advertises behaviour that lived in the removed content (ClickHouse engine selection, S3 object-lock mode, per-binding column maps)."
+      - "`docs/language-reference.md` §4.4 drops `fields` from its binding example and states the rejection, directing column naming to a storage `mapping`."
+  - id: MOD-30-M07D-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07d-slice
+    category: functional
+    criteria:
+      - "The cost of this removal -- roughly 470 lines of sample deployment configuration and three documented scenario highlights -- was put to the requester before implementation rather than absorbed silently."
+      - "M07's last surface, superseded-test cleanup, is not implemented here."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07d-removes-illustrative-sample-content
+    target: binding-property-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07D-03, MOD-30-M07D-04]
+  - id: m07d-verification-category-gap
+    target: modelable-3.0-m07d-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07D-04]
+    waives: verification-category
+    expires: verification
+evidence: []

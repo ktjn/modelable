@@ -76,7 +76,6 @@ def test_every_deferred_feature_is_linked_or_acknowledged():
         "consumer-declarations",
         "subscriptions",
         "materialisation",
-        "binding-opaque-content",
     ],
 )
 def test_named_deferred_feature_has_at_least_one_test_ref(name: str):

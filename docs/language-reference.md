@@ -994,13 +994,15 @@ binding customer-postgres {
   model: customer.Customer @ 2
   adapter: postgres
   table: "customers"
-  fields: {
-    customerId -> customer_id
-    legalName  -> legal_name
-    createdAt  -> created_at
-  }
 }
 ```
+
+A binding honours exactly those three properties. **Any other property is
+rejected in Modelable 3.0** with its own source location (M07): deployment,
+broker and connection settings are outside the product boundary and were never
+read by the compiler, so keep them in the deployment tooling that applies them.
+Column naming belongs to a storage `mapping` (§4.1), not to a binding's
+`fields`.
 
 The `postcard` adapter marks a model (and projections sourced from it) as
 encoded with a non-self-describing binary format. Generated Rust for such

@@ -52,7 +52,6 @@ Key techniques demonstrated:
 - HMAC pseudonymisation of PII (email) before warehouse landing
 - Append-only funnel facts preserving historical trajectory
 - Pre-aggregated nightly cohort summaries (`overwrite_partition` strategy)
-- `SummingMergeTree` and `ReplacingMergeTree` engine bindings for ClickHouse
 - Shared `semantic` type aliases (`CountryCode`, `CurrencyCode`) referenced across domains as `customer.CountryCode` / `commerce.CurrencyCode`
 - `uuid(7)` timestamp-ordered ids for high-volume order, line-item, and payment-transaction streams
 - `index` declarations on `Customer` (unique email lookup) and `OrderLineItem` (order rehydration lookup)
@@ -135,7 +134,6 @@ Key techniques demonstrated:
 - DSAR snapshot collects all PII fields across three source models
 - Erasure tombstone replaces PII field values with `'[ERASED]'` literals via CEL expressions
 - Append-only consent history for GDPR Article 7 compliance evidence
-- WORM S3 binding with `objectLockMode: COMPLIANCE` and KMS encryption
 - Immutable billing audit in both S3 WORM and immudb (cryptographic tamper detection)
 - `auditLog: true` triggers access event emission on every read of sensitive projections
 - Retention enforcement: `retentionYears: 7` on all financial and personal data
@@ -157,7 +155,7 @@ Key techniques demonstrated:
 - HMAC pseudonymisation of customer PII before any data mart landing
 - RFM scoring and churn-risk signal computed entirely in CEL within `CustomerValueSegmentFact`
 - Price change audit as an append-only fact table (`PriceChangeAuditFact`) for regulatory traceability
-- Multi-binding workspace: PostgreSQL ODS + ClickHouse mart + Redis checkout cache + Kafka CDC stream + S3 lake archive
+- Multi-binding workspace: PostgreSQL ODS, ClickHouse mart, Redis checkout cache, Kafka CDC stream and S3 lake archive, each wired with `adapter`, `model` and `table`
 
 Domains: `crm`, `iam`, `pim`, `cpq`, `wms`, `psp`, `orders`, `ods`, `datamart`
 
@@ -373,7 +371,8 @@ scenarios/01-ecommerce-data-warehouse/
   ├── commerce.mdl       # Commerce domain & models
   ├── payments.mdl       # Payments domain & models
   ├── analytics.mdl      # Analytics domain & projections
-  └── bindings.mdl       # Adapter bindings
+  └── bindings.mdl       # Adapter bindings (`adapter`, `model`, `table`)
+
 
 scenarios/07-multi-system-master-data/
   ├── workspace.mdl      # Workspace configuration & generation targets

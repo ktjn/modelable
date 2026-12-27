@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from lark import Tree
+from lark import Token, Tree
 
 from modelable.diagnostics.model import Diagnostic
 
@@ -36,9 +36,11 @@ _DEFERRED_BLOCK_MESSAGES: dict[str, str] = {
     ),
 }
 
-_BINDING_OPAQUE_CONTENT_MESSAGE = (
-    "unrecognized content inside `binding {}` is parsed but ignored; only `adapter`, "
-    "`model`, and `table` are currently honored. Deferred — see `modelable capabilities`."
+_BINDING_UNSUPPORTED_PROPERTY_TEMPLATE = (
+    "binding '{binding}' declares `{property}`, which is removed in Modelable 3.0; a binding honours "
+    "only `adapter`, `model` and `table`. Deployment, broker and connection settings are outside the "
+    "product boundary and were never read by the compiler -- remove this property, and keep those "
+    "settings in the deployment tooling that applies them."
 )
 
 
@@ -183,12 +185,51 @@ def find_deferred_syntax_diagnostics(tree: Tree[Any], path: str) -> list[Diagnos
         for stmt in tree.find_data("statement")
         if any(isinstance(child, Tree) and child.data == "projection_decl" for child in stmt.children)
     )
-    diagnostics.extend(
-        Diagnostic(code="DEFERRED", message=_BINDING_OPAQUE_CONTENT_MESSAGE, severity="warning", path=path)
-        for binding in tree.find_data("binding_decl")
-        for item in binding.children
-        if isinstance(item, Tree) and item.data == "binding_item"
-        for child in item.children
-        if isinstance(child, Tree) and child.data in {"ignored_block_item", "binding_opaque_item"}
-    )
+    diagnostics.extend(_binding_property_diagnostics(tree, path))
+    return diagnostics
+
+
+def _binding_name(node: Tree[Any]) -> str:
+    token = next((child for child in node.children if isinstance(child, Token)), None)
+    return str(token) if token is not None else "<unnamed>"
+
+
+def _opaque_property_name(node: Tree[Any]) -> str:
+    """Read the property name from a `binding_opaque_item`, which is `IDENT ":" ...`."""
+    token = next((child for child in node.children if isinstance(child, Token)), None)
+    return str(token) if token is not None else "<unknown>"
+
+
+def _binding_property_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
+    """Reject every `binding {}` property the compiler does not honour (M07, D4).
+
+    Located on the property itself, not the binding, so the author can see
+    exactly what to delete. `ignored_block_item` covers content nested inside an
+    opaque property's own braces, which the enclosing property already reports --
+    only the outer property is diagnosed, to keep one message per deletion.
+    """
+    diagnostics: list[Diagnostic] = []
+    for binding in tree.find_data("binding_decl"):
+        name = _binding_name(binding)
+        for item in binding.children:
+            if not (isinstance(item, Tree) and item.data == "binding_item"):
+                continue
+            for child in item.children:
+                if not (isinstance(child, Tree) and child.data == "binding_opaque_item"):
+                    continue
+                line, column, end_line, end_column = _migration_location(child)
+                diagnostics.append(
+                    Diagnostic(
+                        code="SEM",
+                        message=_BINDING_UNSUPPORTED_PROPERTY_TEMPLATE.format(
+                            binding=name, property=_opaque_property_name(child)
+                        ),
+                        severity="error",
+                        path=path,
+                        line=line,
+                        column=column,
+                        end_line=end_line,
+                        end_column=end_column,
+                    )
+                )
     return diagnostics

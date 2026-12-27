@@ -133,7 +133,9 @@ def test_binding_recognized_attrs_alone_produce_no_deferred_warning():
     assert diagnostics == []
 
 
-def test_binding_opaque_content_produces_one_deferred_warning_per_unrecognized_key():
+def test_binding_opaque_content_is_rejected_once_per_unsupported_property():
+    """Deferred-and-ignored until 3.0, rejected since (M07, D4): one located
+    error per property to delete, and none for the content nested inside one."""
     tree = parse_text("""
     binding orderStream {
       adapter: kafka
@@ -147,8 +149,9 @@ def test_binding_opaque_content_produces_one_deferred_warning_per_unrecognized_k
     diagnostics = find_deferred_syntax_diagnostics(tree, path="bindings.mdl")
 
     assert len(diagnostics) == 2
-    assert all(d.code == "DEFERRED" for d in diagnostics)
-    assert all("binding" in d.message for d in diagnostics)
+    assert all(d.code == "SEM" and d.severity == "error" for d in diagnostics)
+    assert [d.message.split("`")[1] for d in diagnostics] == ["role", "config"]
+    assert all("orderStream" in d.message for d in diagnostics)
 
 
 def test_no_deferred_syntax_produces_no_diagnostics():
