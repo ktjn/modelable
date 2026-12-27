@@ -306,11 +306,14 @@ test('creates, validates, and restores a multi-file workspace', async ({
   await expect(sourceOutput(page)).toContainText(/domain\s*orders/);
 });
 
-// Confirmed flaky: the "Language services synchronized" status transition
-// occasionally doesn't land within the 10s window under CI load, unrelated
-// to the assertions themselves. Scoped to this one test (via its own
-// describe block) rather than the whole file, so a genuine regression
-// elsewhere still fails on the first try.
+// The "Language services synchronized" status transition is genuinely slow
+// under load -- the worker has to boot a Python runtime -- so its two waits
+// allow 30s rather than 10s. Retries stay configured for this test alone (via
+// its own describe block) so a genuine regression elsewhere still fails on the
+// first try. The 10s window was exhausting all three attempts on a loaded
+// machine, blocking the pre-push gate on a transition that completes in ~8s
+// when the machine is idle; widening the wait does not weaken the assertion,
+// which still requires the status to appear.
 test.describe('cross-file live diagnostics', () => {
   test.describe.configure({ retries: 2 });
 
@@ -359,7 +362,7 @@ test.describe('cross-file live diagnostics', () => {
     ).toBeVisible();
     await expect(
       page.getByText('Language services synchronized'),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible({ timeout: 30_000 });
 
     await createWorkspaceFile(page, 'completion.mdl', 'dom');
     await expect(
@@ -367,7 +370,7 @@ test.describe('cross-file live diagnostics', () => {
     ).toBeVisible();
     await expect(
       page.getByText('Language services synchronized'),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => {
       const target = globalThis as typeof globalThis & {
         __modelableBrowserCompiler?: {
