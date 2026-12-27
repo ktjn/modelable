@@ -137,7 +137,8 @@ Keep data semantics and derived projections independent of representation.
 Mappings may share an MDL file with their models or live in separate MDL files.
 The [language audit](docs/superpowers/specs/modelable-3.0-language-audit.md)
 and [design](docs/superpowers/specs/modelable-3.0-design.md)
-record D1–D9. The full `3.0-draft.2` baseline awaits G0 approval. Follow the
+record D1–D9. The `3.0-draft.3` baseline is G0-approved (requester ktjn,
+2026-12-27), including M07's retirement of the 2.x forms below. Follow the
 [3.0 implementation plan](docs/superpowers/plans/modelable-3.0-roadmap.md) for
 verification cases, PR order and release gates. Maintain 2.2.x. Ship migration
 diagnostics and `modelable migrate --prepare` in 2.3.0, then freeze 2.x features.
@@ -185,7 +186,9 @@ These are invariants, not finishable programme phases.
 ## Parsed-but-deferred syntax
 
 These 2.x forms remain accepted for language compatibility through the
-transition. D4 retires them in 3.0 with migration diagnostics.
+transition. D4 retires them in 3.0 with migration diagnostics. The retirement
+is approved and lands on `next` (M07), one removal surface per PR; `main`
+keeps accepting them until the 3.0.0 release PR.
 
 - `subscription` — explicit `DEFERRED`; no subscription runtime;
 - projection `materialisation` — explicit `DEFERRED`; no materializer;
