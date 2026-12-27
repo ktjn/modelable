@@ -253,11 +253,11 @@ evidence:
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.txt: 85288b64fce0cf8169fd7baebbb7c425b89559505749f8826edb601ec4a3a82b
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.xml: 3ea2fbed174c60612554da86ce7e4333aa751a6e04b90f33b506f00c8597d763
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-environment.json: 02f05d0dffd6da3c017cd0c0845460c41504be93c75dcace5175995c91f57518
-      cli/tests/test_browser_api.py: f8346dc7fb6148ef31bade29d269feb80aec8920263e5a2bab3f26f5fb923b61
-      cli/tests/test_capabilities.py: 70d2572771f53141a4efc0d7012d9bff74f1751fb4e7c43b38b85950138c61b5
-      cli/tests/test_cli.py: 8929a09fd32c12566e3dc73c0a33ee93e0b4f4d75d9ae9fc8711a83b68cbad95
+      cli/tests/test_browser_api.py: bb709334b6ab8d4039a514590f5dd445f9154e57202db94340951177e6343606
+      cli/tests/test_capabilities.py: b02304c70005d475fcd559e37773dc26929907726df956d92f1472afd1c87342
+      cli/tests/test_cli.py: 8db102ceb1fa26e38409f2d40572174bddf77ff65011cbef738620792d38e1cc
       cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
-      cli/tests/test_cli_compile.py: c70749dac1ffbf5689f55ed68779feba9b2a058220571cd7eee50af1d531f36b
+      cli/tests/test_cli_compile.py: 9467df71d23247883890e1284d54c3d544bbdd133f21bba80e050f4bf5e6b002
       cli/tests/test_compilation_cleanup_outcome.py: 0443e8fd77a9617755e79641724377b8b3c6b3481ad898a566e8cba7c7dc5be4
       cli/tests/test_compilation_service.py: 3da4ccd452e1a15393357e15b3abe451a38233725fceb21e683f1c395fbd3933
       cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
@@ -477,7 +477,7 @@ subject_bindings:
     version: '1.0'
     revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
     artifacts: &compilation-source
-      cli/src/modelable/operations/compilation.py: 44f6210abbc255cc4b8d29cdfcbd62afb9ad8abae09cafef6a6faaa1d71c147c
+      cli/src/modelable/operations/compilation.py: 1118a9f1fa6b71da4bdb427abde933f63666e612db7318b6f5853aa7fd73e1f0
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
       cli/src/modelable/operations/compilation_audit.py: b85a6e5460ba07ca2bf560f00eb76939a11c851e59057d49bd60669b64d5cc51
   preview-compilation:
