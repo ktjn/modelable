@@ -11,6 +11,7 @@ from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
 from modelable.migration_manifest import build_migration_manifest, migration_manifest_path, write_migration_manifest
+from modelable.operations.compilation import CompilationRequest, CompilationService
 from modelable.registry.snapshot import resolve_workspace_snapshot
 
 
@@ -134,23 +135,20 @@ table = "customers"
         encoding="utf-8",
     )
 
-    runner = CliRunner()
-    with runner.isolated_filesystem(temp_dir=tmp_path):
-        result = runner.invoke(
-            cli,
-            [
-                "compile",
-                str(source),
-                "--target",
-                "sql-postgres",
-                "--overlay",
-                str(overlay),
-                "--out",
-                str(tmp_path / "dist"),
-            ],
+    # Driven through the request directly: `modelable compile` no longer exposes
+    # an --overlay flag (M07, D2), and `modelable migrate --prepare` is the one
+    # caller that still supplies one, to fingerprint a 2.x workspace before its
+    # conversion.
+    CompilationService().execute_direct(
+        CompilationRequest(
+            source=source,
+            target="sql-postgres",
+            out_dir=tmp_path / "dist",
+            registry_path=str(tmp_path / ".modelable" / "registry.db"),
+            overlay_path=overlay,
         )
+    )
 
-    assert result.exit_code == 0, result.output
     manifest = json.loads((tmp_path / "dist" / "modelable-artifact-manifest.json").read_text(encoding="utf-8"))
     assert manifest["overlay"] == {
         "path": "postgres.toml",

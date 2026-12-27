@@ -1,0 +1,135 @@
+# yaml-language-server: $schema=./schema.json
+# M07's second removal surface (M07b): stop accepting a TOML overlay.
+# Bound to the requester-approved D2 direction in
+# ../modelable-3.0-design.md ("Convert and remove TOML overlays") and to
+# the G0/M07 approval recorded in
+# ../../plans/modelable-3.0-roadmap.md (requester ktjn, 2026-12-27).
+# Targets `next`, like M07a.
+#
+# Prerequisites are in place, which is why this is bindable now: M02's
+# `refactor.convert_overlay` translates an overlay into an equivalent
+# `mapping` and verifies the generated SQL byte-identical, and T13/T14
+# made `sql-postgres`/`sql-clickhouse` resolve a mapping's declaration-
+# and field-level `as` natively. Verified against this repository's own
+# `samples/scenarios/15-overlay-postgres-tuning` before removing
+# anything.
+#
+# Three entry points accepted an overlay; all three now refuse:
+#   - `[[target]].overlay` in modelable.toml  -> rejected at compilation
+#   - `modelable compile --overlay`           -> flag removed
+#   - `BrowserCompiler.compile(overlay=...)`  -> rejected diagnostic
+# A fourth, quieter one is gone too: the conventional
+# `modelable.extensions/<target>.toml` was discovered implicitly, which
+# is ambient representation configuration of exactly the kind D2 removes.
+#
+# Rejection sits at compilation, not at configuration load, and that
+# placement is forced: `refactor.convert_overlay` has to keep loading the
+# very workspace whose overlay it converts, and `load_workspace` reads
+# the same configuration. An explicit request-level `overlay_path` also
+# survives, because `modelable migrate --prepare` fingerprints a 2.x
+# overlay to produce the evidence a conversion is compared against.
+#
+# Deliberately NOT in this slice: deleting the now-unreachable overlay
+# resolution code in `emitters/sql.py`, the `overlay` kwarg in
+# `emitters/targets.py`, and the `overlay_schema` advertised by the SQL
+# target descriptors. Removing the callers first makes that a pure
+# dead-code removal, verifiable as such; doing both at once would mix a
+# behaviour change with a large mechanical deletion in one diff.
+system: {id: modelable-3.0-m07b-slice, version: "0.1", status: draft}
+capabilities:
+  - id: overlay-configuration-rejection
+    version: "0.1"
+    status: specified
+    description: >-
+      The compiler accepts no TOML overlay from any host entry point. A
+      configured overlay is rejected with guidance naming the `mapping`
+      replacement and the command that converts it; reading an overlay
+      survives only for migration.
+    preconditions:
+      - a workspace configuring a TOML overlay for a SQL target
+    postconditions:
+      - A compile with a configured overlay fails with guidance, before any artifact is written.
+      - The conventional modelable.extensions/<target>.toml is not applied.
+      - The browser compiler rejects an overlay argument for every target.
+      - The converted mapping reproduces the overlay's table and column names in the generated DDL.
+    invariants:
+      - refactor.convert_overlay can still load and convert a workspace that configures an overlay.
+      - modelable migrate --prepare can still fingerprint a 2.x overlay through an explicit request overlay path.
+    failure_modes: [CompilationError]
+components:
+  - id: overlay-rejection-unit
+    version: "0.1"
+    status: specified
+    description: M07's second removal surface; depends on M02 (converter) and T13/T14 (native mapping resolution).
+    provides: [overlay-configuration-rejection]
+    source_paths:
+      - cli/src/modelable/operations/compilation.py
+      - cli/src/modelable/commands/compile.py
+      - cli/src/modelable/browser/api.py
+      - cli/src/modelable/config.py
+      - docs/emitter-extension-overlays.md
+      - samples/README.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_overlay_rejection.py
+      - cli/tests/test_compilation_service.py
+      - cli/tests/test_browser_api.py
+      - cli/tests/test_cli_compile.py
+      - cli/tests/test_artifact_manifest.py
+    formal_assessment:
+      applies: false
+      rationale: "Removal of configuration entry points, verified by direct compiles and DDL comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M07B-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: overlay-configuration-rejection
+    category: functional
+    criteria:
+      - "A compile whose `modelable.toml` configures `[[target]].overlay` fails with a message naming the `mapping` replacement and `modelable migrate`, before any artifact is written."
+      - "`modelable compile` no longer exposes an `--overlay` flag."
+      - "`BrowserCompiler.compile(..., overlay=...)` returns a single `OVERLAY` diagnostic naming the replacement and emits no artifact, for a SQL target, a non-SQL target, a mismatched overlay and malformed TOML alike."
+      - "The conventional `modelable.extensions/<target>.toml` is no longer discovered, so its contents do not reach the generated output."
+  - id: MOD-30-M07B-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: overlay-configuration-rejection
+    category: contract
+    criteria:
+      - "`refactor.convert_overlay` still loads and converts a workspace that configures an overlay; rejection therefore sits at compilation rather than at configuration load."
+      - "`modelable migrate --prepare --overlay` still succeeds and the artifact manifest still records overlay provenance, through an explicit request-level overlay path."
+      - "`overlays.load_overlay`, the overlay schemas and `overlay_conversion` are unchanged: legacy intake stays available to migration."
+  - id: MOD-30-M07B-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: overlay-configuration-rejection
+    category: semantic
+    criteria:
+      - "Converting the overlay and compiling produces DDL identical to what the overlay produced, asserted by comparing both outputs in one test rather than by inspection."
+      - "`samples/scenarios/15-overlay-postgres-tuning` is converted through `modelable migrate --apply`, its dead overlay file and directory removed, and its documented narrative updated to the mapping form."
+      - "The CLI and browser hosts agree on the converted workspace's DDL, replacing the previous host-parity test for overlay resolution."
+  - id: MOD-30-M07B-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07b-slice
+    category: functional
+    criteria:
+      - "The now-unreachable overlay resolution in `emitters/sql.py`, the `overlay` kwarg in `emitters/targets.py` and the SQL targets' advertised `overlay_schema` are left for the immediately following slice, so that removal is a pure dead-code deletion with the callers already gone."
+      - "`docs/emitter-extension-overlays.md` carries a removal banner naming the replacement and the conversion commands; a full rewrite of that document around `mapping` is recorded as outstanding, not claimed as done."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07b-breaks-overlay-consumers
+    target: overlay-configuration-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07B-02, MOD-30-M07B-03]
+  - id: m07b-verification-category-gap
+    target: modelable-3.0-m07b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07B-04]
+    waives: verification-category
+    expires: verification
+evidence: []

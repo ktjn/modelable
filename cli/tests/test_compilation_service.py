@@ -162,7 +162,7 @@ def test_compile_applies_workspace_relative_sql_overlay(tmp_path: Path) -> None:
     assert "CREATE TABLE IF NOT EXISTS orders_view" in sql
 
 
-def test_compile_applies_sql_overlay_selected_by_modelable_config(tmp_path: Path) -> None:
+def test_compile_rejects_an_overlay_selected_by_modelable_config(tmp_path: Path) -> None:
     source = write_workspace(tmp_path)
     (tmp_path / "modelable.toml").write_text(
         '[[target]]\nname = "sql-postgres"\noverlay = "postgres.toml"\n',
@@ -174,13 +174,16 @@ def test_compile_applies_sql_overlay_selected_by_modelable_config(tmp_path: Path
     )
 
     request = request_for(tmp_path, source, "sql-postgres")
-    CompilationService().execute_direct(request)
 
-    sql = (request.out_dir / "platform.OrderView.v1.sql").read_text(encoding="utf-8")
-    assert "CREATE TABLE IF NOT EXISTS configured_orders" in sql
+    with pytest.raises(CompilationError, match="modelable migrate"):
+        CompilationService().execute_direct(request)
 
 
-def test_explicit_sql_overlay_overrides_modelable_config(tmp_path: Path) -> None:
+def test_an_explicit_overlay_still_overrides_a_configured_one(tmp_path: Path) -> None:
+    """Migration keeps this path: `modelable migrate --prepare --overlay`
+    fingerprints a 2.x workspace that still carries the configured key it is
+    about to convert, so an explicit request-level overlay wins rather than the
+    configured one being rejected (M07, D2)."""
     source = write_workspace(tmp_path)
     (tmp_path / "modelable.toml").write_text(
         '[[target]]\nname = "sql-postgres"\noverlay = "configured.toml"\n',
@@ -200,7 +203,11 @@ def test_explicit_sql_overlay_overrides_modelable_config(tmp_path: Path) -> None
     assert "configured_orders" not in sql
 
 
-def test_compile_applies_conventional_sql_overlay(tmp_path: Path) -> None:
+def test_a_conventional_overlay_file_is_no_longer_discovered(tmp_path: Path) -> None:
+    """`modelable.extensions/<target>.toml` used to be picked up implicitly. That
+    ambient representation source is gone in 3.0 (M07, D2): the file is ignored
+    rather than silently applied, and the compile is not rejected either, since
+    nothing configured it."""
     source = write_workspace(tmp_path)
     overlay_dir = tmp_path / "modelable.extensions"
     overlay_dir.mkdir()
@@ -213,10 +220,14 @@ def test_compile_applies_conventional_sql_overlay(tmp_path: Path) -> None:
     CompilationService().execute_direct(request)
 
     sql = (request.out_dir / "platform.OrderView.v1.sql").read_text(encoding="utf-8")
-    assert "CREATE TABLE IF NOT EXISTS conventional_orders" in sql
+    assert "conventional_orders" not in sql
 
 
-def test_apply_rejects_changed_overlay_selection_config(tmp_path: Path) -> None:
+def test_preview_rejects_a_configured_overlay_before_staging(tmp_path: Path) -> None:
+    """This used to check that *changing* the configured overlay between preview
+    and apply was caught as staleness. A configured overlay is now rejected
+    outright (M07, D2), so the scenario ends one step earlier -- before anything
+    is staged at all."""
     source = write_workspace(tmp_path)
     (tmp_path / "modelable.toml").write_text(
         '[[target]]\nname = "sql-postgres"\noverlay = "postgres.toml"\n',
@@ -224,19 +235,12 @@ def test_apply_rejects_changed_overlay_selection_config(tmp_path: Path) -> None:
     )
     (tmp_path / "postgres.toml").write_text('target = "sql-postgres"\nversion = 1\n', encoding="utf-8")
     service = CompilationService(temp_root=tmp_path.parent)
-    pending = service.preview(
-        CompilationRequest(source=source, target="sql-postgres"),
-        policy=CompilationPolicy.conversation(),
-    )
-    (tmp_path / "modelable.toml").write_text(
-        '[[target]]\nname = "sql-postgres"\n',
-        encoding="utf-8",
-    )
 
-    with pytest.raises(StaleCompilationError, match="source"):
-        service.apply(pending, confirmation=confirmation_for(pending))
-
-    assert not pending.staging_dir.exists()
+    with pytest.raises(CompilationError, match="modelable migrate"):
+        service.preview(
+            CompilationRequest(source=source, target="sql-postgres"),
+            policy=CompilationPolicy.conversation(),
+        )
 
 
 def test_projection_preflight_uses_current_domain_model_names(tmp_path: Path) -> None:

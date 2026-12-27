@@ -1,6 +1,22 @@
 # Emitter Extension Overlays
 
-**Status:** Accepted stabilization direction  
+> **Removed in Modelable 3.0 (D2).** The compiler no longer accepts a TOML
+> overlay from any entry point: `[[target]].overlay` in `modelable.toml` and a
+> configured compile are rejected, `modelable compile --overlay` is gone, the
+> conventional `modelable.extensions/<target>.toml` is no longer discovered, and
+> the browser compiler rejects an overlay argument. Representation rules belong
+> to an MDL `mapping` declaration, which the SQL targets resolve natively.
+>
+> Convert an existing overlay with `modelable migrate --preview`, then
+> `modelable migrate --apply`; the conversion is verified to produce
+> byte-identical DDL. Overlay *reading* survives for that conversion and for
+> `modelable migrate --prepare`, which fingerprints a 2.x overlay as the
+> evidence the conversion is compared against.
+>
+> The rest of this document describes the 2.x mechanism, which Modelable 2.x
+> still ships. A full rewrite around `mapping` is outstanding.
+
+**Status:** Removed in 3.0; accepted stabilization direction for 2.x  
 **Authority:** [`docs/architecture.md`](architecture.md) §14 and [`ROADMAP.md`](https://github.com/ktjn/modelable/blob/main/ROADMAP.md) Phase 4 define the normative direction. This document provides the detailed overlay model.
 
 ## 1. Purpose

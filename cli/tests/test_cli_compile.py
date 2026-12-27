@@ -11,6 +11,7 @@ from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
 from modelable.operations import compilation as compilation_module
+from modelable.refactor.convert_overlay import apply_convert_overlay
 from modelable.registry.snapshot import resolve_workspace_snapshot
 
 
@@ -529,28 +530,23 @@ column = "qty_on_hand"
 """
 
 
-def test_cli_and_browser_compile_apply_the_same_overlay_resolution(tmp_path: Path) -> None:
-    """The browser worker resolves overlays via the same `overlays.parse_overlay` +
-    `emit_sql` code path as the CLI's `--overlay` flag; this proves they stay equivalent."""
+def test_cli_and_browser_agree_that_a_converted_mapping_replaces_an_overlay(tmp_path: Path) -> None:
+    """This used to prove the CLI's `--overlay` flag and the browser's overlay
+    argument resolved identically. Both are removed in 3.0 (M07, D2), so the
+    equivalence that matters now is that the converted `mapping` produces the
+    same DDL on both hosts, with no overlay anywhere."""
     mdl = tmp_path / "warehouse.mdl"
     mdl.write_text(_WAREHOUSE_OVERLAY_MDL, encoding="utf-8")
-    overlay = tmp_path / "postgres.toml"
-    overlay.write_text(_WAREHOUSE_OVERLAY_TOML, encoding="utf-8")
+    (tmp_path / "postgres.toml").write_text(_WAREHOUSE_OVERLAY_TOML, encoding="utf-8")
+    (tmp_path / "modelable.toml").write_text(
+        '[[target]]\nname = "sql-postgres"\noverlay = "postgres.toml"\n',
+        encoding="utf-8",
+    )
+    apply_convert_overlay(tmp_path, "sql-postgres")
+    converted_source = mdl.read_text(encoding="utf-8")
     out = tmp_path / "dist" / "sql"
 
-    result = CliRunner().invoke(
-        cli,
-        [
-            "compile",
-            str(mdl),
-            "--target",
-            "sql-postgres",
-            "--overlay",
-            str(overlay),
-            "--out",
-            str(out),
-        ],
-    )
+    result = CliRunner().invoke(cli, ["compile", str(tmp_path), "--target", "sql-postgres", "--out", str(out)])
     assert result.exit_code == 0, result.output
 
     generated = list(out.rglob("*.sql"))
@@ -560,9 +556,8 @@ def test_cli_and_browser_compile_apply_the_same_overlay_resolution(tmp_path: Pat
     from modelable.browser import BrowserCompiler, BrowserSource
 
     browser_result = BrowserCompiler().compile(
-        (BrowserSource(uri="inmemory:///warehouse.mdl", text=_WAREHOUSE_OVERLAY_MDL, version=1),),
+        (BrowserSource(uri="inmemory:///warehouse.mdl", text=converted_source, version=1),),
         "sql-postgres",
-        _WAREHOUSE_OVERLAY_TOML,
     )
     assert browser_result.diagnostics == ()
     assert len(browser_result.artifacts) == 1
