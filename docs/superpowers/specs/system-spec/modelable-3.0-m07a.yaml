@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=./schema.json
+# M07's first removal surface (M07a): reject the retired 2.x forms whose
+# 3.0 replacement exists. Bound to the requester-approved D4/D9 direction
+# in ../modelable-3.0-design.md and to the G0/M07 approval recorded in
+# ../../plans/modelable-3.0-roadmap.md (requester ktjn, 2026-12-27).
+#
+# Targets `next`, not `main`: a rejection is a breaking language change,
+# and `main` stays 2.x-releasable until the 3.0.0 release PR.
+#
+# Scope is decided by evidence, not by the row's list. Only two of the
+# five retired forms have a complete conversion today:
+#   - `generate {}`   -> `[generate]` in modelable.toml (M03a)
+#   - `@custom(...)`  -> typed facets (facets.py), with zero usage in
+#                        samples/ or web/ to convert in the first place
+# The other three keep warning, each for a recorded reason:
+#   - `@wire`               an annotation carrying a non-`json` target
+#                           (rust.type x47, clickhouse x11, postgres.type)
+#                           has no mapping destination built, so M02a's
+#                           converter refuses it
+#   - `json` value type     C16 added `document`, nothing respells a
+#                           declaration
+#   - `reserved protobuf`   M04 recorded the lockfile transfer as blocked
+#                           by a schema mismatch
+# Rejecting those would strand a workspace with nowhere to go, which is
+# the opposite of a migration.
+#
+# The grammar is deliberately unchanged. `refactor/`'s converters read a
+# retired form through the raw parse tree, so legacy intake is confined
+# to migration rather than removed -- and every gate under `refactor/`
+# now asks for *blocking* errors (`_legacy_intake.blocking_errors`) so a
+# converter can still read the workspace it exists to convert.
+system: {id: modelable-3.0-m07a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: retired-form-rejection
+    version: "0.1"
+    status: specified
+    description: >-
+      A retired 2.x form whose 3.0 replacement exists is rejected with a
+      located diagnostic naming the replacement and the command that
+      performs the conversion. A form whose conversion is incomplete
+      still warns.
+    preconditions:
+      - a workspace declaring a retired 2.x form
+    postconditions:
+      - A rejected form fails validation with its own source span and guidance.
+      - A form with an incomplete conversion still loads, with its existing warning.
+      - A converted workspace loads with no migration diagnostic at all.
+    invariants:
+      - The grammar still accepts every retired form, so a converter can read it.
+      - A conversion under refactor/ is never blocked by a retired-form rejection, only by a genuine validation error.
+    failure_modes: [CompilationDiagnosticsError]
+components:
+  - id: retired-form-rejection-unit
+    version: "0.1"
+    status: specified
+    description: M07's first removal surface; depends on M03a for the generate-block conversion.
+    provides: [retired-form-rejection]
+    source_paths:
+      - cli/src/modelable/validation/deferred_syntax.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/refactor/_legacy_intake.py
+      - cli/src/modelable/refactor/convert_generate.py
+      - cli/src/modelable/refactor/convert_wire.py
+      - docs/language-reference.md
+      - docs/cli-reference.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_retired_syntax_rejection.py
+      - cli/tests/test_workspace_warnings.py
+      - cli/tests/test_convert_generate.py
+      - cli/tests/test_samples.py
+    formal_assessment:
+      applies: false
+      rationale: "Diagnostic severity and routing, verified by direct workspace loads; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M07A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: retired-form-rejection
+    category: functional
+    criteria:
+      - "An inline `generate {}` block at workspace, domain or projection scope is reported as an error whose message names `[generate]` in `modelable.toml` and the `modelable migrate` command that converts it."
+      - "A `@custom(...)` annotation is reported as an error whose message names typed facets (`modelable.facets/v1`)."
+      - "Each rejection carries its own source span (path, line, column, end line) rather than a workspace-wide location."
+      - "`modelable validate` exits non-zero for a workspace declaring a rejected form, and the message's literal `[generate]` text survives console rendering."
+  - id: MOD-30-M07A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: retired-form-rejection
+    category: contract
+    criteria:
+      - "`@wire`, the `json` value-type spelling and `reserved protobuf {}` still load successfully with their existing warnings, because each one's conversion is incomplete; a test pins each distinction with its reason."
+      - "The grammar accepts every retired form unchanged, so `modelable migrate --preview` can still read and convert a rejected workspace."
+      - "Every gate under `refactor/` admits a retired-form rejection and stops only for a genuine validation error, through one shared helper rather than per-converter filtering."
+  - id: MOD-30-M07A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: retired-form-rejection
+    category: semantic
+    criteria:
+      - "Every in-repo `.mdl` workspace carrying a `generate {}` block is converted, and `samples/` validates and compiles afterwards with its generated output unchanged apart from the removed block."
+      - "A scenario whose own pre-existing validation errors stop the converter's gate is converted through the same translation table and rendering, with only the gate skipped, and its deliberately-demonstrated validation gaps preserved."
+      - "`cli/tests/fixtures/billing_projection.mdl` keeps its `generate {}` block as a retained legacy-intake fixture, per the row's requirement to keep conversion fixtures available after retirement."
+  - id: MOD-30-M07A-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07a-slice
+    category: functional
+    criteria:
+      - "A defect found while converting the repository's own samples is fixed with a regression test: M03a's candidate workspace was loaded without the workspace's configuration, so `[defaults] auto_projections` vanished and the candidate reported unresolved references the conversion never caused. `convert_wire` carried the identical gap and is fixed with it."
+      - "M07's remaining removal surfaces -- overlay keys and loaders, unsupported binding properties, superseded tests -- are not implemented here; each is its own PR on `next`."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07a-strands-unconvertible-forms
+    target: retired-form-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07A-02]
+  - id: m07a-verification-category-gap
+    target: modelable-3.0-m07a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07A-04]
+    waives: verification-category
+    expires: verification
+evidence: []

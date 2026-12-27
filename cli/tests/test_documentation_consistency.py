@@ -40,4 +40,7 @@ def test_avro_documentation_matches_the_implemented_target() -> None:
 
     assert "| Avro | Implemented local artifact for model and event records |" in compiler_reference
     assert "`openapi`, `avro`, `registry`, or `event-sink`" in cli_reference
-    assert "(`asyncapi` and the `mysql`/`sqlite` SQL dialects" in language_reference
+    # M07 retired the `generate {}` block, so the language reference now states
+    # the same fact as a conversion refusal rather than a declared-but-unemitted
+    # target.
+    assert "`asyncapi`, and the `mysql` and\n`sqlite` SQL dialects" in language_reference

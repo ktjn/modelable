@@ -28,6 +28,7 @@ from pathlib import Path
 
 from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor.convert_generate import convert_generate
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
@@ -192,7 +193,7 @@ def apply_migration(
                 created_paths=fresh_generate.created,
             )
         reloaded = load_workspace(workspace_root)
-        reload_errors = [item for item in reloaded.errors if item.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             raise ConvertWireError(
                 "reloaded workspace has validation errors: "

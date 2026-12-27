@@ -929,54 +929,49 @@ performs that extraction once the human has made it, taking the exact
 
 ## 4. Output Targets
 
-> **The `generate { }` block below (§4.1–4.2) does not itself trigger code
-> generation.** It parses, validates, and round-trips through canonical
-> formatting, but nothing in the compiler currently reads it to run an
-> emitter — see §4.3. To actually generate artifacts today, use
-> `modelable compile --target <name>`; run `modelable capabilities` for the
-> authoritative, up-to-date list of implemented targets.
+> **The `generate { }` block is removed in Modelable 3.0.** It still parses, so
+> `modelable migrate` can read and convert it, but a workspace that declares one
+> is rejected with its source location. Target selection and output paths live
+> in `[generate]` in `modelable.toml` — see §4.1.
 
-### 4.1 Workspace-level generate block
+### 4.1 Declaring generation targets
 
-```mdl
-workspace {
-  generate {
-    openapi       -> "./generated/api/"
-    typescript    -> "./generated/types/"
-    avro          -> "./generated/avro/"
-    sql(postgres) -> "./generated/sql/"
-    jsonschema    -> "./generated/jsonschema/"
-    docs          -> "./generated/docs/"
-  }
-}
+```toml
+[generate]
+targets = ["openapi", "typescript", "avro", "sql-postgres", "json-schema", "markdown"]
+
+[generate.out]
+openapi = "./generated/api/"
+typescript = "./generated/types/"
+markdown = "./generated/docs/"
 ```
 
-### 4.2 Per-domain override
+A bare `modelable compile` builds every listed target; `--target` restricts it
+to one. A `[generate.out]` entry sets that target's output directory, relative
+to the configuration file, and applies when `--out` is omitted. Target names are
+the compiler's own: run `modelable capabilities` for the authoritative list.
 
-```mdl
-domain customer {
-  generate {
-    openapi
-    typescript
-    avro
-    sql(postgres)
-  }
-  ...
-}
+### 4.2 Converting a 2.x generate block
+
+```bash
+modelable migrate --preview    # shows the exact conversion, writes nothing
+modelable migrate --apply      # removes the blocks, writes [generate]
 ```
 
-### 4.3 Declared target vocabulary vs. implemented targets
+The conversion translates each block target name to its implemented codegen
+target (`jsonschema` to `json-schema`, `docs` to `markdown`,
+`sql(postgres)` to `sql-postgres`) and preserves each declared output path. A
+name with no implemented emitter behind it — `asyncapi`, and the `mysql` and
+`sqlite` SQL dialects — is refused by name rather than dropped, since no
+`[generate]` entry would preserve what it claimed to generate.
 
-The `generate { }` block accepts a closed grammar vocabulary of target
-names: `openapi`, `typescript`, `avro`, `protobuf`,
+### 4.3 Retired block vocabulary
+
+The grammar still accepts the 2.x vocabulary so the converter can read it:
+`openapi`, `typescript`, `avro`, `protobuf`,
 `sql(postgres | mysql | clickhouse | sqlite)`, `jsonschema`, `asyncapi`,
-`docs`. As noted above, declaring these does not run an emitter. Several of
-these names still have no implemented emitter behind them
-(`asyncapi` and the `mysql`/`sqlite` SQL dialects — only
-`postgres` and `clickhouse` are implemented; `openapi` is implemented, see
-`modelable compile --target openapi`, including schemas and explicit
-paths/operations. Use `modelable capabilities` for the compiler-owned support inventory and
-[Compiler Reference](compiler-reference.md) for current target behavior.
+`docs`. Use `modelable capabilities` for the compiler-owned support inventory
+and [Compiler Reference](compiler-reference.md) for current target behavior.
 Historical capability-slice vocabulary is retained only in the
 [archived roadmap](roadmap-archive-2026-08.md).
 
@@ -1112,13 +1107,11 @@ workspace "analytics-platform" {
     }
   ]
 
-  generate {
-    docs       -> "./generated/docs/"
-    typescript -> "./generated/types/"
-    jsonschema -> "./generated/jsonschema/"
-  }
 }
 ```
+
+> Generation targets for this workspace live in `[generate]` in
+> `modelable.toml` (§4.1); an inline `generate {}` block is rejected in 3.0.
 
 **`registry` block fields:**
 

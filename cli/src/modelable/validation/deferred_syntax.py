@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from lark import Tree
 
@@ -60,14 +60,6 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
         "independent MDL `mapping` declaration (`as`/`using`). Preserved by `modelable migrate` "
         "as an explicit override where the 3.0 default would differ."
     ),
-    "ann_custom": (
-        "`@custom(...)` is removed in Modelable 3.0; convert the payload to a typed facet "
-        "(see `modelable.facets/v1`) or it is rejected with its source location."
-    ),
-    "generate_block": (
-        "an inline `generate {}` block is removed in Modelable 3.0; target selection and output "
-        "paths move entirely to `[generate]` in `modelable.toml`."
-    ),
     "pt_json": (
         "the `json` value type is renamed to `document` in Modelable 3.0; both keywords "
         "declare the same JSON value domain, so respelling changes no generated artifact, "
@@ -78,6 +70,37 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
         "version-controlled Protobuf field-number lockfile, allocated per mapping."
     ),
 }
+"""Retired in 3.0, still a warning: each of these lacks a complete conversion.
+
+- `ann_wire` -- an annotation carrying a non-`json` target (`rust.type`,
+  `clickhouse`, `postgres.type`) has no mapping destination built, so M02a's
+  converter refuses it; rejecting the form would strand that workspace.
+- `pt_json` -- C16 added the `document` keyword, but nothing respells an
+  existing declaration, so a rejection would point nowhere.
+- `reservation_block` -- M04 recorded the transfer into the field-number
+  lockfile as blocked by a schema mismatch: inline evidence is unpaired
+  name-only or number-only, the lockfile's reservations are paired tuples.
+
+Move an entry into `_MIGRATION_REJECTED_MESSAGES` when its converter lands.
+"""
+
+_MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
+    "ann_custom": (
+        "`@custom(...)` is removed in Modelable 3.0; convert the payload to a typed facet "
+        "(see `modelable.facets/v1`), which carries the same metadata with a declared schema."
+    ),
+    "generate_block": (
+        "an inline `generate {}` block is removed in Modelable 3.0; target selection and output "
+        "paths move entirely to `[generate]` in `modelable.toml`. Run `modelable migrate --preview` "
+        "to see the exact conversion, then `modelable migrate --apply` to write it."
+    ),
+}
+"""Retired in 3.0 and rejected: the replacement exists and the message names it.
+
+A rejected form still *parses* -- `refactor/`'s converters read it through the
+raw parse tree -- so legacy intake stays confined to migration rather than being
+removed from the grammar.
+"""
 
 
 def _migration_location(node: Tree[Any]) -> tuple[int | None, int | None, int | None, int | None]:
@@ -92,23 +115,32 @@ def find_migration_diagnostics(tree: Tree[Any], path: str) -> list[Diagnostic]:
 
     Distinct from :func:`find_deferred_syntax_diagnostics`: these constructs are
     fully implemented in 2.x today and only retire at the 3.0 language boundary.
+
+    A form whose replacement exists is reported as an error (M07); one whose
+    conversion is still incomplete keeps warning, so no workspace is rejected
+    without somewhere to go.
     """
     diagnostics: list[Diagnostic] = []
-    for rule_name, message in _MIGRATION_RETIRED_MESSAGES.items():
-        for node in tree.find_data(rule_name):
-            line, column, end_line, end_column = _migration_location(node)
-            diagnostics.append(
-                Diagnostic(
-                    code="MIGRATE",
-                    message=message,
-                    severity="warning",
-                    path=path,
-                    line=line,
-                    column=column,
-                    end_line=end_line,
-                    end_column=end_column,
+    retired: tuple[tuple[Literal["error", "warning"], dict[str, str]], ...] = (
+        ("warning", _MIGRATION_RETIRED_MESSAGES),
+        ("error", _MIGRATION_REJECTED_MESSAGES),
+    )
+    for severity, messages in retired:
+        for rule_name, message in messages.items():
+            for node in tree.find_data(rule_name):
+                line, column, end_line, end_column = _migration_location(node)
+                diagnostics.append(
+                    Diagnostic(
+                        code="MIGRATE",
+                        message=message,
+                        severity=severity,
+                        path=path,
+                        line=line,
+                        column=column,
+                        end_line=end_line,
+                        end_column=end_column,
+                    )
                 )
-            )
     return diagnostics
 
 

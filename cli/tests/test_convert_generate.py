@@ -124,16 +124,18 @@ def test_applied_configuration_reproduces_the_declared_paths(tmp_path: Path) -> 
     }
 
 
-def test_conversion_clears_the_retired_syntax_warning(tmp_path: Path) -> None:
+def test_conversion_clears_the_retired_syntax_rejection(tmp_path: Path) -> None:
+    """M07 rejects the block outright, so the converter is the only way back to
+    a compiling workspace -- and must itself still read the rejected one."""
     _workspace(tmp_path)
     before = load_workspace(tmp_path)
-    assert any(d.code == "MIGRATE" and "generate {}" in d.message for d in before.warnings)
+    assert any(d.code == "MIGRATE" and "generate {}" in d.message for d in before.errors)
 
     apply_convert_generate(tmp_path)
 
     after = load_workspace(tmp_path)
-    assert not [d for d in after.warnings if d.code == "MIGRATE" and "generate {}" in d.message]
     assert not [d for d in after.errors if d.severity == "error"]
+    assert not [d for d in after.warnings if "generate {}" in d.message]
 
 
 def test_conversion_leaves_generated_output_byte_identical(tmp_path: Path) -> None:
@@ -146,6 +148,27 @@ def test_conversion_leaves_generated_output_byte_identical(tmp_path: Path) -> No
 
     after = {artifact.ref: artifact.content for artifact in emit_json_schema(load_workspace(tmp_path), Path("preview"))}
     assert after == before
+
+
+def test_a_configured_default_survives_the_candidate_check(tmp_path: Path) -> None:
+    """`[defaults] auto_projections` lowers into planner input at load time, so a
+    candidate workspace loaded without the workspace's own configuration loses
+    every expanded projection and reports unresolved references the conversion
+    never caused. Found converting `samples/scenarios/09-auto-projections`."""
+    (tmp_path / "orders.mdl").write_text(
+        'domain orders {\n  owner: "orders-team"\n\n  entity Order @ 1 (additive) {\n    @key\n'
+        "    orderId: uuid\n    amount: int\n  }\n\n"
+        '  generate {\n    jsonschema -> "./generated/schema/"\n  }\n}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "modelable.toml").write_text(
+        '[defaults]\nauto_projections = ["request", "reply"]\n',
+        encoding="utf-8",
+    )
+
+    result = convert_generate(tmp_path)
+
+    assert result.targets == ("json-schema",)
 
 
 def test_a_target_without_an_implemented_equivalent_is_refused(tmp_path: Path) -> None:

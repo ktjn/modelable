@@ -60,10 +60,12 @@ from lark import Token, Tree
 
 from modelable.compiler.render import _indent, _render_mapping
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
+from modelable.config import load_config
 from modelable.diagnostics.model import render_diagnostic
 from modelable.emitters.naming import apply_case_style
 from modelable.parser.ir import MappingDecl, MappingFieldOption, MappingTargetBlock, ParseError, VersionExact
 from modelable.parser.parse import parse_text
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._projection_source_block import _domain_name, _offset
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
@@ -357,7 +359,7 @@ def convert_wire(
         workspace = load_workspace(root)
     except ParseError as exc:
         raise ConvertWireError(str(exc)) from exc
-    errors = [item for item in workspace.errors if item.severity == "error"]
+    errors = blocking_errors(workspace.errors)
     if errors:
         raise ConvertWireError(
             "workspace has validation errors: " + "; ".join(render_diagnostic(item) for item in errors)
@@ -421,8 +423,10 @@ def convert_wire(
         )
         for candidate_path in sorted(candidate_by_path)
     ]
-    candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = [item for item in candidate_workspace.errors if item.severity == "error"]
+    # With the workspace's own configuration, for the reason convert_generate
+    # records: configured defaults lower at load time.
+    candidate_workspace = load_workspace_from_sources(candidate_sources, config=load_config(root))
+    candidate_errors = blocking_errors(candidate_workspace.errors)
     if candidate_errors:
         raise ConvertWireError(
             "conversion would produce an invalid workspace: "
@@ -477,7 +481,7 @@ def apply_convert_wire(
         for changed, candidate in result.changes.items():
             changed.write_text(candidate, encoding="utf-8", newline="\n")
         reloaded = load_workspace(Path(root))
-        reload_errors = [item for item in reloaded.errors if item.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             raise ConvertWireError(
                 "reloaded workspace has validation errors: "
