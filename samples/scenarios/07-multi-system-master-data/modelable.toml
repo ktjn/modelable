@@ -1,0 +1,10 @@
+[generate]
+targets = ["avro", "json-schema", "markdown", "sql-clickhouse", "sql-postgres", "typescript"]
+
+[generate.out]
+avro = "./generated/avro/"
+json-schema = "./generated/jsonschema/"
+markdown = "./generated/docs/"
+sql-clickhouse = "./generated/sql/datamart/"
+sql-postgres = "./generated/sql/ods/"
+typescript = "./generated/types/"

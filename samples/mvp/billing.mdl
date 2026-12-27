@@ -12,8 +12,4 @@ domain billing {
     isActive = c.status == "active"
   }
 
-  generate {
-    jsonschema -> "./generated/schema/"
-    docs -> "./generated/docs/"
-  }
 }

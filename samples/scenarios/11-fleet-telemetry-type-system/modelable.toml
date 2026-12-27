@@ -1,0 +1,9 @@
+[generate]
+targets = ["json-schema", "markdown", "protobuf", "sql-postgres", "typescript"]
+
+[generate.out]
+json-schema = "./generated/jsonschema/"
+markdown = "./generated/docs/"
+protobuf = "./generated/protobuf/"
+sql-postgres = "./generated/sql/"
+typescript = "./generated/types/"
