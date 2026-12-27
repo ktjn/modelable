@@ -39,6 +39,7 @@ class CapabilityManifest:
     language_capabilities: tuple[Capability, ...]
     registry_capabilities: tuple[Capability, ...]
     deferred_features: tuple[Capability, ...]
+    removed_features: tuple[Capability, ...] = ()
 
     def all(self) -> tuple[Capability, ...]:
         return (
@@ -49,6 +50,7 @@ class CapabilityManifest:
             + self.language_capabilities
             + self.registry_capabilities
             + self.deferred_features
+            + self.removed_features
         )
 
 
@@ -175,19 +177,6 @@ _DEFERRED_FEATURES: tuple[Capability, ...] = (
         test_refs=("test_deferred_syntax.py::test_projection_materialisation_block_produces_deferred_warning",),
     ),
     Capability(
-        name="binding-opaque-content",
-        category="deferred_feature",
-        status=CapabilityStatus.deferred,
-        description="Unrecognized keys inside `binding {}` beyond `adapter`, `model`, and `table`",
-        notes=(
-            "Parses but is discarded before IR construction; only `adapter`, `model`, and `table` are honored today. "
-            "Unsupported opaque content remains explicitly DEFERRED under the roadmap language-stability rule."
-        ),
-        test_refs=(
-            "test_deferred_syntax.py::test_binding_opaque_content_produces_one_deferred_warning_per_unrecognized_key",
-        ),
-    ),
-    Capability(
         name="projection-event-operation-coverage-compatibility",
         category="deferred_feature",
         status=CapabilityStatus.deferred,
@@ -199,6 +188,28 @@ _DEFERRED_FEATURES: tuple[Capability, ...] = (
         ),
     ),
 )
+
+_REMOVED_FEATURES: tuple[Capability, ...] = (
+    Capability(
+        name="binding-opaque-content",
+        category="removed_feature",
+        status=CapabilityStatus.removed,
+        description="Unrecognized keys inside `binding {}` beyond `adapter`, `model`, and `table`",
+        notes=(
+            "Removed in Modelable 3.0 (M07, D4): an unsupported property is rejected with a located error naming "
+            "it, rather than parsed and discarded. Deployment, broker and connection settings are outside the "
+            "product boundary; keep them in the deployment tooling that applies them."
+        ),
+        test_refs=("test_deferred_syntax.py::test_binding_opaque_content_is_rejected_once_per_unsupported_property",),
+    ),
+)
+"""Constructs Modelable 3.0 removed outright.
+
+Reported separately from a deferred feature, which still parses and is
+merely not acted on: a removed construct is rejected with a located error.
+Keeping it in the manifest is what makes the rejection discoverable from
+`modelable capabilities` rather than only from a failed compile.
+"""
 
 _REGISTRY_CAPABILITIES: tuple[Capability, ...] = (
     Capability(
@@ -344,4 +355,5 @@ def build_capability_manifest() -> CapabilityManifest:
         language_capabilities=_LANGUAGE_CAPABILITIES,
         registry_capabilities=_REGISTRY_CAPABILITIES,
         deferred_features=_DEFERRED_FEATURES,
+        removed_features=_REMOVED_FEATURES,
     )

@@ -78,8 +78,19 @@ def test_manifest_deferred_features_include_deferred_syntax_constructs():
         "consumer-declarations",
         "subscriptions",
         "materialisation",
-        "binding-opaque-content",
     }
+
+
+def test_manifest_reports_removed_constructs_separately():
+    """A removed construct is rejected with a located error, unlike a deferred
+    one, which still parses and is merely not acted on (M07, D4)."""
+    manifest = build_capability_manifest()
+
+    removed = {capability.name: capability for capability in manifest.removed_features}
+    assert "binding-opaque-content" in removed
+    assert removed["binding-opaque-content"].status is CapabilityStatus.removed
+    assert removed["binding-opaque-content"].test_refs
+    assert "binding-opaque-content" not in {capability.name for capability in manifest.deferred_features}
 
 
 def test_manifest_all_returns_every_capability_across_categories():
@@ -94,6 +105,7 @@ def test_manifest_all_returns_every_capability_across_categories():
         + len(manifest.language_capabilities)
         + len(manifest.registry_capabilities)
         + len(manifest.deferred_features)
+        + len(manifest.removed_features)
     )
     assert total == expected
     assert total > 0
