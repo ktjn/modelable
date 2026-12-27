@@ -1,5 +1,6 @@
 """docs/grammar.md must stay in sync with the canonical modelable.lark grammar."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,11 +17,13 @@ def test_grammar_page_is_up_to_date() -> None:
         [sys.executable, str(script), "--grammar", str(GRAMMAR), "--output", "-"],
         capture_output=True,
         text=True,
-        # The generator emits UTF-8 (em dashes in its header comment). Without
-        # this, stdout is decoded with the platform's preferred encoding, so on
-        # a cp1252 console the comparison fails on mojibake rather than on real
-        # grammar drift.
+        # The generator emits UTF-8 (em dashes in its header comment). Both ends
+        # are pinned: the child encodes its stdout as UTF-8 instead of the
+        # console codepage, and this process decodes it as UTF-8. Without the
+        # pair, a cp1252 console fails the comparison on mojibake -- or on an
+        # undecodable byte -- rather than on real grammar drift.
         encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert result.returncode == 0, result.stderr
     assert DOCS_GRAMMAR.read_text(encoding="utf-8") == result.stdout

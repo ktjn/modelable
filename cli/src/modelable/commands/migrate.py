@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import click
+from rich.markup import escape
 
 from modelable.commands.common import console
 from modelable.migration_manifest import build_migration_manifest, write_migration_manifest
@@ -13,6 +14,7 @@ from modelable.refactor.compare_migration_manifest import (
     MigrationManifestComparisonError,
     compare_against_manifest,
 )
+from modelable.refactor.convert_generate import ConvertGenerateError
 from modelable.refactor.convert_wire import ConvertWireError
 from modelable.refactor.plan_migration import preview_migration
 from modelable.registry.ids import RegistryIdLockContentionError
@@ -171,19 +173,36 @@ def migrate(
                 console.print(f"[yellow]BLOCKED[/yellow] inline @wire on {identity}: {wire_entry.error}")
             if wire_entry.ready:
                 console.print(f"  accept with: --accept {wire_entry.acceptance_key}")
+        for generate_entry in result.generate_conversions:
+            scopes = ", ".join(generate_entry.scopes)
+            if generate_entry.ready:
+                console.print(f"[green]READY[/green] inline `generate {{}}` in {escape(scopes)}")
+                console.print(generate_entry.diff_text or "", markup=False)
+            else:
+                console.print(
+                    f"[yellow]BLOCKED[/yellow] inline `generate {{}}` in {escape(scopes)}: "
+                    f"{escape(generate_entry.error or '')}"
+                )
         console.print(f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; no files written")
         return
     if apply_:
         workspace_root = source if source.is_dir() else source.parent
         try:
             applied = apply_migration(workspace_root.resolve(), accept=accept)
-        except (MigrationApplyError, ConvertWireError) as exc:
+        except (MigrationApplyError, ConvertWireError, ConvertGenerateError) as exc:
             raise click.ClickException(str(exc)) from exc
         for conversion in applied.applied:
             identity = f"{conversion.domain}.{conversion.declaration}@{conversion.version}"
             paths = ", ".join(str(path) for path in conversion.changed_paths)
             console.print(f"[green]APPLIED[/green] {identity} [dim]{paths}[/dim]")
-        console.print(f"[green]OK[/green] applied {len(applied.applied)} conversion(s)")
+        count = len(applied.applied)
+        if applied.generate is not None:
+            paths = ", ".join(str(path) for path in applied.generate.changed_paths)
+            applied_targets = ", ".join(applied.generate.targets)
+            moved = escape("generate {} -> [generate]")
+            console.print(f"[green]APPLIED[/green] {moved} ({escape(applied_targets)}) [dim]{paths}[/dim]")
+            count += 1
+        console.print(f"[green]OK[/green] applied {count} conversion(s)")
         return
     if not prepare:
         raise click.ClickException("modelable migrate requires --prepare, --preview, --compare or --apply.")

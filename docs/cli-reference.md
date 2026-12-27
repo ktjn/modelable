@@ -197,6 +197,20 @@ layout. With neither `--target` nor a `[generate]` table, `compile` reports
 both options and exits non-zero. An unknown or duplicated target name in
 `[generate].targets` is rejected when the configuration loads.
 
+`[generate.out]` gives a target its own output directory, relative to the
+`modelable.toml` that declares it:
+
+```toml
+[generate.out]
+json-schema = "./generated/schema/"
+markdown = "./generated/docs/"
+```
+
+A configured directory applies when `--out` is omitted, for both a bare
+`compile` and an explicit `--target`; `--out` always wins. A target with no
+entry keeps its subdirectory of `--out`. An unknown target name or an absolute
+path is rejected when the configuration loads.
+
 Every `compile` invocation also writes `modelable-artifact-manifest.json` in
 the selected output directory. The manifest records the compiler version,
 input signatures, registry-lock identity, target profile, generated artifact

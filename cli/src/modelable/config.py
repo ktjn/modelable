@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Literal, cast
 
 from modelable.parser.ir import AutoProjectionDecl, AutoProjectionTarget, DomainDef, MdlFile
@@ -67,6 +67,18 @@ class ModelableConfig:
             return []
         assert isinstance(configured.value, list)
         return list(configured.value)
+
+    def generate_out_dirs(self) -> dict[str, Path]:
+        """Workspace-relative output directory per target, from `[generate.out]` (D7).
+
+        Carries the destination an inline 2.x `generate { docs -> "./dir/" }`
+        block declared, so a migrated workspace writes where it always did.
+        """
+        configured = self.values.get("generate.out")
+        if configured is None:
+            return {}
+        assert isinstance(configured.value, dict)
+        return {target: Path(path) for target, path in configured.value.items()}
 
     def rust_temporal(self) -> str | None:
         """Return the configured Rust temporal crate (``[targets.rust].temporal``), if any."""
@@ -167,17 +179,18 @@ def load_config(path: str | Path) -> ModelableConfig:
     generate = data.get("generate", {})
     if not isinstance(generate, dict):
         raise ValueError("[generate] in modelable.toml must be a table")
+    if "targets" in generate or "out" in generate:
+        # Imported here, not at module scope: emitters.targets imports config
+        # for per-target settings, so a top-level import would cycle.
+        from modelable.emitters.targets import list_implemented_codegen_targets
+
+        known = {target.name for target in list_implemented_codegen_targets()}
     if "targets" in generate:
         configured = generate["targets"]
         if not isinstance(configured, list) or not all(isinstance(item, str) for item in configured):
             raise ValueError("[generate].targets must be an array of target names")
         if len(set(configured)) != len(configured):
             raise ValueError("[generate].targets contains duplicate targets")
-        # Imported here, not at module scope: emitters.targets imports config
-        # for per-target settings, so a top-level import would cycle.
-        from modelable.emitters.targets import list_implemented_codegen_targets
-
-        known = {target.name for target in list_implemented_codegen_targets()}
         unknown = [name for name in configured if name not in known]
         if unknown:
             raise ValueError(
@@ -185,6 +198,22 @@ def load_config(path: str | Path) -> ModelableConfig:
                 f"supported: {', '.join(sorted(known))}"
             )
         values["generate.targets"] = ConfigValue(configured, f"{config_path} [generate]")
+    if "out" in generate:
+        out_dirs = generate["out"]
+        if not isinstance(out_dirs, dict):
+            raise ValueError("[generate.out] in modelable.toml must be a table of target = output directory")
+        for target_name, out_path in out_dirs.items():
+            if target_name not in known:
+                raise ValueError(
+                    f"[generate.out] names unsupported target {target_name!r}; supported: {', '.join(sorted(known))}"
+                )
+            if not isinstance(out_path, str) or not out_path:
+                raise ValueError(f"[generate.out].{target_name} must be a non-empty workspace-relative path")
+            # Checked under both flavours: a POSIX-rooted path is not absolute
+            # to pathlib on Windows, and the same configuration file is shared.
+            if PurePosixPath(out_path).is_absolute() or PureWindowsPath(out_path).is_absolute():
+                raise ValueError(f"[generate.out].{target_name} must be workspace-relative")
+        values["generate.out"] = ConfigValue(dict(out_dirs), f"{config_path} [generate.out]")
 
     mappings = data.get("mappings", {})
     if not isinstance(mappings, dict):

@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=./schema.json
+# `generate {}` to `[generate]` conversion (M03a), the first of M03's six
+# blocked destinations to become bindable. Bound to the
+# requester-approved D4/D7 direction in ../modelable-3.0-design.md
+# ("Move generation targets and paths entirely to `[generate]` in
+# `modelable.toml`").
+#
+# M03 is a pure gap record: every destination its row names was unbuilt.
+# It named `[generate]` configuration wiring as the first blocker to
+# bind, since it also blocks M05 and M08. T05a built `[generate].targets`
+# and an optional `--target`, and deliberately left this conversion to
+# M03's own row. This slice is that row's first cut.
+#
+# Two halves, because `targets` alone cannot carry what a block declares:
+#   - `[generate.out]` holds a target's output directory, the `-> "path"`
+#     half of a `generate` entry. Without it every real workspace in
+#     samples/ would convert only by dropping its declared destination,
+#     which the retired-syntax diagnostic explicitly promises not to
+#     happen ("target selection and output paths move entirely to
+#     [generate]").
+#   - `refactor/convert_generate.py` performs the conversion, discovered
+#     by `modelable migrate --preview` and written by `--apply`.
+#
+# Still blocked, unchanged from M03's record: field-level `@owner`,
+# `@server` -> `@generated`, independent access declarations, the `db`
+# preset -> storage mappings, and `@custom` -> typed facets.
+system: {id: modelable-3.0-m03a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: configured-generation-output-directories
+    version: "0.1"
+    status: specified
+    description: >-
+      A `[generate.out]` table in `modelable.toml` gives a target its own
+      output directory, relative to the configuration file, applied when
+      `--out` is omitted.
+    preconditions:
+      - a workspace that compiles, with a modelable.toml
+    postconditions:
+      - A configured directory is used when --out is omitted, for a bare compile and for an explicit --target alike.
+      - An explicit --out always wins over a configured directory.
+      - A target with no entry keeps its subdirectory of --out.
+    invariants:
+      - An unknown target name or an absolute path is rejected when the configuration loads, not at emission.
+    failure_modes: [ValueError]
+  - id: generate-block-to-config-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      Convert every inline `generate {}` block in a workspace into
+      `[generate].targets` and `[generate.out]`, removing the blocks from
+      source. Whole-workspace, since `[generate]` is one table.
+    preconditions:
+      - a workspace with at least one inline generate block and no validation errors
+    postconditions:
+      - Every block's target selection and output path is represented in the written configuration.
+      - The retired-syntax MIGRATE warning for the converted blocks is gone and the workspace still loads without errors.
+      - Every selected target emits byte-identical artifacts before and after the conversion.
+    invariants:
+      - A block target with no implemented codegen equivalent is refused by name; it is never dropped.
+      - Two blocks declaring different output paths for one target are refused rather than resolved by precedence.
+      - A modelable.toml that already configures [generate] is refused rather than overwritten.
+      - On any failure every touched file holds its exact original bytes and a created configuration file is removed.
+    failure_modes: [ConvertGenerateError, RecoveryFailedError]
+components:
+  - id: generate-config-conversion-unit
+    version: "0.1"
+    status: specified
+    description: M03's first unblocked destination; depends on T05a.
+    provides: [configured-generation-output-directories, generate-block-to-config-conversion]
+    source_paths:
+      - cli/src/modelable/config.py
+      - cli/src/modelable/commands/compile.py
+      - cli/src/modelable/commands/migrate.py
+      - cli/src/modelable/refactor/convert_generate.py
+      - cli/src/modelable/refactor/convert_wire.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/refactor/apply_migration.py
+      - docs/cli-reference.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_generate.py
+      - cli/tests/test_generate_config.py
+    formal_assessment:
+      applies: false
+      rationale: "Source-text rewriting plus configuration parsing, verified by direct artifact comparison; no new concurrency, protocol or persisted allocation state."
+requirements:
+  - id: MOD-30-M03A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: configured-generation-output-directories
+    category: functional
+    criteria:
+      - "`[generate.out]` is read from modelable.toml and reported by `ModelableConfig.generate_out_dirs()`; an absent table yields an empty mapping."
+      - "A bare `modelable compile` writes a configured target into its configured directory, resolved against the configuration file's own directory."
+      - "An explicit `--target` uses its configured directory when `--out` is omitted, and an explicit `--out` overrides the configuration in both modes."
+  - id: MOD-30-M03A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: configured-generation-output-directories
+    category: contract
+    criteria:
+      - "A `[generate.out]` entry naming an unimplemented target, or carrying an absolute or empty path, is rejected when the configuration loads, naming the offending key."
+      - "An absolute path is detected under both POSIX and Windows path flavours, since one configuration file is shared across hosts."
+  - id: MOD-30-M03A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: generate-block-to-config-conversion
+    category: functional
+    criteria:
+      - "`discover_generate_blocks` lists every inline `generate {}` block with its enclosing scope (workspace, domain or projection), across every source file."
+      - "`convert_generate` removes every block and writes one `[generate].targets` array plus a `[generate.out]` entry per declared output path, translating each block target name to its implemented codegen target (`jsonschema` -> `json-schema`, `docs` -> `markdown`, `sql(postgres)` -> `sql-postgres`)."
+      - "`modelable migrate --preview` reports the conversion with its diff; `--apply` writes it, and the written configuration reproduces exactly the targets and directories the blocks declared."
+  - id: MOD-30-M03A-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: generate-block-to-config-conversion
+    category: contract
+    criteria:
+      - "A block target with no implemented codegen equivalent (`asyncapi`, `sql(mysql)`, `sql(sqlite)`) refuses the whole conversion, naming that target and its scope."
+      - "Two blocks declaring different output paths for one target refuse the conversion, naming both paths."
+      - "A `modelable.toml` already declaring `[generate].targets` or `[generate.out]` refuses the conversion rather than overwriting or merging silently."
+      - "A workspace with no inline block reports nothing to convert, so a second conversion of an already-converted workspace is rejected rather than written twice."
+  - id: MOD-30-M03A-05
+    version: "0.1"
+    priority: must
+    status: specified
+    target: generate-block-to-config-conversion
+    category: semantic
+    criteria:
+      - "Every target the conversion selects emits byte-identical artifacts and identical warnings before and after, checked per target rather than asserted from the fact that no emitter reads a block."
+      - "The converted workspace loads without validation errors and no longer reports the `generate {}` MIGRATE warning."
+      - "A failed apply leaves every touched file's exact original bytes and removes a `modelable.toml` the conversion created."
+  - id: MOD-30-M03A-06
+    version: "0.1"
+    priority: should
+    status: specified
+    target: modelable-3.0-m03a-slice
+    category: functional
+    criteria:
+      - "M03's five remaining destinations stay blocked on their own recorded prerequisites and are not implemented here."
+      - "The conversion carries no acceptance key, unlike a wire conversion: it is verified byte-identical for every selected target, so there is no representation difference to review."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m03a-remaining-destinations-blocked
+    target: modelable-3.0-m03a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M03A-06]
+  - id: m03a-verification-category-gap
+    target: modelable-3.0-m03a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M03A-06]
+    waives: verification-category
+    expires: verification
+evidence: []
