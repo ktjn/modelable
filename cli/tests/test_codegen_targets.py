@@ -50,12 +50,14 @@ def test_codegen_formats_list_supported_and_deferred_targets():
     assert all(target["extension"]["protocol"] == "modelable.extension/v1" for target in targets)
 
 
-def test_codegen_descriptors_reference_valid_local_overlay_schemas():
+def test_the_migration_overlay_schemas_remain_valid():
+    """No target advertises these any more (M07, D2), but `overlays.load_overlay`
+    still validates a 2.x overlay against them for `modelable migrate`, so they
+    have to stay well formed."""
     root = Path(__file__).parents[1] / "src"
-    targets = {target["name"]: target for target in list_codegen_targets()}
 
     for target_name in ("sql-postgres", "sql-clickhouse"):
-        schema_path = root / targets[target_name]["overlay_schema"]
+        schema_path = root / "modelable" / "schemas" / "overlays" / f"{target_name}-v1.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
