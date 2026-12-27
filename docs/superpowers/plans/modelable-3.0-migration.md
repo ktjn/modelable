@@ -2,7 +2,7 @@
 
 [Roadmap](modelable-3.0-roadmap.md) · [Design](../specs/modelable-3.0-design.md) · [Language audit](../specs/modelable-3.0-language-audit.md)
 
-Draft against `c5839beb`. Start after G0 approval and the [target track](modelable-3.0-targets.md). Use one PR per row. Run M01–M06, then M08–M12 including M08a and M08b. Run Q01 and Q02 against all known controlled consumers before M07. Repeat affected checks before Q03. D references trace the agreed decisions. Commands below describe planned 3.0 behavior. Keep 2.x releasable independently.
+Draft against `c5839beb`. G0 is approved (requester ktjn, 2026-12-27, revision `3.0-draft.3`). Use one PR per row. Run M01–M06, then M08–M12 including M08a and M08b. M07 is authorized ahead of the consumer returns; take it one removal surface per PR on `next`, and still obtain every return before Q03. D references trace the agreed decisions. Commands below describe planned 3.0 behavior. Keep 2.x releasable independently.
 
 ## Conversion
 
