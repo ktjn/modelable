@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -78,3 +79,44 @@ def test_archived_snapshots_are_excluded_on_purpose() -> None:
 
     assert archived
     assert not set(archived) & set(ACTIVE_SPECS)
+
+
+def _load_refresh_script():
+    sys.path.insert(0, str(REPO_ROOT / ".github" / "scripts"))
+    try:
+        import refresh_spec_pins
+
+        return refresh_spec_pins
+    finally:
+        sys.path.pop(0)
+
+
+@pytest.mark.parametrize("crlf", [True, False])
+def test_the_refresh_script_preserves_a_specs_line_endings(tmp_path: Path, crlf: bool) -> None:
+    """A spec committed with CRLF must stay CRLF through a refresh.
+
+    These paths are `-text` in .gitattributes, so the bytes on disk are the bytes
+    committed: normalising one would turn a single-hash refresh into a whole-file
+    diff in the one tree whose entire purpose is byte stability. That is exactly
+    how 351 lines of line-ending churn reached a review in #993.
+    """
+    refresh_spec_pins = _load_refresh_script()
+    artifact = "cli/src/modelable/__init__.py"
+    lines = [
+        "subject_bindings:",
+        "  example:",
+        "    artifacts:",
+        f"      {artifact}: {'0' * 64}",
+        "",
+    ]
+    newline = "\r\n" if crlf else "\n"
+    spec = tmp_path / f"spec-{int(crlf)}.yaml"
+    spec.write_bytes(newline.join(lines).encode("utf-8"))
+    expected = hashlib.sha256(_committed_bytes(artifact) or b"").hexdigest()
+
+    stale = refresh_spec_pins.refresh(spec, write=True)
+
+    assert len(stale) == 1
+    raw = spec.read_bytes()
+    assert (b"\r\n" in raw) is crlf
+    assert expected in raw.decode("utf-8")

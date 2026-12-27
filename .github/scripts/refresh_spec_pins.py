@@ -42,8 +42,16 @@ def committed_bytes(path: str) -> bytes | None:
 
 
 def refresh(spec_path: Path, *, write: bool) -> list[str]:
-    """Return a report line per stale pin, rewriting the file when `write`."""
-    original = spec_path.read_text(encoding="utf-8")
+    """Return a report line per stale pin, rewriting the file when `write`.
+
+    The file's existing line endings are preserved. These paths are `-text` in
+    .gitattributes, so the bytes on disk are the bytes committed: normalising a
+    CRLF-committed spec to LF would turn a one-hash refresh into a whole-file
+    diff, in the one tree whose entire purpose is byte stability.
+    """
+    raw = spec_path.read_bytes()
+    crlf = b"\r\n" in raw
+    original = raw.decode("utf-8")
     stale: list[str] = []
     out: list[str] = []
     for line in original.splitlines(keepends=True):
@@ -64,9 +72,8 @@ def refresh(spec_path: Path, *, write: bool) -> list[str]:
         )
         out.append(f"{match.group('indent')}{match.group('path')}: {actual}\n")
     if write and stale:
-        # Written as bytes with LF: these paths are `-text` in .gitattributes,
-        # so the exact bytes are what gets committed.
-        spec_path.write_bytes("".join(out).encode("utf-8").replace(b"\r\n", b"\n"))
+        rewritten = "".join(out).encode("utf-8")
+        spec_path.write_bytes(rewritten if crlf else rewritten.replace(b"\r\n", b"\n"))
     return stale
 
 
