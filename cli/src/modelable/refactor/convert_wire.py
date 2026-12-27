@@ -116,6 +116,14 @@ class ConvertWireResult:
     legacy_signature_before: str
     legacy_signature_after: str
     signature_only_artifacts: tuple[str, ...]
+    wire_metadata_only_artifacts: tuple[str, ...] = ()
+    """Artifacts whose only further difference is a moved hint's echoed metadata.
+
+    `json-schema` copies the source annotation into `x-modelable-wire`,
+    including hints belonging to other targets, so moving one into a mapping
+    removes that key from the document. The difference is confined to exactly
+    the hint targets this conversion moved; everything else must still match.
+    """
 
     @property
     def candidate_text(self) -> str:
@@ -242,7 +250,7 @@ def discover_wire_annotations(sources_by_path: dict[Path, str]) -> list[tuple[st
                     if identity is None:
                         continue
                     spans = _collect_wire_spans(text, decl_node)
-                    if any("json" in targets for _, targets in spans):
+                    if any(targets for _, targets in spans):
                         entry = (domain_name, *identity)
                         if entry not in found:
                             found.append(entry)
@@ -269,25 +277,74 @@ def _field_names(workspace: Workspace, domain: str, name: str, version: int) -> 
     raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found in the resolved workspace")
 
 
+_NATIVE_TYPE_TARGETS: dict[str, str] = {"rust": "rust", "postgres": "sql-postgres"}
+"""`@wire(<target>.type: ...)` hints whose native type now has a mapping home.
+
+`rust` is C18's `rust` block; `postgres` is C17's storage mapping `type`. The
+Postgres hint is a special case worth naming: `postgres` is absent from
+`_VALID_WIRE_TARGETS`, so a workspace carrying it is *already invalid* while
+both SQL emitters honour it -- converting such a field makes the workspace valid
+rather than merely tidier.
+"""
+
+
 def _translate(
     spans: list[tuple[_WireSpan, dict[str, dict[str, str]]]],
     field_names: list[str],
-) -> tuple[list[MappingFieldOption], list[str]]:
-    """Return the per-field mapping options, plus every untranslatable option found."""
-    by_field: dict[str, MappingFieldOption] = {}
+) -> tuple[dict[str, list[MappingFieldOption]], list[str]]:
+    """Return per-target mapping options, plus every untranslatable option found."""
+    by_target: dict[str, dict[str, MappingFieldOption]] = {}
     untranslatable: list[str] = []
 
-    def record(field_name: str, *, as_name: str | None = None, using: str | None = None) -> None:
+    def record(
+        field_name: str,
+        *,
+        target: str = "json",
+        as_name: str | None = None,
+        using: str | None = None,
+        physical_type: str | None = None,
+    ) -> None:
+        by_field = by_target.setdefault(target, {})
         existing = by_field.get(field_name, MappingFieldOption(field_path=field_name))
         by_field[field_name] = MappingFieldOption(
             field_path=field_name,
             as_name=as_name if as_name is not None else existing.as_name,
             using=using if using is not None else existing.using,
+            physical_type=physical_type if physical_type is not None else existing.physical_type,
         )
 
     for span, targets in spans:
         owner = span.field_name or "<declaration>"
         for target, modifiers in targets.items():
+            if target in _NATIVE_TYPE_TARGETS:
+                native = modifiers.get("type")
+                leftover = sorted(key for key in modifiers if key != "type")
+                if native and span.field_name is not None:
+                    record(
+                        span.field_name,
+                        target=_NATIVE_TYPE_TARGETS[target],
+                        physical_type=native,
+                    )
+                elif native:
+                    untranslatable.append(
+                        f"{owner}: a declaration-level '{target}.type' has no per-field mapping equivalent"
+                    )
+                for key in leftover:
+                    untranslatable.append(f"{owner}: '{target}.{key or 'type'}' has no equivalent mapping option")
+                continue
+            if target == "clickhouse":
+                # One annotation, two consumers: `sql-clickhouse` reads it as a
+                # column type, which C17's `type` could express, while
+                # `emitters/rust.py` reads the same hint as a clickhouse-rs
+                # serde codec, which has no destination. Translating only the
+                # first would silently drop the second, so the field is refused
+                # with that reason rather than half-converted.
+                untranslatable.append(
+                    f"{owner}: 'clickhouse' feeds two consumers -- the sql-clickhouse column type and rust's "
+                    "clickhouse-rs serde codec -- and only the first has a mapping destination; converting it "
+                    "would silently drop the rust codec"
+                )
+                continue
             if target != "json":
                 untranslatable.append(f"{owner}: target '{target}' has no mapping representation")
                 continue
@@ -311,7 +368,10 @@ def _translate(
                     key = f"json.{modifier}" if modifier else "json"
                     untranslatable.append(f"{owner}: '{key}' has no equivalent mapping option")
 
-    return [by_field[field_name] for field_name in field_names if field_name in by_field], untranslatable
+    ordered = {
+        target: [fields[name] for name in field_names if name in fields] for target, fields in sorted(by_target.items())
+    }
+    return {target: options for target, options in ordered.items() if options}, untranslatable
 
 
 def _strip_spans(text: str, spans: Sequence[tuple[int, int]]) -> str:
@@ -367,25 +427,25 @@ def convert_wire(
 
     sources_by_path = {source.path: source.text for source in workspace.sources if source.path is not None}
     path, text, decl_node = _find_declaration(sources_by_path, domain, name, version)
-    spans = [entry for entry in _collect_wire_spans(text, decl_node) if "json" in entry[1]]
+    spans = [entry for entry in _collect_wire_spans(text, decl_node) if entry[1]]
     if not spans:
-        raise ConvertWireError(f"{domain}.{name}@{version}: no inline json wire hint found, nothing to convert")
+        raise ConvertWireError(f"{domain}.{name}@{version}: no inline wire hint found, nothing to convert")
 
-    options, untranslatable = _translate(spans, _field_names(workspace, domain, name, version))
+    options_by_target, untranslatable = _translate(spans, _field_names(workspace, domain, name, version))
     if untranslatable:
         raise ConvertWireError(
             f"{domain}.{name}@{version} has untranslatable wire option(s), not converting: " + "; ".join(untranslatable)
         )
-    if not options:
+    if not options_by_target:
         raise ConvertWireError(
-            f"{domain}.{name}@{version}: every json wire hint already matches the 3.0 default, nothing to convert"
+            f"{domain}.{name}@{version}: every wire hint already matches the 3.0 default, nothing to convert"
         )
 
     mapping = MappingDecl(
         name=f"{name}Json",
         for_declaration=name,
         for_version=VersionExact(version=version),
-        targets=[MappingTargetBlock(target="json", fields=options)],
+        targets=[MappingTargetBlock(target=target, fields=options) for target, options in options_by_target.items()],
     )
 
     rendered = "\n".join(_indent(_render_mapping(mapping), 2))
@@ -443,12 +503,17 @@ def convert_wire(
 
     old_digest = _legacy_signature(workspace, domain, name, version)
     new_digest = _legacy_signature(candidate_workspace, domain, name, version)
-    signature_only = _assert_equivalent_target_outputs(
+    # Every hint target whose option this conversion moved out of the
+    # annotation. `json-schema` echoes those keys, so the gate knows which
+    # metadata is allowed to disappear and requires everything else to match.
+    moved_hint_targets = sorted({target for _, hint_targets in spans for target in hint_targets} - {"json"})
+    signature_only, metadata_only = _assert_equivalent_target_outputs(
         workspace,
         candidate_workspace,
         old_digest=old_digest,
         new_digest=new_digest,
         targets=targets,
+        moved_hint_targets=moved_hint_targets,
     )
 
     return ConvertWireResult(
@@ -464,6 +529,7 @@ def convert_wire(
         legacy_signature_before=old_digest,
         legacy_signature_after=new_digest,
         signature_only_artifacts=tuple(signature_only),
+        wire_metadata_only_artifacts=tuple(metadata_only),
     )
 
 
@@ -560,6 +626,27 @@ def _without_signature(content: Any, old_digest: str, new_digest: str) -> Any:
     return content
 
 
+def _without_moved_wire_metadata(content: Any, moved_targets: Sequence[str]) -> Any:
+    """Drop `x-modelable-wire` entries for the hint targets this conversion moved.
+
+    Applied to both sides, so a document that differs in any other way still
+    fails the comparison.
+    """
+    if isinstance(content, dict):
+        out: dict[Any, Any] = {}
+        for key, value in content.items():
+            if key == "x-modelable-wire" and isinstance(value, dict):
+                remaining = {k: v for k, v in value.items() if k not in moved_targets}
+                if remaining:
+                    out[key] = _without_moved_wire_metadata(remaining, moved_targets)
+                continue
+            out[key] = _without_moved_wire_metadata(value, moved_targets)
+        return out
+    if isinstance(content, list):
+        return [_without_moved_wire_metadata(item, moved_targets) for item in content]
+    return content
+
+
 def _assert_equivalent_target_outputs(
     original: Workspace,
     candidate: Workspace,
@@ -567,11 +654,17 @@ def _assert_equivalent_target_outputs(
     old_digest: str,
     new_digest: str,
     targets: Sequence[str] | None = None,
-) -> list[str]:
-    """Verify clause 2 of the gate, returning every artifact whose only
-    difference was the embedded legacy signature."""
+    moved_hint_targets: Sequence[str] = (),
+) -> tuple[list[str], list[str]]:
+    """Verify clause 2 of the gate.
+
+    Returns the artifacts whose only difference was the embedded legacy
+    signature, and those whose only further difference was a moved hint's
+    echoed `x-modelable-wire` metadata (M02b).
+    """
     mismatches: list[str] = []
     signature_only: list[str] = []
+    metadata_only: list[str] = []
     selected = dict(TARGET_EMITTERS) if targets is None else {name: TARGET_EMITTERS[name] for name in targets}
     for target_name, emitter in selected.items():
         out_dir = Path("convert-wire-preview")
@@ -589,17 +682,23 @@ def _assert_equivalent_target_outputs(
                 mismatches.append(f"{target_name}:{ref} warnings differ")
             if original_artifact.content == candidate_artifact.content:
                 continue
-            if _without_signature(original_artifact.content, old_digest, new_digest) == _without_signature(
-                candidate_artifact.content, old_digest, new_digest
-            ):
+            without_signature = (
+                _without_signature(original_artifact.content, old_digest, new_digest),
+                _without_signature(candidate_artifact.content, old_digest, new_digest),
+            )
+            if without_signature[0] == without_signature[1]:
                 signature_only.append(f"{target_name}:{ref}")
+            elif moved_hint_targets and _without_moved_wire_metadata(
+                without_signature[0], moved_hint_targets
+            ) == _without_moved_wire_metadata(without_signature[1], moved_hint_targets):
+                metadata_only.append(f"{target_name}:{ref}")
             else:
                 mismatches.append(f"{target_name}:{ref} content differs")
     if mismatches:
         raise ConvertWireError(
             "conversion would change generated output beyond the embedded legacy signature: " + "; ".join(mismatches)
         )
-    return signature_only
+    return signature_only, metadata_only
 
 
 def _build_diff(path: Path, original_text: str, candidate_text: str) -> str:
