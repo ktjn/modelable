@@ -505,6 +505,8 @@ def _render_mapping(declaration: MappingDecl) -> list[str]:
                 suffix += f' as "{field.as_name}"'
             if field.using is not None:
                 suffix += f" using {field.using}"
+            if field.physical_type is not None:
+                suffix += f' type "{field.physical_type}"'
             lines.append(f"    {suffix}")
         lines.append("  }")
     lines.append("}")

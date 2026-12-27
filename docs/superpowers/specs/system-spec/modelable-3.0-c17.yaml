@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=./schema.json
+# A storage mapping carries a field's physical type (C17). Bound to the
+# requester-approved D7 direction in ../modelable-3.0-design.md:
+# "Storage mappings carry table and column names, physical types, indexes
+# and database settings." Names arrived with T13; this is the physical
+# type. Targets `next`.
+#
+# Why this is a prerequisite rather than a nicety: M07a left `@wire` as a
+# warning rather than a rejection because an annotation carrying a
+# non-`json` target has no mapping destination. `type` builds the first
+# of those destinations. The remaining ones -- `rust.type` and
+# `clickhouse`'s closed encoding vocabulary -- are separate slices,
+# because they are separate mechanisms (see below).
+#
+# `using` could not carry this. `using` selects from a closed
+# per-value-family vocabulary (`number`, `string`, `iso8601`); a physical
+# type is an open string the target understands (`NUMERIC(12, 2)`,
+# `INTERVAL`). Overloading one clause with both would also collide with
+# rust, where T11a already gave `using` the wire-codec meaning.
+#
+# Found while building this, recorded not fixed: `@wire(postgres.type:
+# ...)` is read by both SQL emitters but `postgres` is absent from
+# `_VALID_WIRE_TARGETS`, so the annotation reports "unknown wire target"
+# while the emitter honours it. A passing showcase test
+# (test_postgres_duration_preserves_iso_wire_text_with_native_override)
+# exercises exactly that combination without asserting the workspace is
+# valid. The mapping clause is therefore the first *valid* way to declare
+# a Postgres physical type, not merely a tidier one.
+system: {id: modelable-3.0-c17-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-physical-type
+    version: "0.1"
+    status: specified
+    description: >-
+      A storage mapping's field entry may declare the target's own
+      physical type (`type "NUMERIC(12, 2)"`), which replaces the derived
+      column type while nullability stays the emitter's decision.
+    preconditions:
+      - a workspace with a storage mapping for a declaration a SQL target emits
+    postconditions:
+      - The declared physical type appears in the generated DDL for that column.
+      - A field with no `type` entry keeps its derived type.
+      - A mapping's type takes priority over the legacy `@wire` hint the emitter would otherwise read.
+    invariants:
+      - A physical type reaching generated DDL is validated by the same safety rule as the legacy override.
+      - "Nullability is unchanged by a physical type: the mapping declares the type, not the column's optionality."
+      - The clause round-trips through `render_mdl`.
+    failure_modes: [MappingRepresentationError]
+components:
+  - id: mapping-physical-type-unit
+    version: "0.1"
+    status: specified
+    description: Builds the first of the destinations M07a recorded as missing for `@wire` retirement.
+    provides: [mapping-physical-type]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/emitters/sql.py
+      - cli/src/modelable/emitters/sql_plan.py
+      - docs/grammar.md
+      - vscode/syntaxes/modelable.tmLanguage.json
+      - web/src/language/monaco-providers.ts
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_physical_type.py
+      - cli/tests/test_emit_sql.py
+      - cli/tests/test_mapping_property_names.py
+    formal_assessment:
+      applies: false
+      rationale: "An additive grammar clause resolved through the existing scope-merge algorithm and consumed by one emitter; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C17-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-physical-type
+    category: functional
+    criteria:
+      - "`type \"<physical type>\"` parses as an additive clause on a mapping field entry, after the existing `as` and `using` clauses, and round-trips through `render_mdl` idempotently."
+      - "A resolved physical type replaces the derived column type in generated DDL for both `sql-postgres` and `sql-clickhouse`, while optionality handling is unchanged (`NOT NULL` for Postgres, `Nullable(...)` for ClickHouse)."
+      - "A field with no `type` entry keeps its derived type, and a declaration with no mapping is unaffected."
+      - "A mapping's physical type takes priority over the legacy `@wire` hint the emitter would otherwise read, mirroring T13's naming precedence."
+  - id: MOD-30-C17-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-physical-type
+    category: contract
+    criteria:
+      - "A physical type is validated at workspace load, not at emission, against the same safety rule the legacy override uses; an unsafe value is reported as a located error naming the declaration, field and target."
+      - "The safety rule has one definition: the resolver imports the emitter's pattern rather than restating it, through a deferred import, since the emitter imports the resolver for name resolution."
+      - "An empty physical type is rejected."
+      - "The generated grammar page, VS Code TextMate grammar and Monaco provider lists are regenerated by their own scripts, adding only the `type` keyword."
+  - id: MOD-30-C17-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c17-slice
+    category: functional
+    criteria:
+      - "Recorded, not fixed: `@wire(postgres.type: ...)` is honoured by both SQL emitters while `postgres` is absent from `_VALID_WIRE_TARGETS`, so the annotation simultaneously works and fails validation; the existing showcase test passes only because it never asserts the workspace is valid."
+      - "The remaining `@wire` destinations are not built here: `rust.type` (a native type with C09's losslessness rule attached) and `clickhouse`'s closed encoding vocabulary (`uuid`/`u8`/`string`, which is `using`-shaped, not `type`-shaped) are each their own slice."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c17-unsafe-type-reaches-ddl
+    target: mapping-physical-type
+    treatment: mitigation
+    mitigated_by: [MOD-30-C17-02]
+  - id: c17-verification-category-gap
+    target: modelable-3.0-c17-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C17-03]
+    waives: verification-category
+    expires: verification
+evidence: []

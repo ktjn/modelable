@@ -299,6 +299,8 @@ def resolve_field_representation(
                     values["name"] = field_option.as_name
                 if field_option.using is not None:
                     values["using"] = field_option.using
+                if field_option.physical_type is not None:
+                    values["type"] = field_option.physical_type
                 if values:
                     field_layer.append((values, selected.name))
 
@@ -308,6 +310,29 @@ def resolve_field_representation(
         conflict_error=MappingOptionConflictError,
         label="mapping",
     )
+
+    if "type" in values:
+        physical = str(values["type"]).strip()
+        if not physical:
+            raise MappingRepresentationError(
+                f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
+                f"target {target!r} declares an empty physical type"
+            )
+        if target.startswith("sql-"):
+            # Imported here, not at module scope: emitters.sql imports this
+            # module for name resolution, so a top-level import would cycle.
+            # The same pattern already gates the legacy `@wire` override, and
+            # one definition is shared rather than restated here: a physical
+            # type reaches generated DDL verbatim.
+            from modelable.emitters.sql import _SAFE_SQL_WIRE_TYPE_RE
+
+            if not _SAFE_SQL_WIRE_TYPE_RE.fullmatch(physical):
+                raise MappingRepresentationError(
+                    f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
+                    f"target {target!r} declares an unsafe physical type {physical!r}; it reaches generated DDL "
+                    "verbatim, so only a plain type expression is accepted"
+                )
+        values["type"] = physical
 
     if "using" in values:
         field_type = _field_type_at_path(fields, field_path.split("."))

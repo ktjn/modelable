@@ -807,11 +807,17 @@ class BindingDef(BaseModel):
 
 
 class MappingFieldOption(BaseModel):
-    """One `as`/`using` override for a dotted field path inside a mapping target block (D1)."""
+    """One `as`/`using`/`type` override for a dotted field path inside a mapping target block (D1, D7)."""
 
     field_path: str
     as_name: str | None = None
     using: str | None = None
+    physical_type: str | None = None
+    """The target's own physical type for this field (`type "NUMERIC(12, 2)"`).
+
+    Open-ended, unlike `using`'s closed vocabulary, so the consuming emitter
+    validates it before it reaches generated output.
+    """
 
 
 class MappingTargetBlock(BaseModel):
