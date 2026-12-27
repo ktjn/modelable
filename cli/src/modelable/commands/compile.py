@@ -128,13 +128,6 @@ def _configured_out(config_root: Path, configured: Path | None) -> Path | None:
     help="Restrict output to the named package (from workspace package {} blocks). Omit to emit every package.",
 )
 @click.option(
-    "--overlay",
-    "overlay_path",
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    default=None,
-    help="Workspace overlay file for target-specific configuration.",
-)
-@click.option(
     "--usage-manifest",
     is_flag=True,
     help="Write a deterministic modelable-usage-manifest.json beside the target artifacts.",
@@ -157,7 +150,6 @@ def compile(
     domains: tuple[str, ...],
     descriptor_set: bool,
     package: str | None,
-    overlay_path: Path | None,
     usage_manifest: bool,
     legacy_ts_numbers: bool,
 ) -> None:
@@ -227,7 +219,6 @@ def compile(
                             domains=domains,
                             descriptor_set=descriptor_set,
                             package=package,
-                            overlay_path=overlay_path,
                             usage_manifest=usage_manifest,
                         )
                     )

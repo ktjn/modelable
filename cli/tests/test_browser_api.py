@@ -390,50 +390,26 @@ WAREHOUSE_OVERLAY_TOML = (
 )
 
 
-def test_compile_applies_overlay_to_sql_postgres_output():
+def test_compile_rejects_any_overlay_with_migration_guidance():
+    """Every overlay is rejected in 3.0 (M07, D2), whatever the target and
+    whether or not the TOML is even well formed: there is no longer a path that
+    applies one. The playground has no migration surface, so the diagnostic
+    points at the local `modelable migrate` command."""
     source = BrowserSource(uri="inmemory:///warehouse.mdl", text=WAREHOUSE_SOURCE_TEXT, version=1)
 
-    result = BrowserCompiler().compile((source,), "sql-postgres", WAREHOUSE_OVERLAY_TOML)
+    for target, overlay in (
+        ("sql-postgres", WAREHOUSE_OVERLAY_TOML),
+        ("jsonSchema", WAREHOUSE_OVERLAY_TOML),
+        ("sql-postgres", WAREHOUSE_OVERLAY_TOML.replace("sql-postgres", "sql-clickhouse")),
+        ("sql-postgres", "not valid toml {{{"),
+    ):
+        result = BrowserCompiler().compile((source,), target, overlay)
 
-    assert result.diagnostics == ()
-    assert len(result.artifacts) == 1
-    content = result.artifacts[0].content
-    assert isinstance(content, str)
-    assert "warehouse_stock" in content
-    assert "qty_on_hand" in content
-    assert "quantity_on_hand" not in content
-
-
-def test_compile_rejects_overlay_for_non_sql_target():
-    source = BrowserSource(uri="inmemory:///warehouse.mdl", text=WAREHOUSE_SOURCE_TEXT, version=1)
-
-    result = BrowserCompiler().compile((source,), "jsonSchema", WAREHOUSE_OVERLAY_TOML)
-
-    assert result.artifacts == ()
-    assert len(result.diagnostics) == 1
-    assert result.diagnostics[0].code == "OVERLAY"
-    assert "SQL targets" in result.diagnostics[0].message
-
-
-def test_compile_rejects_overlay_target_mismatch():
-    source = BrowserSource(uri="inmemory:///warehouse.mdl", text=WAREHOUSE_SOURCE_TEXT, version=1)
-    mismatched_overlay = WAREHOUSE_OVERLAY_TOML.replace("sql-postgres", "sql-clickhouse")
-
-    result = BrowserCompiler().compile((source,), "sql-postgres", mismatched_overlay)
-
-    assert result.artifacts == ()
-    assert len(result.diagnostics) == 1
-    assert result.diagnostics[0].code == "OVERLAY"
-
-
-def test_compile_rejects_malformed_overlay_toml():
-    source = BrowserSource(uri="inmemory:///warehouse.mdl", text=WAREHOUSE_SOURCE_TEXT, version=1)
-
-    result = BrowserCompiler().compile((source,), "sql-postgres", "not valid toml {{{")
-
-    assert result.artifacts == ()
-    assert len(result.diagnostics) == 1
-    assert result.diagnostics[0].code == "OVERLAY"
+        assert result.artifacts == ()
+        assert len(result.diagnostics) == 1
+        assert result.diagnostics[0].code == "OVERLAY"
+        assert "mapping" in result.diagnostics[0].message
+        assert "removed in Modelable 3.0" in result.diagnostics[0].message
 
 
 def test_compile_without_overlay_argument_is_unaffected():
@@ -449,7 +425,7 @@ def test_compile_without_overlay_argument_is_unaffected():
     assert "qty_on_hand" not in content
 
 
-def test_dispatch_compile_threads_overlay_field():
+def test_dispatch_compile_threads_overlay_field_to_its_rejection():
     response = json.loads(
         dispatch_browser_request(
             "compile",
@@ -463,9 +439,10 @@ def test_dispatch_compile_threads_overlay_field():
         )
     )
 
-    assert response["result"]["diagnostics"] == []
-    content = response["result"]["artifacts"][0]["content"]
-    assert "warehouse_stock" in content
+    # The field is still threaded through dispatch; what changed is that the
+    # compiler now rejects it (M07, D2).
+    assert response["result"]["artifacts"] == []
+    assert "mapping" in response["result"]["diagnostics"][0]["message"]
 
 
 def test_dispatch_compile_rejects_non_string_overlay():

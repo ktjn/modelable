@@ -33,7 +33,7 @@ contributors can run without access to private downstream projects. See
 | 12 | `12-loyalty-tier-evolution` | Loyalty Program Membership Evolution | Core Language | Medium | [Language reference](../docs/language-reference.md) §2.7, §3.8, §3.8.1 |
 | 13 | `13-composite-key-order-lines` | Composite Identity Order Lines | Core Language | Low | [Language reference](../docs/language-reference.md) §3.9 |
 | 14 | `14-regulated-customer-facets` | Regulated Customer Governance Facets | Core Language | Low | [Language reference](../docs/language-reference.md) §2.3.1 |
-| 15 | `15-overlay-postgres-tuning` | PostgreSQL Target Overlay | Core Language | Low | [Emitter extension overlays](../docs/emitter-extension-overlays.md) |
+| 15 | `15-overlay-postgres-tuning` | PostgreSQL Storage Mapping | Core Language | Low | [Language reference](../docs/language-reference.md) §4 |
 | 16 | `16-model-package-release` | Semantic Package Release | Core Language | Low | [CLI reference](../docs/cli-reference.md) §10.7.1 |
 | 17 | `17-declaration-rename-migration` | Declaration Rename Migration Lineage | Core Language | Low | [CLI reference](../docs/cli-reference.md) §10.7.3 |
 | 18 | `18-compat-profile-release-policy-baseline` | Compatibility Profile Release Policy (baseline) | Core Language | Low | [CLI reference](../docs/cli-reference.md) §5.5 |
@@ -314,15 +314,15 @@ Key techniques demonstrated:
 
 ---
 
-### 15. PostgreSQL Target Overlay (`scenarios/15-overlay-postgres-tuning/`)
+### 15. PostgreSQL Storage Mapping (`scenarios/15-overlay-postgres-tuning/`)
 
-A `warehouse` domain's `StockItem` entity gets a compiler-generated `db` projection with default snake_case naming, then a non-executable overlay renames its table and one column without touching `.mdl` at all — target representation stays entirely outside the semantic language, per [Emitter extension overlays](../docs/emitter-extension-overlays.md) §1.
+A `warehouse` domain's `StockItem` entity gets a compiler-generated `db` projection with default snake_case naming, then a `mapping` declaration renames its table and one column. Target representation stays separate from semantic meaning, but now lives in MDL rather than a TOML overlay: Modelable 3.0 removed overlays (D2), and `modelable migrate --apply` converted this scenario's own overlay into the declaration it now carries.
 
 Key techniques demonstrated:
-- Without an overlay, `auto projections StockItem @ 1 { db }` compiles to `CREATE TABLE stock_item_db (item_id ..., sku ..., quantity_on_hand ...)` — the default snake_case derivation
-- `modelable.extensions/postgres.toml` (validated against the real, checked-in `sql-postgres-v1.schema.json`) renames the table to `warehouse_stock` and the `quantityOnHand` column to `qty_on_hand`, keyed by the **source entity's** canonical identity (`warehouse.StockItem@1`, `warehouse.StockItem@1#quantityOnHand`) — overlay selectors for a `db` projection target the entity it was generated from, not the generated projection's own identity
-- `modelable.toml`'s `[[target]] name = "sql-postgres"\noverlay = "modelable.extensions/postgres.toml"` selects the overlay automatically; `modelable compile scenarios/15-overlay-postgres-tuning --target sql-postgres --out ...` picks it up with no `--overlay` flag needed, and an explicit `--overlay modelable.extensions/postgres.toml` produces byte-identical output
-- The `#:schema` comment at the top of the overlay file is editor/tooling metadata (TOML syntax highlighting, completion, validation), not something the compiler requires
+- Without a mapping, `auto projections StockItem @ 1 { db }` compiles to `CREATE TABLE stock_item_db (item_id ..., sku ..., quantity_on_hand ...)` — the default snake_case derivation
+- `mapping sql-postgres-overlay for warehouse.StockItem @ 1` renames the table to `warehouse_stock` with a declaration-level `as` and the `quantityOnHand` column to `qty_on_hand` with a field-level `as`, keyed by the **source entity's** identity — a `db` projection's representation is declared against the entity it was generated from, not the generated projection's own identity
+- `modelable compile scenarios/15-overlay-postgres-tuning --target sql-postgres --out ...` picks the mapping up with no configuration at all; `modelable.toml` keeps only its `[[target]]` entry
+- The mapping's name is the one `modelable migrate --apply` generated when converting this scenario's own 2.x overlay (`<target>-overlay`), kept as written so the conversion's provenance stays visible
 
 ---
 
