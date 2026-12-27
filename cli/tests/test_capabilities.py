@@ -188,26 +188,24 @@ def test_compiler_reference_target_capability_matrix_matches_codegen_targets():
 
     doc = (Path(__file__).resolve().parents[2] / "docs" / "compiler-reference.md").read_text(encoding="utf-8")
     section = doc.split("## Target capability matrix", 1)[1]
-    rows: dict[str, tuple[str, tuple[str, ...], bool, bool]] = {}
+    rows: dict[str, tuple[str, tuple[str, ...], bool]] = {}
     for line in section.splitlines():
         stripped = line.strip()
         if not stripped.startswith("| `"):
             continue
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        assert len(cells) == 5, f"Unexpected matrix row format: {line}"
+        assert len(cells) == 4, f"Unexpected matrix row format: {line}"
         name = cells[0].strip("`")
         kind = cells[1].strip("`")
         caps = tuple(sorted(part.strip().strip("`") for part in cells[2].split(",") if part.strip()))
         compat = cells[3] == "yes"
-        overlay = cells[4] == "yes"
-        rows[name] = (kind, caps, compat, overlay)
+        rows[name] = (kind, caps, compat)
 
     expected = {
         target.name: (
             target.kind,
             tuple(sorted(target.capabilities)),
             target.supports_compat_check,
-            target.overlay_schema is not None,
         )
         for target in CODEGEN_TARGETS
     }

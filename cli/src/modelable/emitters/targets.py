@@ -27,7 +27,6 @@ class CodegenTarget:
     kind: TargetKind
     default_out_dir: Path | None = None
     supports_compat_check: bool = False
-    overlay_schema: str | None = None
     capabilities: tuple[str, ...] = ("enums", "maps", "records", "semantic-types")
     media_type: str = "text/plain"
 
@@ -38,7 +37,12 @@ class CodegenTarget:
             version=modelable_version(),
             accepted_plan_versions=(PLAN_SCHEMA, PLAN_V1_SCHEMA),
             capabilities=self.capabilities,
-            configuration_schema=self.overlay_schema,
+            # Always None since 3.0 (M07, D2): a built-in target has no
+            # configuration a consumer may supply. The overlay schemas it used
+            # to advertise describe a form the compiler now rejects; they remain
+            # on disk only so `overlays.load_overlay` can validate one for
+            # `modelable migrate`.
+            configuration_schema=None,
             output_kinds=(self.kind,),
             compatibility_support=self.supports_compat_check,
         )
@@ -126,7 +130,6 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         kind="artifact",
         default_out_dir=Path("./dist/sql/postgres"),
         supports_compat_check=True,
-        overlay_schema="modelable/schemas/overlays/sql-postgres-v1.schema.json",
         capabilities=("composite-keys", "enums", "maps", "records", "semantic-types"),
     ),
     CodegenTarget(
@@ -136,7 +139,6 @@ CODEGEN_TARGETS: tuple[CodegenTarget, ...] = (
         kind="artifact",
         default_out_dir=Path("./dist/sql/clickhouse"),
         supports_compat_check=True,
-        overlay_schema="modelable/schemas/overlays/sql-clickhouse-v1.schema.json",
         capabilities=("composite-keys", "enums", "maps", "records", "semantic-types"),
     ),
     CodegenTarget(

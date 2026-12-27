@@ -59,7 +59,7 @@ from modelable.language.rename import InvalidRenameError
 from modelable.language.rename import prepare_rename as language_prepare_rename
 from modelable.language.rename import rename as language_rename
 from modelable.language.workspace import LanguageDocument, LanguageWorkspace
-from modelable.overlays import OverlayDocument, OverlayError
+from modelable.overlays import OverlayError
 from modelable.parser.ir import ParseError
 from modelable.parser.parse import parse_text_to_ir
 from modelable.planner.plans import build_plan_documents
@@ -513,7 +513,6 @@ class BrowserCompiler:
                 artifacts=(),
             )
 
-        overlay_document: OverlayDocument | None = None
         if overlay is not None:
             # Removed in 3.0 (M07, D2). The playground has no migration surface
             # of its own, so it reports the rejection rather than attempting a
@@ -533,7 +532,7 @@ class BrowserCompiler:
 
         media_type = media_type_for_target(target_name)
         try:
-            emitted = emit_target(target_name, workspace, out, overlay=overlay_document)
+            emitted = emit_target(target_name, workspace, out)
         except OverlayError as error:
             return BrowserCompileResult(
                 diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
