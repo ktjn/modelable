@@ -254,7 +254,7 @@ evidence:
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.xml: 3ea2fbed174c60612554da86ce7e4333aa751a6e04b90f33b506f00c8597d763
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-environment.json: 02f05d0dffd6da3c017cd0c0845460c41504be93c75dcace5175995c91f57518
       cli/tests/test_browser_api.py: bb709334b6ab8d4039a514590f5dd445f9154e57202db94340951177e6343606
-      cli/tests/test_capabilities.py: b02304c70005d475fcd559e37773dc26929907726df956d92f1472afd1c87342
+      cli/tests/test_capabilities.py: 9a109b5c7967fcc2bdd4367767a0bbbd526047d49f9e7ee48104d3a1bf6cdd52
       cli/tests/test_cli.py: 8db102ceb1fa26e38409f2d40572174bddf77ff65011cbef738620792d38e1cc
       cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
       cli/tests/test_cli_compile.py: 9467df71d23247883890e1284d54c3d544bbdd133f21bba80e050f4bf5e6b002
