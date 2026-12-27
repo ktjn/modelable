@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=./schema.json
+# `modelable migrate` converts native-type `@wire` hints (M02b). Bound to
+# the requester-approved D1/D2 direction. Targets `next`, after C17 and
+# C18 built the destinations this converter writes into.
+#
+# M02a converted a field's own `json` encoding and case and refused
+# everything else, because nothing else had anywhere to go. With C17's
+# storage-mapping `type` and C18's `rust` block, two more hints can move:
+#   - `@wire(rust.type: "u64")`     -> rust { field type "u64" }
+#   - `@wire(postgres.type: "...")` -> sql-postgres { field type "..." }
+#
+# The Postgres case is worth naming: `postgres` is absent from
+# `_VALID_WIRE_TARGETS`, so a workspace carrying it is already invalid
+# while both SQL emitters honour it (C17 recorded that). Converting such
+# a field makes the workspace valid, not merely tidier.
+#
+# `clickhouse` is still refused, with a specific reason rather than "not
+# supported": one annotation feeds two consumers -- `sql-clickhouse` as a
+# column type, which C17's `type` could express, and `emitters/rust.py`
+# as a clickhouse-rs serde codec, which has no destination. Translating
+# only the first would silently drop the second.
+#
+# One finding forced a change to the equivalence gate. `json-schema`
+# copies the source annotation into `x-modelable-wire`, *including hints
+# belonging to other targets*, so moving a rust hint into a mapping
+# removes `x-modelable-wire.rust` from the document. Without accounting
+# for that, every declaration mixing a native hint with anything else was
+# blocked -- which is most real ones. The gate now tolerates exactly the
+# echoed keys for the hint targets a conversion moved, on both sides of
+# the comparison, and requires everything else to match: the same
+# discipline M02a applied to the embedded legacy signature, not a blanket
+# waiver.
+system: {id: modelable-3.0-m02b-slice, version: "0.1", status: draft}
+capabilities:
+  - id: native-hint-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      `refactor.convert_wire` translates a declaration's native-type
+      `@wire` hints into mapping target blocks alongside its `json`
+      options, in one conversion.
+    preconditions:
+      - a declaration carrying an inline wire hint with a mapping destination
+    postconditions:
+      - A rust or postgres native type becomes a `type` entry in that target's block.
+      - A declaration mixing json and native hints converts both at once, into separate blocks.
+      - A clickhouse hint refuses the conversion, naming its two consumers.
+    invariants:
+      - "C09's losslessness rule survives the move: a narrowing type cannot be laundered into a valid workspace."
+      - Generated output is preserved for every verified target, apart from the embedded legacy signature and the echoed metadata of the hints this conversion moved.
+      - A refused conversion leaves the source file's exact original bytes.
+    failure_modes: [ConvertWireError]
+components:
+  - id: native-hint-conversion-unit
+    version: "0.1"
+    status: specified
+    description: Completes M02a's half for the destinations C17 and C18 built.
+    provides: [native-hint-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_wire_native_types.py
+      - cli/tests/test_convert_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "Source-text conversion verified by direct artifact comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M02B-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: native-hint-conversion
+    category: functional
+    criteria:
+      - "`@wire(rust.type: ...)` converts to a `rust` target block carrying the native type as a `type` entry, and the annotation is removed from the source."
+      - "`@wire(postgres.type: ...)` converts to a `sql-postgres` block the same way, which also makes a workspace carrying that hint valid, since `postgres` is not a valid wire target."
+      - "A declaration carrying both a `json` hint and a native hint converts both in one pass, into separate target blocks of one mapping."
+      - "Discovery finds a declaration whose only hint is a native type; previously only `json` hints were eligible."
+  - id: MOD-30-M02B-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: native-hint-conversion
+    category: contract
+    criteria:
+      - "A `clickhouse` hint refuses the conversion with a message naming both consumers -- the sql-clickhouse column type and rust's clickhouse-rs serde codec -- rather than a generic unsupported message."
+      - "A narrowing native type with no proving constraint fails the conversion, because the converted workspace is validated and C18 applies C09's rule to a mapped type."
+      - "A refused conversion leaves the source file byte-for-byte unchanged."
+  - id: MOD-30-M02B-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: native-hint-conversion
+    category: semantic
+    criteria:
+      - "The equivalence gate accounts for `json-schema` echoing a moved hint into `x-modelable-wire`: the difference is confined to exactly the hint targets this conversion moved, normalised on both sides, with everything else required to match."
+      - "Artifacts differing only in that echoed metadata are reported separately from artifacts differing only in the embedded legacy signature, so neither is silently lumped into the other."
+      - "Without this accounting every declaration mixing a native hint with any other hint was blocked; the end-to-end preview of such a declaration now reports ready."
+  - id: MOD-30-M02B-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02b-slice
+    category: functional
+    criteria:
+      - "A superseded test fixture is updated rather than left asserting the old behaviour: `rust.type` is no longer an example of an untranslatable hint, so that case now uses `clickhouse`, which genuinely is one."
+      - "`@wire` remains a warning rather than a rejection: the clickhouse destination is still missing, which this slice records instead of forcing."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02b-gate-weakened-by-metadata-tolerance
+    target: native-hint-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02B-03]
+  - id: m02b-verification-category-gap
+    target: modelable-3.0-m02b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02B-04]
+    waives: verification-category
+    expires: verification
+evidence: []
