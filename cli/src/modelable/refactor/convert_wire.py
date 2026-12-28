@@ -203,6 +203,16 @@ def _collect_wire_spans(text: str, node: Tree[Any]) -> list[tuple[_WireSpan, dic
             continue
         for wire_node in field_node.find_data("ann_wire"):
             collected.append((_span(lines, wire_node, field_name), _wire_targets(wire_node)))
+    # A projection's fields are `direct_field`/`computed_field`, not
+    # `field_decl`, so an annotation on one was invisible to this walk -- which
+    # is where clickhouse hints live in practice (M02c).
+    for rule in ("direct_field", "computed_field"):
+        for field_node in node.find_data(rule):
+            field_name = _field_decl_name(field_node)
+            if field_name is None:
+                continue
+            for wire_node in field_node.find_data("ann_wire"):
+                collected.append((_span(lines, wire_node, field_name), _wire_targets(wire_node)))
     return collected
 
 
@@ -277,6 +287,20 @@ def _field_names(workspace: Workspace, domain: str, name: str, version: int) -> 
     raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found in the resolved workspace")
 
 
+_CLICKHOUSE_CONVERSIONS: dict[str, tuple[str, str, str]] = {
+    # encoding -> (target, option, value)
+    "uuid": ("rust", "using", "clickhouse_uuid"),
+    "u8": ("sql-clickhouse", "type", "UInt8"),
+}
+"""How each clickhouse encoding converts, judged by what it actually affects.
+
+`uuid` leaves the ClickHouse column type alone -- a uuid field already maps to
+`UUID` -- so its only real effect is the clickhouse-rs codec C19 added. `u8`
+forces a non-default column type and is never read by rust, so the whole effect
+is the SQL column. `string` affects both and its rust half needs a codec value
+C19 did not add, so it is refused rather than half-converted.
+"""
+
 _NATIVE_TYPE_TARGETS: dict[str, str] = {"rust": "rust", "postgres": "sql-postgres"}
 """`@wire(<target>.type: ...)` hints whose native type now has a mapping home.
 
@@ -333,16 +357,21 @@ def _translate(
                     untranslatable.append(f"{owner}: '{target}.{key or 'type'}' has no equivalent mapping option")
                 continue
             if target == "clickhouse":
-                # One annotation, two consumers: `sql-clickhouse` reads it as a
-                # column type, which C17's `type` could express, while
-                # `emitters/rust.py` reads the same hint as a clickhouse-rs
-                # serde codec, which has no destination. Translating only the
-                # first would silently drop the second, so the field is refused
-                # with that reason rather than half-converted.
-                untranslatable.append(
-                    f"{owner}: 'clickhouse' feeds two consumers -- the sql-clickhouse column type and rust's "
-                    "clickhouse-rs serde codec -- and only the first has a mapping destination; converting it "
-                    "would silently drop the rust codec"
+                encoding = modifiers.get("")
+                conversion = _CLICKHOUSE_CONVERSIONS.get(str(encoding))
+                if conversion is None or span.field_name is None:
+                    untranslatable.append(
+                        f"{owner}: 'clickhouse: {encoding!r}' has no complete mapping destination -- it affects "
+                        "both the sql-clickhouse column type and rust's clickhouse-rs codec, and the rust half "
+                        "needs a `clickhouse_string` codec value that does not exist yet; converting only the "
+                        "column type would silently drop the codec"
+                    )
+                    continue
+                conversion_target, option, value = conversion
+                record(
+                    span.field_name,
+                    target=conversion_target,
+                    **({"using": value} if option == "using" else {"physical_type": value}),
                 )
                 continue
             if target != "json":
@@ -507,6 +536,12 @@ def convert_wire(
     # annotation. `json-schema` echoes those keys, so the gate knows which
     # metadata is allowed to disappear and requires everything else to match.
     moved_hint_targets = sorted({target for _, hint_targets in spans for target in hint_targets} - {"json"})
+    if "clickhouse" in moved_hint_targets and targets is not None and "sql-clickhouse" not in targets:
+        # A clickhouse hint can change the ClickHouse column type, and the
+        # default contract set excludes the SQL dialects -- verifying only the
+        # caller's set would leave exactly the output this hint touches
+        # unchecked. Verification only ever gets stricter here (M02c).
+        targets = (*targets, "sql-clickhouse")
     signature_only, metadata_only = _assert_equivalent_target_outputs(
         workspace,
         candidate_workspace,

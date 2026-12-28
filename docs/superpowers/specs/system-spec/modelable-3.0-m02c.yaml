@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=./schema.json
+# `modelable migrate` converts clickhouse `@wire` hints (M02c). Bound to
+# the requester-approved D1/D2 direction. Targets `next`, after C19 built
+# the codec destination this converter writes into.
+#
+# M02b translated `rust.type` and `postgres.type` and recorded why
+# `clickhouse` could not follow: one annotation, two consumers. C19 built
+# the missing half, so each encoding is now judged by what it actually
+# affects rather than refused as a class:
+#
+#   uuid    The ClickHouse column type for a uuid field is already `UUID`
+#           (_CH_PRIMITIVE), so the hint's only real effect is the
+#           clickhouse-rs codec -> a `rust` block's `using`.
+#   u8      Forces a non-default column type and is never read by rust,
+#           so the whole effect is the SQL column -> a `sql-clickhouse`
+#           block's `type`.
+#   string  Affects both, and its rust half needs a `clickhouse_string`
+#           codec value C19 did not add -> still refused, with that
+#           specific reason.
+#
+# Two pre-existing defects surfaced and are fixed here, because the slice
+# cannot work without either:
+#
+#   1. `_collect_wire_spans` walked `field_decl` only, so an annotation on
+#      a *projection* field was invisible to the converter -- which is
+#      where clickhouse hints live in practice. M02a/M02b therefore only
+#      ever converted model fields.
+#   2. C17's `_resolve_physical_type` consulted only the source model's
+#      identity for a direct-mapped field, so a `type` declared for the
+#      projection itself never reached its columns. The projection's own
+#      identity is now tried first, falling back to the source model --
+#      which is what lets one entity-level storage mapping still cover the
+#      `db` projections generated from it (T13).
+#
+# Verification is widened rather than assumed: a clickhouse hint can
+# change the ClickHouse column type, and the default contract target set
+# excludes the SQL dialects, so `sql-clickhouse` is added to the verified
+# set whenever such a hint moves. Verification only ever gets stricter.
+system: {id: modelable-3.0-m02c-slice, version: "0.1", status: draft}
+capabilities:
+  - id: clickhouse-hint-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      `refactor.convert_wire` translates the clickhouse encodings whose
+      effect is fully expressible as mapping entries, and refuses the one
+      that is not.
+    preconditions:
+      - a declaration carrying an inline clickhouse wire hint
+    postconditions:
+      - A `uuid` encoding becomes a rust block's clickhouse-rs codec selection.
+      - A `u8` encoding becomes a sql-clickhouse block's physical type.
+      - A `string` encoding refuses the conversion, naming the missing codec value.
+    invariants:
+      - A conversion that moves a clickhouse hint verifies `sql-clickhouse` output, whatever the caller's target set.
+      - A refused conversion leaves the source file's exact original bytes.
+    failure_modes: [ConvertWireError]
+components:
+  - id: clickhouse-hint-conversion-unit
+    version: "0.1"
+    status: specified
+    description: Last `@wire` conversion; fixes the projection-field defects it depends on.
+    provides: [clickhouse-hint-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_wire.py
+      - cli/src/modelable/emitters/sql.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_wire_clickhouse.py
+      - cli/tests/test_convert_wire_native_types.py
+      - cli/tests/test_convert_wire.py
+      - cli/tests/test_mapping_physical_type.py
+    formal_assessment:
+      applies: false
+      rationale: "Source-text conversion verified by direct artifact comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M02C-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-hint-conversion
+    category: functional
+    criteria:
+      - "`@wire(clickhouse: \"uuid\")` converts to a `rust` block selecting the clickhouse-rs codec, and the annotation is removed from the source."
+      - "`@wire(clickhouse: \"u8\")` converts to a `sql-clickhouse` block declaring the `UInt8` physical type."
+      - "`@wire(clickhouse: \"string\")` refuses the conversion, naming the missing `clickhouse_string` codec value rather than reporting a generic unsupported hint."
+      - "Each encoding's translation follows from what it actually affects, recorded per encoding, not from a blanket rule."
+  - id: MOD-30-M02C-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-hint-conversion
+    category: semantic
+    criteria:
+      - "A conversion moving a clickhouse hint verifies `sql-clickhouse` output even when the caller's target set omits it; the generated DDL is compared before and after rather than assumed unchanged."
+      - "The default contract target set still excludes the SQL dialects for every other conversion, so this widening is scoped to the hint that can change SQL."
+  - id: MOD-30-M02C-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-hint-conversion
+    category: contract
+    criteria:
+      - "Pre-existing defect fixed: an annotation on a projection field is now collected, where `_collect_wire_spans` walked `field_decl` only -- so M02a and M02b converted model fields exclusively."
+      - "Pre-existing defect fixed: a `type` declared for a projection now reaches its columns; C17 consulted only the source model's identity for a direct-mapped field, and the source-model lookup is retained as the fallback that lets an entity-level storage mapping cover generated `db` projections."
+      - "Superseded assertions are updated rather than left in place: `clickhouse: \"uuid\"` is no longer an example of an untranslatable hint in any test, and `\"string\"` takes its place."
+  - id: MOD-30-M02C-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02c-slice
+    category: functional
+    criteria:
+      - "`@wire` remains a warning after this slice. Converting the `string` encoding needs a `clickhouse_string` codec value, and flipping the diagnostic to a rejection is its own slice with its own fixture and sample consequences."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02c-silently-dropping-a-consumer
+    target: clickhouse-hint-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02C-01, MOD-30-M02C-02]
+  - id: m02c-verification-category-gap
+    target: modelable-3.0-m02c-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02C-04]
+    waives: verification-category
+    expires: verification
+evidence: []

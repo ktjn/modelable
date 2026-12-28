@@ -270,20 +270,26 @@ def _resolve_physical_type(
     """
     target = f"sql-{dialect}"
     source = _resolve_source_model(version, mdl)
+    # The projection's own identity first, then -- for a direct-mapped field --
+    # the source model's. A mapping declared for this projection is the more
+    # specific statement; the source-model lookup is what lets one entity-level
+    # storage mapping cover the `db` projections generated from it (T13). C17
+    # consulted only the latter, so a mapping declared for a projection never
+    # reached its columns.
+    candidates: list[tuple[str, str, int, str]] = [(domain_name, projection_name, version.version, field.name)]
     if isinstance(field.mapping, DirectMapping) and source is not None:
         source_domain, source_model = version.source.model.rsplit(".", 1)
-        identity = (source_domain, source_model, source.version, field.mapping.source_field)
-    else:
-        identity = (domain_name, projection_name, version.version, field.name)
-    try:
-        options, origin = explain_target_mapping(mdl, identity[0], identity[1], identity[2], target).get(
-            identity[3], ({}, {})
-        )
-    except LookupError:
-        return None
-    if origin.get("type") in (None, "built-in"):
-        return None
-    return str(options["type"])
+        candidates.append((source_domain, source_model, source.version, field.mapping.source_field))
+    for identity in candidates:
+        try:
+            options, origin = explain_target_mapping(mdl, identity[0], identity[1], identity[2], target).get(
+                identity[3], ({}, {})
+            )
+        except LookupError:
+            continue
+        if origin.get("type") not in (None, "built-in"):
+            return str(options["type"])
+    return None
 
 
 def _validate_sql_overlay(overlay: OverlayDocument, dialect: str) -> None:
