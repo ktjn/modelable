@@ -763,9 +763,7 @@ def _without_moved_wire_metadata(content: Any, moved_targets: Sequence[str]) -> 
     return content
 
 
-def _signature_pair_for_ref(
-    original: Workspace, candidate: Workspace, ref: str
-) -> tuple[str, str] | None:
+def _signature_pair_for_ref(original: Workspace, candidate: Workspace, ref: str) -> tuple[str, str] | None:
     """The legacy signature an artifact embeds, before and after the conversion.
 
     An artifact's own declaration -- which for a projection is not the
