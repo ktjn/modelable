@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=./schema.json
+# A direct-mapped projection field inherits its source's mapping options
+# (C21). Bound to the requester-approved D1 direction. Targets `next`.
+#
+# Bound while attempting the `@wire` rejection, which this blocks. A
+# `@wire` hint on a model field already reaches every projection that
+# maps it -- `compat.projection_fields.resolve_projection_field_wire`,
+# the fix for report #981. A `mapping` declared for that model did not:
+# resolution asked only the projection's own mapping, so every derived
+# projection fell back to its default representation.
+#
+# The asymmetry is what makes converting an annotation lossy. Converting
+# `samples/mvp/customer.mdl`'s single `@wire(json: "string")` showed it
+# directly: the model's own output matched and four auto-projections
+# changed, across json-schema, typescript, csharp, python, go, rust and
+# protobuf.
+#
+# Precedence had to be stated precisely: only an *explicit* entry on the
+# projection wins. Its built-in default must not beat an inherited
+# explicit option, or inheriting a name would be impossible, since a
+# default name is always present. Merged per option, so overriding one
+# does not discard the rest.
+#
+# A mapping selection naming a mapping declared only for the projection
+# falls back to the source's own default rather than failing: a selection
+# applies to whichever declaration declares it.
+system: {id: modelable-3.0-c21-slice, version: "0.1", status: draft}
+capabilities:
+  - id: projection-mapping-inheritance
+    version: "0.1"
+    status: specified
+    description: >-
+      A direct-mapped projection field resolves its source declaration's
+      mapping options when it declares none of its own, matching how a
+      `@wire` hint already propagates.
+    preconditions:
+      - a projection whose source declaration carries a mapping for the target
+    postconditions:
+      - A direct-mapped field inherits the source's `using` and name overrides.
+      - An explicit entry on the projection overrides what it inherits, option by option.
+      - A computed field inherits nothing, having no source field.
+    invariants:
+      - The source declaration's own resolution is unchanged.
+      - A projection with no applicable mapping anywhere resolves to built-in defaults.
+      - A selection naming a mapping the source does not declare falls back to the source's default.
+    failure_modes: [MappingSelectionError]
+components:
+  - id: projection-mapping-inheritance-unit
+    version: "0.1"
+    status: specified
+    description: Prerequisite for the `@wire` rejection; closes the asymmetry with hint inheritance.
+    provides: [projection-mapping-inheritance]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_projection_inheritance.py
+      - cli/tests/test_mapping_diff.py
+      - cli/tests/test_plans.py
+    formal_assessment:
+      applies: false
+      rationale: "An inheritance step over the existing resolution, verified by direct resolution comparisons; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C21-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-mapping-inheritance
+    category: functional
+    criteria:
+      - "A direct-mapped projection field inherits its source field's `using` option and name override, with the origin naming the source's mapping."
+      - "The source declaration's own resolution is unchanged by the inheritance step."
+      - "A computed projection field inherits nothing, and a projection with no applicable mapping resolves to built-in defaults."
+  - id: MOD-30-C21-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-mapping-inheritance
+    category: contract
+    criteria:
+      - "Only an explicit entry on the projection overrides an inherited option; the projection's built-in default does not, since a default name is always present and would otherwise make name inheritance impossible."
+      - "Merging is per option, so overriding one inherited option leaves the others in place."
+      - "A mapping selection naming a mapping declared only for the projection falls back to the source's own default instead of raising, because a selection applies to whichever declaration declares it."
+  - id: MOD-30-C21-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c21-slice
+    category: functional
+    criteria:
+      - "The source version is resolved through the registry resolver, since a projection may pin its source by a range or minimum rather than an exact version."
+      - "Two prerequisites for the `@wire` rejection are recorded, both found by attempting it: this inheritance step, and `using` support for a plain `int` field across every numeric-choice emitter path."
+      - "The second is deliberately not implemented: widening the vocabulary alone would accept a `using` option no emitter honours, which is the silent loss the gates forbid. The vocabulary and the emitter paths have to widen together."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c21-inheritance-overrides-an-explicit-entry
+    target: projection-mapping-inheritance
+    treatment: mitigation
+    mitigated_by: [MOD-30-C21-02]
+  - id: c21-verification-category-gap
+    target: modelable-3.0-c21-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C21-03]
+    waives: verification-category
+    expires: verification
+evidence: []
