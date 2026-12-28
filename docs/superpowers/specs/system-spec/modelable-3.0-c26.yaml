@@ -16,6 +16,14 @@
 # at `check_projection_version_compatibility`, so every existing consumer
 # of it follows without its own change.
 #
+# One surface needed more than the comparison. The registry snapshot
+# diff rebuilds its candidate workspace from the persisted objects, not
+# from source, and no object recorded a mapping -- so the consequence
+# reached `impact` and `diff` but not the surface that gates a publish.
+# Domain-scope declarations the objects already carry
+# (`auto_projections`, `apis`, `index_decls`) set the pattern; mappings
+# join them, written only when the domain declares one.
+#
 # Scoped deliberately: the per-target thresholds in `compat/policy.py`
 # and `compat/targets.py`'s wider `TargetCompatibilityReport` wiring
 # remain deferred, since the wire report already derives from the
@@ -47,12 +55,13 @@ components:
     source_paths:
       - cli/src/modelable/compat/mapping_diff.py
       - cli/src/modelable/compat/checker.py
+      - cli/src/modelable/registry/snapshot.py
     test_scope: unit
     test_paths:
       - cli/tests/test_mapping_representation_consequence.py
     formal_assessment:
       applies: false
-      rationale: "One comparison over an existing resolver, appended to an existing change list; no new concurrency, protocol or persisted state."
+      rationale: "One comparison over an existing resolver, appended to an existing change list, plus one conditional key in snapshot object metadata that follows three existing domain-scope keys; no new concurrency or protocol."
 requirements:
   - id: MOD-30-C26-01
     version: "0.1"
@@ -65,6 +74,7 @@ requirements:
       - "An added mapped representation reports `wire_hint_added` and a removed one `wire_hint_removed`, neither breaking -- matching the inline annotation's classification."
       - "A mapped field rename is a representation change like a mapped encoding or physical type is."
       - "`modelable impact --format json` carries the consequence, because the comparison is appended at `check_projection_version_compatibility` rather than at any one consumer."
+      - "The registry snapshot diff carries it too: the snapshot's objects record the domain's mappings, so the workspace rebuilt from them resolves the same representation."
   - id: MOD-30-C26-02
     version: "0.1"
     priority: must
@@ -75,6 +85,7 @@ requirements:
       - "Only targets a mapping in the domain declares are resolved; a workspace without mappings reports no change and performs no resolution."
       - "The built-in default field name every resolution carries is excluded, so an added mapping is not reported as a changed one."
       - "The message distinguishes a mapped representation from an inline `@wire` hint while keeping the consequence subject and kind identical, so an existing consumer's expectations do not shift."
+      - "A snapshot object records the `mappings` key only when its domain declares one: the metadata is part of every object's content hash, so an unconditional key would change the stored bytes of every snapshot ever written, including those a pin or a historical read resolves (C11)."
   - id: MOD-30-C26-03
     version: "0.1"
     priority: must
