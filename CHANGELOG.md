@@ -48,6 +48,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- A `mapping` declared for a model now reaches the projections that map its fields, matching how a `@wire` hint already propagates. Resolution asked only the projection's own mapping, so every derived projection fell back to its default representation — converting an annotation on a model field would have silently dropped the representation for each projection of it. An explicit entry on the projection still overrides what it inherits, option by option; its built-in default does not.
+
 - A mapping's clickhouse codec now reaches the generated `From` impl. One consumer read the legacy hint outside the shared resolution point, so a converted mapping produced `.into()` where the annotation produced a `serde_json::to_string` conversion — found by the conversion's own equivalence gate rather than in review.
 
 - `modelable migrate` now sees `@wire` annotations on projection fields. The converter walked model field declarations only, so a projection field's annotation was invisible to it and no amount of previewing would convert one.

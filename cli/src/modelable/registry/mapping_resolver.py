@@ -15,6 +15,7 @@ from modelable.diagnostics.model import Diagnostic
 from modelable.emitters.naming import apply_case_style
 from modelable.overlays import merge_scope_layers
 from modelable.parser.ir import (
+    DirectMapping,
     DomainDef,
     EnumRefType,
     EnumType,
@@ -39,6 +40,7 @@ from modelable.registry.resolver import (
     _format_version_spec,
     _iter_candidates_for_name,
     _matches_declaration,
+    resolve_model_ref,
 )
 
 
@@ -125,6 +127,11 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
 
 
 _WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
+# Plain `int` is deliberately absent, though `@wire(json: "string")` accepts it
+# (`_JSON_ENCODABLE_INT_KINDS` in `validation.semantic`). Adding it here would
+# accept a `using` option no emitter honours -- every numeric-choice path
+# (T07/T08/T10/T12) is scoped to the 64/128-bit kinds -- which is silent loss.
+# Widening both together is the prerequisite recorded for the `@wire` rejection.
 _TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
 _TARGET_USING_VOCABULARY: dict[str, dict[str, frozenset[str]]] = {
     "rust": {
@@ -477,12 +484,79 @@ def explain_target_mapping(
         raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
     candidate = candidates[0]
     fields = _declaration_fields(candidate.declaration)
-    return {
+    resolved = {
         field.name: resolve_field_representation(
             mdl, domain, candidate, target, field.name, mapping_selection=mapping_selection
         )
         for field in fields
     }
+    if isinstance(candidate.declaration, ProjectionVersion):
+        inherited = _inherited_source_representation(
+            mdl, candidate.declaration, target, mapping_selection=mapping_selection
+        )
+        for field_name, (options, origin) in inherited.items():
+            own_options, own_origin = resolved.get(field_name, ({}, {}))
+            # Only an *explicit* entry on the projection wins. Its built-in
+            # default must not beat an inherited explicit option, or inheriting
+            # a name would be impossible: the default name is always present.
+            explicit = {key for key, value in own_origin.items() if value not in (None, "built-in")}
+            merged_options = {**own_options, **{k: v for k, v in options.items() if k not in explicit}}
+            merged_origin = {**own_origin, **{k: v for k, v in origin.items() if k not in explicit}}
+            resolved[field_name] = (merged_options, merged_origin)
+    return resolved
+
+
+def _inherited_source_representation(
+    mdl: MdlFile,
+    projection: ProjectionVersion,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, tuple[dict[str, Any], dict[str, str]]]:
+    """A direct-mapped field's representation inherited from its source declaration.
+
+    A `@wire` hint on a model field already reaches every projection that maps
+    it (`compat.projection_fields.resolve_projection_field_wire`, the fix for
+    report #981). A mapping declared for that model has to reach them the same
+    way, or converting the annotation would silently drop the hint for every
+    derived projection -- which is exactly what `samples/mvp/customer.mdl`
+    showed. The projection's own entry still wins, option by option.
+    """
+    source = projection.source
+    if source is None or source.version is None or "." not in source.model:
+        return {}
+    source_domain_name, source_model = source.model.rsplit(".", 1)
+    try:
+        # Through the registry resolver, since a source may be pinned by a range
+        # or minimum rather than an exact version.
+        resolved = resolve_model_ref(mdl, f"{source_domain_name}.{source_model}", source.version).version
+    except LookupError, ValueError:
+        return {}
+    if not isinstance(resolved, ModelVersion):
+        return {}
+    try:
+        source_options = explain_target_mapping(
+            mdl, source_domain_name, source_model, resolved.version, target, mapping_selection=mapping_selection
+        )
+    except LookupError:
+        return {}
+    except MappingSelectionError:
+        # The selection names a mapping declared for the projection, not for its
+        # source. A selection applies to whichever declaration declares it, so
+        # the source falls back to its own default rather than failing.
+        try:
+            source_options = explain_target_mapping(mdl, source_domain_name, source_model, resolved.version, target)
+        except LookupError:
+            return {}
+    inherited: dict[str, tuple[dict[str, Any], dict[str, str]]] = {}
+    for field in projection.fields:
+        if not isinstance(field.mapping, DirectMapping):
+            continue
+        options, origin = source_options.get(field.mapping.source_field, ({}, {}))
+        carried = {key: value for key, value in options.items() if origin.get(key) not in (None, "built-in")}
+        if carried:
+            inherited[field.name] = (carried, {key: origin[key] for key in carried})
+    return inherited
 
 
 def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list[Diagnostic]:
