@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./schema.json
+# The last two plan consumers, and the gate corrections that made
+# `samples/mvp` convert (C25). Bound to the requester-approved D8
+# direction. Targets `next`.
+#
+# C24 wired five plan emitters and measured four consumers still
+# blocking the flagship sample: rust, protobuf, openapi and event-sink.
+# Two of those turned out to be gate defects rather than emitter gaps,
+# which is why rust's difference would not reproduce in a minimal
+# fixture:
+#
+#   1. Each artifact embeds *its own* declaration's legacy signature,
+#      not the converted declaration's. A projection inheriting the moved
+#      hint has its own signature change too, and the gate substituted
+#      only the converted declaration's pair -- so every projection was
+#      reported as a content difference. rust and protobuf were nothing
+#      but that.
+#   2. The echoed `x-modelable-wire` normaliser walked dicts and lists
+#      only. An artifact whose content is serialized JSON (event-sink,
+#      openapi) carries the same echo where the walk cannot reach it.
+#      Parsed, normalised and re-serialized through one canonical form,
+#      applied identically to both sides.
+#
+# The genuine emitter gap was `openapi_plan`: it shares
+# `json_schema_plan`'s field renderer but never passed the resolved
+# options to it, and `event_sink` reuses that same renderer for its
+# payloads (T25), so both rendered a mapped field in its default form.
+#
+# With all of it in place `samples/mvp` converts: one
+# `@wire(json: "string")` on an optional plain `int`, inherited by four
+# auto-projections across nine targets, previews READY after six slices
+# of prerequisites (C21-C25).
+system: {id: modelable-3.0-c25-slice, version: "0.1", status: draft}
+capabilities:
+  - id: complete-representation-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      Every target a conversion verifies honours a mapping's resolved
+      representation, and the equivalence gate distinguishes a real
+      content difference from an artifact's own legacy signature and from
+      the echoed metadata of a moved hint.
+    preconditions:
+      - a declaration carrying an inline json wire hint, inherited by projections
+    postconditions:
+      - openapi and event-sink documents honour the mapped representation.
+      - A projection's own legacy signature change does not block a conversion.
+      - An artifact whose content is serialized JSON is normalised like a structured one.
+      - "`samples/mvp` previews READY."
+    invariants:
+      - Normalisation is applied identically to both sides, so formatting cannot mask a real difference.
+      - Signature tolerance is per artifact declaration, never a blanket waiver.
+    failure_modes: [ConvertWireError]
+components:
+  - id: complete-representation-conversion-unit
+    version: "0.1"
+    status: specified
+    description: Closes the last consumers C24 measured; makes the flagship sample convertible.
+    provides: [complete-representation-conversion]
+    source_paths:
+      - cli/src/modelable/emitters/openapi_plan.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_openapi_event_sink_mapping_aware.py
+      - cli/tests/test_convert_wire.py
+      - cli/tests/test_convert_wire_native_types.py
+    formal_assessment:
+      applies: false
+      rationale: "One emitter argument and two normalisation corrections in an existing comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C25-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: complete-representation-conversion
+    category: functional
+    criteria:
+      - "`openapi` and `event-sink` documents render a mapped field in its mapped form, differing from the unmapped workspace's output."
+      - "A workspace declaring no mapping produces unchanged output for both."
+      - "`openapi_plan` passes the resolved options to the field renderer it shares with `json_schema_plan`, so `event_sink`'s reuse of that renderer follows from the same change."
+  - id: MOD-30-C25-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: complete-representation-conversion
+    category: semantic
+    criteria:
+      - "The equivalence gate substitutes each artifact's own declaration's signature pair, not only the converted declaration's: a projection inheriting the moved hint has its own signature change, which previously reported as a content difference."
+      - "A ref that is not a declaration identity, or whose signature is unchanged, contributes no substitution."
+      - "The echoed-metadata normaliser also handles an artifact whose content is serialized JSON, by parsing and re-serializing through one canonical form applied to both sides."
+      - "Both normalisations are applied to both sides identically, so neither can mask a real difference."
+  - id: MOD-30-C25-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c25-slice
+    category: functional
+    criteria:
+      - "`samples/mvp` converts: a test performs the real conversion against a copy of the sample and asserts the resulting mapping and the removed annotation."
+      - "The two gate defects explain why rust's difference did not reproduce in a minimal fixture, which C24 recorded as needing its own investigation -- it was never an emitter gap."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c25-normalisation-masking-a-real-difference
+    target: complete-representation-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-C25-02]
+  - id: c25-verification-category-gap
+    target: modelable-3.0-c25-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C25-03]
+    waives: verification-category
+    expires: verification
+evidence: []

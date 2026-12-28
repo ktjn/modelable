@@ -50,6 +50,7 @@ representation moves out of the legacy hint into a mapping.
 from __future__ import annotations
 
 import difflib
+import json
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -748,7 +749,52 @@ def _without_moved_wire_metadata(content: Any, moved_targets: Sequence[str]) -> 
         return out
     if isinstance(content, list):
         return [_without_moved_wire_metadata(item, moved_targets) for item in content]
+    if isinstance(content, str):
+        # An artifact whose content is serialized JSON (event-sink, openapi)
+        # carries the same echoed metadata as a dict-shaped one, where the walk
+        # above cannot reach it. Parsed, normalised and re-serialized through
+        # one canonical form, applied identically to both sides, so formatting
+        # cannot mask a real difference (C25).
+        try:
+            parsed = json.loads(content)
+        except ValueError:
+            return content
+        return json.dumps(_without_moved_wire_metadata(parsed, moved_targets), sort_keys=True)
     return content
+
+
+def _signature_pair_for_ref(
+    original: Workspace, candidate: Workspace, ref: str
+) -> tuple[str, str] | None:
+    """The legacy signature an artifact embeds, before and after the conversion.
+
+    An artifact's own declaration -- which for a projection is not the
+    declaration being converted. Returns ``None`` when the ref is not a
+    declaration identity (a workspace-wide artifact) or the signature is
+    unchanged.
+    """
+    if "@" not in ref or "." not in ref:
+        return None
+    identity, _, raw_version = ref.partition("@")
+    domain_name, _, decl_name = identity.rpartition(".")
+    try:
+        version = int(raw_version)
+    except ValueError:
+        return None
+    try:
+        before = _legacy_signature(original, domain_name, decl_name, version)
+        after = _legacy_signature(candidate, domain_name, decl_name, version)
+    except ConvertWireError:
+        return None
+    return None if before == after else (before, after)
+
+
+def _without_signatures(content: Any, digests: Sequence[tuple[str, str]]) -> Any:
+    """Normalise every supplied signature pair out of an artifact's content."""
+    out = content
+    for old_digest, new_digest in digests:
+        out = _without_signature(out, old_digest, new_digest)
+    return out
 
 
 def _assert_equivalent_target_outputs(
@@ -782,13 +828,20 @@ def _assert_equivalent_target_outputs(
             continue
         for ref, original_artifact in original_artifacts.items():
             candidate_artifact = candidate_artifacts[ref]
+            # Each artifact embeds *its own* declaration's legacy signature, not
+            # the converted declaration's: a projection inheriting the moved hint
+            # has its own signature change too. Substituting only the converted
+            # declaration's pair left every projection reported as a content
+            # difference (C25).
+            ref_digests = _signature_pair_for_ref(original, candidate, ref)
             if original_artifact.warnings != candidate_artifact.warnings:
                 mismatches.append(f"{target_name}:{ref} warnings differ")
             if original_artifact.content == candidate_artifact.content:
                 continue
+            digests = [(old_digest, new_digest), *([ref_digests] if ref_digests is not None else [])]
             without_signature = (
-                _without_signature(original_artifact.content, old_digest, new_digest),
-                _without_signature(candidate_artifact.content, old_digest, new_digest),
+                _without_signatures(original_artifact.content, digests),
+                _without_signatures(candidate_artifact.content, digests),
             )
             if without_signature[0] == without_signature[1]:
                 signature_only.append(f"{target_name}:{ref}")
