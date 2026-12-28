@@ -9,8 +9,8 @@ feeds two consumers. C19 built the missing half -- the clickhouse-rs codec as a
           only real effect is the rust codec; it converts to a `rust` block.
 - `u8`    forces a non-default column type and is not read by rust at all, so it
           converts to a `sql-clickhouse` `type` entry.
-- `string` affects both, and the rust half needs a codec value C19 did not add,
-          so it is refused with that reason named.
+- `string` affects both; it was refused when this slice landed, and converts
+          since C20 added the `clickhouse_string` codec value.
 
 Because a clickhouse hint can change SQL output, `sql-clickhouse` joins the
 verified target set for such a conversion -- the default set excludes the SQL
@@ -89,13 +89,35 @@ def test_a_u8_hint_converts_to_a_clickhouse_column_type(tmp_path: Path) -> None:
     assert blocks["sql-clickhouse"].fields[0].physical_type == "UInt8"
 
 
-def test_a_string_hint_is_refused_with_its_missing_codec_named(tmp_path: Path) -> None:
-    _workspace(tmp_path, _source('@wire(clickhouse: "string")'))
+_JSON_PAYLOAD = """domain telemetry {
+  owner: "test-team"
 
-    with pytest.raises(ConvertWireError, match="clickhouse_string") as refused:
-        convert_wire(tmp_path, "telemetry", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
+  entity Span @ 1 (additive) {
+    @key spanId: uuid
+    payload: json
+  }
 
-    assert "string" in str(refused.value)
+  projection SpanRow @ 1
+    from telemetry.Span @ 1 as s
+  {
+    spanId <- s.spanId
+    @wire(clickhouse: "string")
+    payload <- s.payload
+  }
+}
+"""
+
+
+def test_a_string_hint_converts_once_its_codec_exists(tmp_path: Path) -> None:
+    """Refused when this slice landed, because the rust half had no codec value.
+    C20 added `clickhouse_string`, so a json field's encoding now converts into
+    both the codec and the column entry its two consumers need."""
+    _workspace(tmp_path, _JSON_PAYLOAD)
+
+    result = convert_wire(tmp_path, "telemetry", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
+
+    blocks = {block.target: block for block in result.mapping.targets}
+    assert sorted(blocks) == ["rust", "sql-clickhouse"]
 
 
 def test_the_clickhouse_column_type_is_verified_not_assumed(tmp_path: Path) -> None:

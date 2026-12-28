@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./schema.json
+# The `clickhouse_string` codec and the conversion it unblocks (C20).
+# Bound to the requester-approved D1/D2 direction. Targets `next`.
+#
+# C19 added `clickhouse_uuid`, which left `@wire(clickhouse: "string")`
+# as the one encoding M02c still refused. This adds the missing value and
+# converts the encoding, so **every** inline wire hint the grammar
+# accepts now has a complete destination.
+#
+# The encoding's effect is type-dependent, so it is judged per field
+# rather than by a fixed rule:
+#   - a `document`/`json` field becomes `String` in the generated Rust
+#     *and* in the ClickHouse column -> both a `rust` and a
+#     `sql-clickhouse` entry;
+#   - any other field type is untouched by rust -> the `sql-clickhouse`
+#     entry alone, since writing an inapplicable codec entry would be
+#     rejected by the vocabulary check.
+#
+# One more consumer surfaced, and is the reason the equivalence gate
+# earned its keep again: `_projection_field_is_json_passthrough_to_string`
+# reads the clickhouse hint to decide whether the generated `From` impl
+# needs a `serde_json::to_string` conversion. It did not go through the
+# fold point, so the mapping produced `.into()` where the annotation
+# produced a serialization call -- a silent behaviour change the gate
+# caught as a content difference.
+system: {id: modelable-3.0-c20-slice, version: "0.1", status: draft}
+capabilities:
+  - id: clickhouse-string-codec
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping's `rust` block may select the clickhouse-rs string codec
+      for a document-typed field, and `modelable migrate` converts the
+      `string` encoding into the entries its two consumers need.
+    preconditions:
+      - a ClickHouse-bound projection with a document-typed field
+    postconditions:
+      - The generated Rust renders the field as `String`, including in the `From` impl's conversion.
+      - A json field's `string` encoding converts into both a rust codec entry and a ClickHouse column entry.
+      - A non-document field's `string` encoding converts into the column entry alone.
+    invariants:
+      - The codec is accepted only on a field whose value family it applies to.
+      - Every clickhouse encoding the grammar accepts now has a complete mapping destination.
+    failure_modes: [MappingRepresentationError, ConvertWireError]
+components:
+  - id: clickhouse-string-codec-unit
+    version: "0.1"
+    status: specified
+    description: Completes the `@wire` destination set and its conversions.
+    provides: [clickhouse-string-codec]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/emitters/rust.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_clickhouse_string_codec.py
+      - cli/tests/test_convert_wire_clickhouse.py
+      - cli/tests/test_convert_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "A closed vocabulary value plus a per-field conversion rule, verified by artifact comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C20-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-string-codec
+    category: functional
+    criteria:
+      - "`using clickhouse_string` in a mapping's `rust` block renders a document-typed field as `String`, matching `@wire(clickhouse: \"string\")`, including the `From` impl's `serde_json::to_string` conversion."
+      - "The value is rejected on a field whose value family it does not apply to, naming the offending value."
+      - "A `document`/`json` value family is recognised, named for the 3.0 spelling, since `document` and `json` are one value domain (C16)."
+  - id: MOD-30-C20-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-string-codec
+    category: functional
+    criteria:
+      - "`@wire(clickhouse: \"string\")` on a json field converts into both a `rust` codec entry and a `sql-clickhouse` column entry, preserving both consumers."
+      - "The same encoding on any other field type converts into the column entry alone, because rust ignores it there and an inapplicable codec entry would be rejected."
+      - "Every clickhouse encoding the grammar accepts now converts; the refusal M02b recorded and M02c narrowed is gone, and the remaining refusal covers only a hint in a position with no destination."
+  - id: MOD-30-C20-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: clickhouse-string-codec
+    category: semantic
+    criteria:
+      - "Defect found by the equivalence gate and fixed: `_projection_field_is_json_passthrough_to_string` read the clickhouse hint outside the fold point, so a mapping produced `.into()` where the annotation produced a `serde_json::to_string` conversion in the generated `From` impl."
+      - "The field-family classification used to judge conversions reuses the resolver's own `_value_family` and the projection source walk, rather than restating which types a codec covers."
+      - "Superseded refusal assertions are updated rather than left in place; the untranslatable example is now `json.overrides`, which no `as`/`using`/`type` option expresses."
+  - id: MOD-30-C20-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c20-slice
+    category: functional
+    criteria:
+      - "`@wire` remains a warning after this slice. Every destination and conversion now exists, so flipping the diagnostic to a rejection is the remaining step -- and it carries a repository-wide fixture conversion (104 `json`, 47 `rust.type`, 40 `fieldCase` annotations), which belongs in its own slice with its own evidence."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c20-unmapped-hint-consumer
+    target: clickhouse-string-codec
+    treatment: mitigation
+    mitigated_by: [MOD-30-C20-03]
+  - id: c20-verification-category-gap
+    target: modelable-3.0-c20-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C20-04]
+    waives: verification-category
+    expires: verification
+evidence: []

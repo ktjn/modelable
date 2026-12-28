@@ -127,7 +127,10 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
 _WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
 _TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
 _TARGET_USING_VOCABULARY: dict[str, dict[str, frozenset[str]]] = {
-    "rust": {"uuid": frozenset({"clickhouse_uuid"})},
+    "rust": {
+        "uuid": frozenset({"clickhouse_uuid"}),
+        "document": frozenset({"clickhouse_string"}),
+    },
 }
 """Per-target `using` values, available in addition to the family vocabulary below.
 
@@ -155,6 +158,10 @@ def _value_family(field_type: FieldType) -> str | None:
             return "uuid"
         if field_type.kind == "binary":
             return "binary"
+        if field_type.kind == "json":
+            # `document` and `json` are one value domain spelled two ways (C16),
+            # so the family is named for the 3.0 spelling.
+            return "document"
         return None
     if isinstance(field_type, FixedBinaryType):
         return "binary"

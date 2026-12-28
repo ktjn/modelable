@@ -84,15 +84,16 @@ def test_the_converted_workspace_still_rejects_a_narrowing_type(tmp_path: Path) 
         convert_wire(tmp_path, "telemetry", "Reading", 1, targets=("rust",))
 
 
-def test_a_clickhouse_hint_is_refused_with_its_reason(tmp_path: Path) -> None:
-    """M02c converts the `uuid` and `u8` encodings; `string` still cannot,
-    because its rust half needs a codec value that does not exist."""
+def test_a_clickhouse_hint_now_converts_too(tmp_path: Path) -> None:
+    """This slice refused `clickhouse` as a class, because one annotation fed two
+    consumers and only one had a destination. M02c judged each encoding by what
+    it affects, and C20 added the last missing codec value, so the refusal this
+    test originally asserted is gone."""
     _workspace(tmp_path, _CLICKHOUSE)
 
-    with pytest.raises(ConvertWireError, match="clickhouse_string") as refused:
-        convert_wire(tmp_path, "telemetry", "Reading", 1, targets=("rust",))
+    result = convert_wire(tmp_path, "telemetry", "Reading", 1, targets=("rust", "sql-clickhouse"))
 
-    assert "rust" in str(refused.value).lower()
+    assert result.mapping.targets
 
 
 def test_an_untouched_workspace_is_unaffected_by_the_conversion(tmp_path: Path) -> None:

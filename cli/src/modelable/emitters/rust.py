@@ -1433,7 +1433,10 @@ def _emit_projection(
     needs_serde_with = _any_needs_serde_with(field_specs)
     needs_uuid = _any_needs_uuid(field_specs)
     needs_serde_json = _any_needs_serde_json(field_specs) or any(
-        _projection_field_is_json_passthrough_to_string(f, version, mdl) for f in version.fields
+        _projection_field_is_json_passthrough_to_string(
+            f, version, mdl, domain_name=domain.name, projection_name=projection_name
+        )
+        for f in version.fields
     )
     needs_hashmap = _any_needs_hashmap(field_specs, nested_definitions)
     temporal_crates = _temporal_crates(field_specs, nested_definitions)
@@ -1475,6 +1478,7 @@ def _emit_projection(
             clickhouse_row=clickhouse_row,
             current_pkg=current_pkg,
             package_for_domain=package_for_domain,
+            projection_name=projection_name,
         )
     )
     lines.extend(
@@ -1589,7 +1593,12 @@ def _rust_plan_type_is_plain(field_type: dict[str, object]) -> bool:
 
 
 def _projection_field_is_json_passthrough_to_string(
-    proj_field: ProjectionField, version: ProjectionVersion, mdl: MdlFile
+    proj_field: ProjectionField,
+    version: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    domain_name: str | None = None,
+    projection_name: str | None = None,
 ) -> bool:
     """True if this projection field maps a map<K, json> (or bare json) source
     field to a @wire(clickhouse: "string") String target — i.e. needs a
@@ -1610,7 +1619,19 @@ def _projection_field_is_json_passthrough_to_string(
     )
     if not is_json_value:
         return False
-    wire = resolve_projection_field_wire(proj_field, version, mdl)
+    # Through the same fold point as the annotation and serde attributes, so a
+    # mapping's `using clickhouse_string` reaches the generated `From` impl too
+    # (C20). Without it the mapping produced `.into()` where the annotation
+    # produced a `serde_json::to_string` conversion.
+    resolved: Mapping[str, Any] = {}
+    if domain_name is not None and projection_name is not None:
+        try:
+            resolved = explain_target_mapping(mdl, domain_name, projection_name, version.version, "rust").get(
+                proj_field.name, ({}, {})
+            )[0]
+        except LookupError:
+            resolved = {}
+    wire = _effective_rust_wire(resolve_projection_field_wire(proj_field, version, mdl), resolved)
     ch_hint = wire.get("clickhouse")
     return ch_hint is not None and getattr(ch_hint, "encoding", None) == "string"
 
@@ -1625,6 +1646,7 @@ def _emit_from_impl(
     clickhouse_row: bool = False,
     current_pkg: str | None = None,
     package_for_domain: dict[str, str] | None = None,
+    projection_name: str | None = None,
 ) -> list[str]:
     """Emit impl From<SourceModel> for Projection.
 
@@ -1715,7 +1737,9 @@ def _emit_from_impl(
                     member = _enum_member_name(raw_v)
                     lines.append(f'                {src_enum_type}::{member} => "{raw_v}".to_string(),')
                 lines.append("            },")
-            elif _projection_field_is_json_passthrough_to_string(proj_field, version, mdl):
+            elif _projection_field_is_json_passthrough_to_string(
+                proj_field, version, mdl, domain_name=proj_domain, projection_name=projection_name
+            ):
                 lines.append(
                     f"            {rust_name}: serde_json::to_string(&src.{src_rust_name}).unwrap_or_default(),"
                 )
@@ -2765,7 +2789,7 @@ def _field_specs_from_object_fields(
     return specs
 
 
-_CLICKHOUSE_CODECS: dict[str, str] = {"clickhouse_uuid": "uuid"}
+_CLICKHOUSE_CODECS: dict[str, str] = {"clickhouse_uuid": "uuid", "clickhouse_string": "string"}
 """A rust-target `using` codec value mapped to the encoding its consumer reads."""
 
 
