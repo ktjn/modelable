@@ -52,6 +52,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- `openapi` and `event-sink` documents now honour a mapping's resolved representation. `openapi_plan` shares `json_schema_plan`'s field renderer but never passed it the resolved options, and `event_sink` reuses that same renderer for its payloads, so both rendered a mapped field in its default form.
+
+- `modelable migrate` no longer blocks a conversion on differences that are not content differences. Each artifact embeds *its own* declaration's legacy signature, so a projection inheriting a moved hint had its own signature change reported as a difference; and the echoed-metadata normaliser walked structured content only, missing artifacts whose content is serialized JSON. With both corrected, `samples/mvp`'s single annotation converts — inherited by four auto-projections across nine targets.
+
 - `csharp`, `python`, `go`, `json-schema` and `rust` projections now follow the mapping their source declaration states, completing what C23 started for TypeScript. Those emitters read wire annotations straight out of plan facts and consulted no mapping, so a model and its projection disagreed about the same field's representation. One shared reader now resolves the plan's per-target sidecar for all of them. `rust` needed a second fix: its own projection path resolved only the `rust` target block, while the `json` block was wired into the model path alone.
 
 - `modelable migrate` no longer refuses a conversion because of the metadata echo of the hint it just moved. The equivalence gate tolerated an echoed `x-modelable-wire` entry only for non-`json` hints, so moving a `json` hint left `json-schema`'s echo of it — on the declaration and every projection — reported as a content difference. Every other byte is still required to match.

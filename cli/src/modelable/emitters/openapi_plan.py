@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 from modelable.emitters.json_schema_plan import _field_schema, _mapping_or_none
+from modelable.emitters.plan_representation import plan_representation
 from modelable.governance.por import build_por_reference
 from modelable.planner.protocol import PlanDocument, validate_plan
 
@@ -51,6 +52,11 @@ def emit_openapi_projection_plan(
             definitions,
             [*namespace, _string(field, "name")],
             inherited_constraints=[],
+            # The same per-target sidecar every other plan emitter reads (C24);
+            # openapi shares json-schema's field renderer but was not passing it
+            # (C25). event-sink reuses this function for its payloads (T25), so
+            # both follow the mapping from here.
+            using=plan_representation(plan).get(_string(field, "name"), {}).get("using"),
         )
     for name, definition in definitions.items():
         components.setdefault(name, cast(dict[str, Any], _rewrite_refs(definition)))
