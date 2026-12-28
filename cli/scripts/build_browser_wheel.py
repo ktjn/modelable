@@ -49,6 +49,7 @@ INCLUDE_FILES = (
     "emitters/json_schema_plan.py",
     "emitters/openapi_plan.py",
     "emitters/sql_plan.py",
+    "emitters/plan_representation.py",
     "emitters/typescript_plan.py",
     "emitters/python_plan.py",
     "emitters/go_plan.py",

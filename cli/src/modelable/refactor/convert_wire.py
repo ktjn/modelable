@@ -599,7 +599,12 @@ def convert_wire(
     # Every hint target whose option this conversion moved out of the
     # annotation. `json-schema` echoes those keys, so the gate knows which
     # metadata is allowed to disappear and requires everything else to match.
-    moved_hint_targets = sorted({target for _, hint_targets in spans for target in hint_targets} - {"json"})
+    # Every hint target this conversion moves, `json` included: `json-schema`
+    # echoes the annotation into `x-modelable-wire` for the declaration *and*
+    # every projection of it, and that metadata documents the annotation being
+    # removed. Excluding `json` here left a conversion blocked by the echo of
+    # the very hint it had successfully moved (C24).
+    moved_hint_targets = sorted({target for _, hint_targets in spans for target in hint_targets})
     if "clickhouse" in moved_hint_targets and targets is not None and "sql-clickhouse" not in targets:
         # A clickhouse hint can change the ClickHouse column type, and the
         # default contract set excludes the SQL dialects -- verifying only the

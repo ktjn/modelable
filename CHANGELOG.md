@@ -52,6 +52,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- `csharp`, `python`, `go`, `json-schema` and `rust` projections now follow the mapping their source declaration states, completing what C23 started for TypeScript. Those emitters read wire annotations straight out of plan facts and consulted no mapping, so a model and its projection disagreed about the same field's representation. One shared reader now resolves the plan's per-target sidecar for all of them. `rust` needed a second fix: its own projection path resolved only the `rust` target block, while the `json` block was wired into the model path alone.
+
+- `modelable migrate` no longer refuses a conversion because of the metadata echo of the hint it just moved. The equivalence gate tolerated an echoed `x-modelable-wire` entry only for non-`json` hints, so moving a `json` hint left `json-schema`'s echo of it — on the declaration and every projection — reported as a content difference. Every other byte is still required to match.
+
 - A TypeScript projection now follows the mapping its source declaration states. The plan-based projection emitters consulted no mapping at all, so a mapping on a model reached the model's own artifacts and none of its projections' — the model and its projection disagreed about the same field. The remaining plan emitters (`csharp`, `python`, `go`, `json-schema`, `rust`) still need the same wiring.
 
 - A `mapping` declared for a model now reaches the projections that map its fields, matching how a `@wire` hint already propagates. Resolution asked only the projection's own mapping, so every derived projection fell back to its default representation — converting an annotation on a model field would have silently dropped the representation for each projection of it. An explicit entry on the projection still overrides what it inherits, option by option; its built-in default does not.

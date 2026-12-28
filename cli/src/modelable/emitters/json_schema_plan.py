@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import validation_failed
+from modelable.emitters.plan_representation import plan_representation
 from modelable.governance.por import build_por_reference
 from modelable.planner.protocol import PlanDocument, validate_plan
 
@@ -101,6 +102,7 @@ def emit_json_schema_plan(
             definitions,
             [_string(field, "name")],
             inherited_constraints=_constraints(source_field),
+            using=plan_representation(document).get(_string(field, "name"), {}).get("using"),
         )
         _add_lineage(prop, field, source)
         properties[_string(field, "name")] = prop
@@ -134,6 +136,7 @@ def _field_schema(
     path: list[str],
     *,
     inherited_constraints: list[dict[str, object]],
+    using: str | None = None,
 ) -> dict[str, object]:
     prop = _type_schema(field_type, definitions, path)
     if field.get("nullable"):
@@ -205,6 +208,10 @@ def _field_schema(
                 prop[key] = value
     is_nullable = bool(field.get("nullable"))
     json_hint = wire_targets.get("json")
+    if using is not None:
+        # A mapping's resolved `using` wins over the legacy hint (C24), which
+        # this function otherwise reads straight out of the plan's own facts.
+        json_hint = {**(json_hint if isinstance(json_hint, dict) else {}), "encoding": using}
     if isinstance(json_hint, dict) and json_hint.get("encoding") == "number" and field_type is not None:
         ft_kind = str(field_type.get("kind", ""))
         if ft_kind in _INTEGER_BOUNDS:

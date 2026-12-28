@@ -1366,6 +1366,9 @@ def _emit_projection(
     # A mapping's `rust` block for this projection: the native type (C18) and
     # the clickhouse-rs codec (C19). The projection path resolved no mapping
     # options at all before, so C18's `type` silently did not apply here.
+    projection_json_options = (
+        explain_target_mapping(mdl, domain.name, projection_name, version.version, "json") if mdl is not None else {}
+    )
     projection_rust_options = (
         explain_target_mapping(mdl, domain.name, projection_name, version.version, "rust") if mdl is not None else {}
     )
@@ -1409,7 +1412,13 @@ def _emit_projection(
             )
         optional = field_shape.optional or field_shape.nullable
         serde_attrs = _serde_attrs_for_field(
-            wire, field_shape, clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing
+            wire,
+            field_shape,
+            clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing,
+            # A mapping's resolved `json` representation, which this path never
+            # consulted: C19 resolved only the `rust` target block here, and
+            # T11a wired the json one into the model path alone (C24).
+            using=projection_json_options.get(field.name, ({}, {}))[0].get("using"),
         )
         merged_json_wire = _merge_declaration_wire(version.wire_targets(), wire)
         json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire)
