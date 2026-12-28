@@ -126,6 +126,16 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
 
 _WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
 _TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
+_TARGET_USING_VOCABULARY: dict[str, dict[str, frozenset[str]]] = {
+    "rust": {"uuid": frozenset({"clickhouse_uuid"})},
+}
+"""Per-target `using` values, available in addition to the family vocabulary below.
+
+`clickhouse_uuid` selects the clickhouse-rs native UUID codec, which only the
+rust target understands (C19) -- the destination for `@wire(clickhouse: "uuid")`'s
+codec half. The column-type half of that same annotation is C17's `type`.
+"""
+
 _USING_VOCABULARY: dict[str, frozenset[str]] = {
     "wide_integer": frozenset({"string", "number"}),
     "temporal": frozenset({"iso8601", "epochMillis", "epochMicros", "epochSeconds"}),
@@ -365,9 +375,24 @@ def resolve_field_representation(
 
     if "using" in values:
         field_type = _field_type_at_path(fields, field_path.split("."))
+        if field_type is None and isinstance(candidate.declaration, ProjectionVersion):
+            # A projection field carries no type of its own -- it resolves
+            # through its source. Without this every `using` on a projection
+            # field was rejected as an unsupported representation, whatever the
+            # value, because the family could not be determined. Resolved with
+            # the same walk T02/T11 use, rather than a second implementation.
+            from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+
+            projection_field = next((item for item in fields if item.name == field_path.split(".")[0]), None)
+            if isinstance(projection_field, ProjectionField):
+                field_type, _ = resolve_projection_field_type_and_optionality(
+                    projection_field, candidate.declaration, mdl
+                )
         family = _value_family(field_type) if field_type is not None else None
-        vocabulary = _USING_VOCABULARY.get(family) if family is not None else None
-        if vocabulary is None or values["using"] not in vocabulary:
+        vocabulary = _USING_VOCABULARY.get(family, frozenset()) if family is not None else frozenset()
+        if family is not None:
+            vocabulary = vocabulary | _TARGET_USING_VOCABULARY.get(target, {}).get(family, frozenset())
+        if not vocabulary or values["using"] not in vocabulary:
             raise MappingRepresentationError(
                 f"{candidate.domain_name}.{candidate.name}@{candidate.version_number} field {field_path!r} "
                 f"target {target!r} requests unsupported representation {values['using']!r}"
