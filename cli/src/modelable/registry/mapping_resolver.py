@@ -126,12 +126,16 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
     return diagnostics
 
 
-_WIDE_INTEGER_KINDS = frozenset({"i64", "u64", "i128", "u128"})
-# Plain `int` is deliberately absent, though `@wire(json: "string")` accepts it
-# (`_JSON_ENCODABLE_INT_KINDS` in `validation.semantic`). Adding it here would
-# accept a `using` option no emitter honours -- every numeric-choice path
-# (T07/T08/T10/T12) is scoped to the 64/128-bit kinds -- which is silent loss.
-# Widening both together is the prerequisite recorded for the `@wire` rejection.
+_WIDE_INTEGER_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
+"""Integer kinds whose JSON representation a mapping may select.
+
+Deliberately the same set as the annotation's own rule
+(`_JSON_ENCODABLE_INT_KINDS` in `validation.semantic`), including plain `int`:
+`@wire(json: "string")` is accepted there and honoured by six targets, so a
+mapping has to express the same choice or that annotation cannot be converted
+at all (C22). The emitter paths were widened with this, never ahead of it --
+accepting a representation no target honours would be silent loss.
+"""
 _TEMPORAL_KINDS = frozenset({"timestamp", "duration"})
 _TARGET_USING_VOCABULARY: dict[str, dict[str, frozenset[str]]] = {
     "rust": {

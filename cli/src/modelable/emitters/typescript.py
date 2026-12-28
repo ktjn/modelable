@@ -567,7 +567,9 @@ def _type_to_ts(
     json_encoding = getattr(json_wire, "encoding", None) if json_wire is not None else None
     legacy_numeric = _LEGACY_NUMERIC_JSON.get()
     if isinstance(field_type, PrimitiveType):
-        if using is not None and field_type.kind in {"u64", "u128", "i64", "i128"}:
+        if using is not None and field_type.kind in {"int", "u64", "u128", "i64", "i128"}:
+            # Plain `int` included (C22): the annotation accepts it and renders
+            # `string`, so a mapping has to be able to say the same thing.
             return "number" if using == "number" else "string"
         if json_encoding == "string" and field_type.kind in {"int", "float"}:
             return "string"
