@@ -8,6 +8,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- A `modelable.plan/v1` document's `target_representations` entry now carries each target's resolved per-field representation, and plan building populates it. The entry previously held only a fingerprint, which cannot tell a consumer what a field's representation is. It stays additive under the same closed exact-key validation as every other plan field, a declaration with no mapping gets no entry, and the plan's own `fields` stay target-neutral — one document is read by every target, so a resolved name or encoding cannot live there.
+
 - `using clickhouse_string` completes the clickhouse-rs codec vocabulary for a document-typed field, and `modelable migrate` now converts the `string` encoding: a `json` field's hint becomes both a `rust` codec entry and a `sql-clickhouse` column entry, while any other field type gets the column entry alone, because rust ignores the encoding there. **Every inline `@wire` hint the grammar accepts now has a complete mapping destination and an automated conversion.**
 
 - A mapping's `rust` block may select the clickhouse-rs serde codec for a field: `tenantId using clickhouse_uuid`. This is the codec half of `@wire(clickhouse: ...)`; the column-type half is already expressible as a `sql-clickhouse` `type`. The value is accepted only in a `rust` block, since that is the only target it means anything to, and an unknown codec is rejected when the workspace loads. Generated output matches the annotation's apart from the embedded schema signature.
@@ -49,6 +51,8 @@ releases could contain breaking changes when called out explicitly.
 - **Breaking (3.0, `next` only):** an inline `generate {}` block and a `@custom(...)` annotation are now rejected with a located diagnostic instead of a warning, each naming its replacement — `[generate]` in `modelable.toml` with the `modelable migrate` command that converts the block, and typed facets (`modelable.facets/v1`) for the annotation. Only the retired forms with a complete conversion are rejected: `@wire`, the `json` value-type spelling and `reserved protobuf {}` still warn, because an annotation carrying a non-`json` target, a `json`-to-`document` respelling and an inline reservation transfer each lack a converter, and rejecting them would leave a workspace nowhere to go. The grammar still accepts every retired form so `modelable migrate --preview` can read and convert a rejected workspace; every conversion gate admits a retired-form rejection and stops only for a genuine validation error. `samples/` is converted accordingly.
 
 ### Fixed
+
+- A TypeScript projection now follows the mapping its source declaration states. The plan-based projection emitters consulted no mapping at all, so a mapping on a model reached the model's own artifacts and none of its projections' — the model and its projection disagreed about the same field. The remaining plan emitters (`csharp`, `python`, `go`, `json-schema`, `rust`) still need the same wiring.
 
 - A `mapping` declared for a model now reaches the projections that map its fields, matching how a `@wire` hint already propagates. Resolution asked only the projection's own mapping, so every derived projection fell back to its default representation — converting an annotation on a model field would have silently dropped the representation for each projection of it. An explicit entry on the projection still overrides what it inherits, option by option; its built-in default does not.
 

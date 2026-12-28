@@ -43,7 +43,7 @@ from modelable.parser.ir import (
     VersionSpec,
 )
 from modelable.planner.plans import build_plan_documents
-from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.planner.protocol import PLAN_V1_SCHEMA, PlanDocument
 from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import (
     ResolvedDeclaration,
@@ -437,7 +437,32 @@ def _emit_projection(
             field.name: resolve_projection_field_wire(field, version, mdl).get("json") for field in version.fields
         },
         legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
+        using_by_field=_plan_using_by_field(plan),
     )
+
+
+def _plan_using_by_field(plan: PlanDocument) -> dict[str, str]:
+    """Read this target's resolved per-field `using` from the plan (C23).
+
+    The plan is shared by every target, so the representation lives in the
+    per-target `target_representations` sidecar rather than the generic field
+    entries; `json` is the mapping target block covering JSON-shaped languages.
+    """
+    entries = plan.get("target_representations")
+    if not isinstance(entries, list):
+        return {}
+    entry = next(
+        (item for item in entries if isinstance(item, dict) and item.get("target") == "json"),
+        None,
+    )
+    fields = entry.get("fields") if entry is not None else None
+    if not isinstance(fields, list):
+        return {}
+    return {
+        str(field["field"]): str(field["using"])
+        for field in fields
+        if isinstance(field, dict) and isinstance(field.get("using"), str)
+    }
 
 
 def _typescript_plan_ref_key(key: tuple[object, ...]) -> str:

@@ -116,7 +116,11 @@ domain orders {
     enriched = attach_target_representations(plan, [representation])
 
     assert enriched["target_representations"] == [representation]
-    assert "target_representations" not in plan
+    # C23 populates the sidecar during plan building, so the entry is present
+    # before this call; what `attach_target_representations` adds is an explicit
+    # set, here carrying a mapping selection the build-time default has none of.
+    assert plan["target_representations"][0]["mapping_selection"] is None
+    assert representation["mapping_selection"] == "Legacy"
 
 
 def test_combined_and_split_domain_layouts_yield_equivalent_field_representations():

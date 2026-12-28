@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=./schema.json
+# A plan carries each target's resolved per-field representation (C23).
+# Bound to the requester-approved D8 direction ("supply resolved mappings
+# through plans; emitters do not parse MDL"). Targets `next`.
+#
+# The third `@wire`-rejection prerequisite, and the gap T06 first
+# recorded and every target slice since has repeated: the plan-based
+# projection emitters consult no mapping, so a mapping on a model reaches
+# the model's own artifacts and none of its projections'. C21 made
+# resolution inherit correctly -- `CustomerDb` resolves `using: string`
+# from the model's mapping -- but nothing asked for it at emission.
+#
+# Why a sidecar and not the plan's own fields: one plan document is read
+# by every target, so writing a resolved name or encoding into a generic
+# `fields` entry would corrupt it for the rest. C14 added
+# `target_representations` for exactly this and left population to "the
+# targets-track consumer"; it carried only a fingerprint, which cannot
+# tell an emitter what a field's representation is. This extends the
+# entry with the resolved per-field options and populates it.
+#
+# Scope is deliberately one consumer. `typescript_plan` reads its entry,
+# proving the path end to end. The remaining plan emitters
+# (csharp_plan, python_plan, go_plan, json_schema_plan, rust_plan) read
+# wire annotations straight out of plan facts and each need the same
+# treatment; they are follow-up slices, not a single sprawling diff.
+system: {id: modelable-3.0-c23-slice, version: "0.1", status: draft}
+capabilities:
+  - id: plan-resolved-representation
+    version: "0.1"
+    status: specified
+    description: >-
+      A plan document carries each relevant target's resolved per-field
+      representation, and a plan-based projection emitter honours its own
+      target's entry.
+    preconditions:
+      - a projection whose source declaration carries a mapping
+    postconditions:
+      - The plan's `target_representations` entry carries the resolved per-field options.
+      - A projection with no applicable mapping carries no entry, leaving its plan byte-identical.
+      - The typescript projection artifact follows the mapping its source declares.
+    invariants:
+      - The plan's generic `fields` entries stay target-neutral.
+      - Only options a mapping explicitly states are carried; a built-in default is the emitter's own business.
+      - A mapping's resolved option takes priority over the legacy wire hint, matching the direct model path.
+    failure_modes: [PlanProtocolError]
+components:
+  - id: plan-resolved-representation-unit
+    version: "0.1"
+    status: specified
+    description: Third `@wire`-rejection prerequisite; populates C14's sidecar and wires one consumer.
+    provides: [plan-resolved-representation]
+    source_paths:
+      - cli/src/modelable/planner/plans.py
+      - cli/src/modelable/planner/protocol.py
+      - cli/src/modelable/schemas/plan-v1.schema.json
+      - cli/src/modelable/emitters/typescript.py
+      - cli/src/modelable/emitters/typescript_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_plan_projection_representation.py
+      - cli/tests/test_plans.py
+    formal_assessment:
+      applies: false
+      rationale: "An additive plan v1 field validated by the existing closed schema, plus one emitter consumer; no new concurrency or persisted state."
+requirements:
+  - id: MOD-30-C23-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-resolved-representation
+    category: functional
+    criteria:
+      - "A plan for a projection whose source declares a mapping carries a `target_representations` entry with the resolved per-field options."
+      - "A projection with no applicable mapping carries no entry at all, so plans for a workspace without mappings are unchanged."
+      - "The plan's own `fields` entries carry no representation, keeping the document target-neutral for every other consumer."
+  - id: MOD-30-C23-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-resolved-representation
+    category: serialization
+    criteria:
+      - "The per-field options are additive to plan v1 under the same closed exact-key validation as every other field, in both `planner/protocol.py` and the checked-in JSON schema; no version bump."
+      - "A malformed entry -- an unknown key, a duplicate field, a non-string value -- is rejected by `validate_plan` rather than silently serialized."
+      - "Only explicitly stated options are carried, so a plan does not duplicate every emitter's own defaults."
+  - id: MOD-30-C23-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-resolved-representation
+    category: semantic
+    criteria:
+      - "A typescript projection artifact follows the mapping its source declaration states, where it previously ignored it; the model and its projection now agree, which is the asymmetry this closes."
+      - "The mapping's resolved option takes priority over the legacy wire hint carried in plan facts, matching the direct model path's precedence (T07, C22)."
+  - id: MOD-30-C23-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c23-slice
+    category: functional
+    criteria:
+      - "Scope is one consumer by choice: `csharp_plan`, `python_plan`, `go_plan`, `json_schema_plan` and `rust_plan` read wire annotations straight out of plan facts and each need the same treatment, as follow-up slices rather than one sprawling diff."
+      - "C14's test asserting the sidecar stays absent after plan building is updated rather than left stale: it was true only while nothing populated the sidecar, and what `attach_target_representations` adds is now an explicit set carrying a mapping selection the build-time default has none of."
+      - "`@wire` remains a warning until every plan emitter honours the sidecar; otherwise converting an annotation would still change a projection's artifacts for those targets."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c23-plan-corruption-across-targets
+    target: plan-resolved-representation
+    treatment: mitigation
+    mitigated_by: [MOD-30-C23-01, MOD-30-C23-02]
+  - id: c23-verification-category-gap
+    target: modelable-3.0-c23-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C23-04]
+    waives: verification-category
+    expires: verification
+evidence: []

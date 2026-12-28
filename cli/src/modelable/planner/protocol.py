@@ -519,7 +519,36 @@ def _validate_target_representations(value: object, name: str) -> None:
         if mapping_selection is not None and (not isinstance(mapping_selection, str) or not mapping_selection):
             raise PlanProtocolError(f"{entry_name}.mapping_selection must be a non-empty string or null")
         _require_string(entry, "fingerprint")
-        _require_exact_keys(entry, {"target", "mapping_selection", "fingerprint"}, entry_name)
+        if "fields" in entry:
+            _validate_target_representation_fields(entry["fields"], f"{entry_name}.fields")
+        _require_exact_keys(
+            entry, {"target", "mapping_selection", "fingerprint", "fields"}, entry_name, optional={"fields"}
+        )
+
+
+def _validate_target_representation_fields(value: object, name: str) -> None:
+    """Validate one target's resolved per-field representation (C23).
+
+    Carried per target rather than on the plan's own `fields`, which every
+    target reads: a name or encoding resolved for one target would corrupt the
+    document for the rest.
+    """
+    if not isinstance(value, list):
+        raise PlanProtocolError(f"{name} must be a JSON array")
+    seen: set[str] = set()
+    for index, raw_field in enumerate(value):
+        field_name = f"{name}[{index}]"
+        if not isinstance(raw_field, dict):
+            raise PlanProtocolError(f"{field_name} must be a JSON object")
+        field = cast(dict[str, object], raw_field)
+        path = _require_string(field, "field")
+        if path in seen:
+            raise PlanProtocolError(f"{name} contains duplicate field {path!r}")
+        seen.add(path)
+        for key in ("name", "using", "type"):
+            if key in field and (not isinstance(field[key], str) or not field[key]):
+                raise PlanProtocolError(f"{field_name}.{key} must be a non-empty string")
+        _require_exact_keys(field, {"field", "name", "using", "type"}, field_name, optional={"name", "using", "type"})
 
 
 def _validate_facets(value: object, name: str) -> None:
@@ -650,9 +679,11 @@ def _validate_annotations(value: object, name: str) -> None:
                     raise PlanProtocolError(f"{name}[{index}].targets must map names to objects")
 
 
-def _require_exact_keys(mapping: dict[str, object], expected: set[str], name: str) -> None:
+def _require_exact_keys(
+    mapping: dict[str, object], expected: set[str], name: str, *, optional: set[str] | None = None
+) -> None:
     actual = set(mapping)
-    missing = expected - actual
+    missing = expected - actual - (optional or set())
     extra = actual - expected
     if missing or extra:
         details = []
