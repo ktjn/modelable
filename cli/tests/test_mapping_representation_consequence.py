@@ -197,7 +197,8 @@ def test_a_snapshot_without_mappings_records_no_mapping_key(tmp_path: Path) -> N
     resolve_workspace_snapshot(load_workspace(root / "orders.mdl"), output_dir)
 
     payloads = [
-        json.loads(path.read_text(encoding="utf-8")) for path in sorted(SnapshotPaths(output_dir).objects.glob("*.json"))
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted(SnapshotPaths(output_dir).objects.glob("*.json"))
     ]
 
     assert payloads
