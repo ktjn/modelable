@@ -5,11 +5,10 @@ else, because no destination existed. C17 and C18 built two of them -- a storage
 mapping's `type` for SQL physical types, and the same clause in a `rust` block
 for the native Rust type -- so the converter can now translate them.
 
-`clickhouse` is still refused, and the reason is specific rather than "not
-supported": one annotation feeds two consumers. `sql-clickhouse` reads it as a
-column type, which `type` could express, while `emitters/rust.py` reads the same
-hint as a clickhouse-rs serde codec, which has no destination. Translating only
-the first would silently drop the second.
+`clickhouse` was refused wholesale here; M02c now converts its `uuid` and `u8`
+encodings, judging each by what it actually affects. `string` remains refused,
+because its rust half needs a `clickhouse_string` codec value that does not
+exist -- converting only its column type would silently drop the codec.
 """
 
 from pathlib import Path
@@ -37,8 +36,9 @@ _CLICKHOUSE = """domain telemetry {
 
   entity Reading @ 1 (additive) {
     @key
-    @wire(clickhouse: "uuid")
     readingId: uuid
+    @wire(clickhouse: "string")
+    note: string
   }
 }
 """
@@ -85,9 +85,11 @@ def test_the_converted_workspace_still_rejects_a_narrowing_type(tmp_path: Path) 
 
 
 def test_a_clickhouse_hint_is_refused_with_its_reason(tmp_path: Path) -> None:
+    """M02c converts the `uuid` and `u8` encodings; `string` still cannot,
+    because its rust half needs a codec value that does not exist."""
     _workspace(tmp_path, _CLICKHOUSE)
 
-    with pytest.raises(ConvertWireError, match="clickhouse") as refused:
+    with pytest.raises(ConvertWireError, match="clickhouse_string") as refused:
         convert_wire(tmp_path, "telemetry", "Reading", 1, targets=("rust",))
 
     assert "rust" in str(refused.value).lower()

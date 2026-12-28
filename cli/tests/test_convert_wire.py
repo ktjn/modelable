@@ -60,15 +60,16 @@ _NATIVE_TYPE = """domain orders {
 }
 """
 
-# `clickhouse` feeds both the sql-clickhouse column type and rust's
-# clickhouse-rs serde codec; only the first has a mapping destination, so the
-# converter refuses it rather than dropping the second (M02b).
+# `clickhouse: "uuid"` and `"u8"` convert since M02c. `"string"` still cannot:
+# it affects both the sql-clickhouse column type and rust's clickhouse-rs codec,
+# and the rust half needs a `clickhouse_string` codec value that does not exist.
 _UNTRANSLATABLE = """domain orders {
   owner: "orders-team"
   entity Order @ 1 (additive) {
     @key
-    @wire(clickhouse: "uuid")
     orderId: uuid
+    @wire(clickhouse: "string")
+    note: string
   }
 }
 """
@@ -186,7 +187,7 @@ def test_a_mixed_annotation_is_refused_and_never_half_removed(tmp_path: Path) ->
   entity Order @ 1 (additive) {
     @key
     orderId: uuid
-    @wire(json: "number", clickhouse: "uuid")
+    @wire(json: "number", clickhouse: "string")
     amount: u64
   }
 }
