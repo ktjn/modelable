@@ -1086,6 +1086,11 @@ def _domain_metadata(domain: DomainDef) -> dict[str, Any]:
         "auto_projections": [projection.model_dump(mode="json") for projection in domain.auto_projections],
         "apis": [api.model_dump(mode="json") for api in domain.apis],
         "index_decls": [index.model_dump(mode="json") for index in domain.index_decls],
+        # Only when present: this metadata is part of every object's content
+        # hash, so an unconditional key would change the stored bytes of every
+        # snapshot ever written, including those a pin or a historical read
+        # resolves (C11).
+        **({"mappings": [mapping.model_dump(mode="json") for mapping in domain.mappings]} if domain.mappings else {}),
     }
 
 
@@ -1101,6 +1106,7 @@ def _snapshot_domain(name: str, metadata: Any = None) -> DomainDef:
             "auto_projections": metadata.get("auto_projections", []),
             "apis": metadata.get("apis", []),
             "index_decls": metadata.get("index_decls", []),
+            "mappings": metadata.get("mappings", []),
         }
     )
 

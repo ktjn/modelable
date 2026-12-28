@@ -160,3 +160,45 @@ def test_impact_reports_the_mapped_representation_consequence(tmp_path: Path) ->
         "status": "breaking",
         "subject": "wire:orders.OrderView:wire_hint_changed",
     } in payload["consequences"]
+
+
+def test_a_snapshot_preserves_the_mapping_its_consequence_depends_on(tmp_path: Path) -> None:
+    """The registry snapshot diff rebuilds its candidate workspace from the
+    persisted objects, not from source, so a mapping that no object records is
+    invisible to the comparison above. Domain-scope declarations the objects
+    already carry (`auto_projections`, `apis`, `index_decls`) set the pattern;
+    mappings join them. The key is written only when the domain declares one,
+    because the metadata is part of every object's content hash and an
+    unconditional key would change the stored bytes of every snapshot ever
+    written (C11)."""
+    from modelable.registry.snapshot import load_snapshot_workspace, resolve_workspace_snapshot
+
+    root = tmp_path / "snapshot"
+    root.mkdir()
+    (root / "orders.mdl").write_text(_MAPPED, encoding="utf-8")
+    output_dir = tmp_path / ".modelable"
+    resolve_workspace_snapshot(load_workspace(root / "orders.mdl"), output_dir)
+
+    rebuilt = load_snapshot_workspace(output_dir)
+
+    names = {mapping.name for domain in rebuilt.mdl.domains for mapping in domain.mappings}
+    assert names == {"First", "Second"}
+
+
+def test_a_snapshot_without_mappings_records_no_mapping_key(tmp_path: Path) -> None:
+    import json
+
+    from modelable.registry.snapshot import SnapshotPaths, resolve_workspace_snapshot
+
+    root = tmp_path / "plain"
+    root.mkdir()
+    (root / "orders.mdl").write_text(_UNMAPPED, encoding="utf-8")
+    output_dir = tmp_path / ".modelable"
+    resolve_workspace_snapshot(load_workspace(root / "orders.mdl"), output_dir)
+
+    payloads = [
+        json.loads(path.read_text(encoding="utf-8")) for path in sorted(SnapshotPaths(output_dir).objects.glob("*.json"))
+    ]
+
+    assert payloads
+    assert all("mappings" not in payload["domain"] for payload in payloads)
