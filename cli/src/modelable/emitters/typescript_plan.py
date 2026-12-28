@@ -23,6 +23,7 @@ def emit_typescript_projection_plan(
     named_enum_imports: dict[str, str] | None = None,
     wire_by_field: dict[str, object] | None = None,
     legacy_numeric_json: bool = False,
+    using_by_field: dict[str, str] | None = None,
 ) -> EmittedArtifact:
     """Emit a TypeScript projection from plan facts and optional import context."""
     document = validate_plan(plan)
@@ -53,6 +54,7 @@ def emit_typescript_projection_plan(
             named_imports or {},
             named_enum_imports or {},
             legacy_numeric_json=legacy_numeric_json,
+            using=(using_by_field or {}).get(name),
         )
         if field.get("nullable") is True:
             type_name = f"{type_name} | null"
@@ -98,11 +100,15 @@ def _type_to_ts(
     named_enum_imports: dict[str, str],
     *,
     legacy_numeric_json: bool = False,
+    using: str | None = None,
 ) -> str:
     if field_type is None:
         return "unknown"
     kind = field_type.get("kind")
-    encoding = _hint(wire, "encoding")
+    # A mapping's resolved `using` takes priority over the legacy hint, the same
+    # precedence the direct model path applies (T07, C22). Carried per target in
+    # the plan's `target_representations` sidecar (C23).
+    encoding = using if using is not None else _hint(wire, "encoding")
     if kind in {
         "string",
         "int",
