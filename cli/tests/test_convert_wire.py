@@ -60,16 +60,16 @@ _NATIVE_TYPE = """domain orders {
 }
 """
 
-# `clickhouse: "uuid"` and `"u8"` convert since M02c. `"string"` still cannot:
-# it affects both the sql-clickhouse column type and rust's clickhouse-rs codec,
-# and the rust half needs a `clickhouse_string` codec value that does not exist.
+# Every clickhouse encoding converts since C20, so the untranslatable example is
+# a json modifier with no mapping equivalent: `json.overrides` renames individual
+# enum members, which no `as`/`using`/`type` option expresses.
 _UNTRANSLATABLE = """domain orders {
   owner: "orders-team"
   entity Order @ 1 (additive) {
     @key
     orderId: uuid
-    @wire(clickhouse: "string")
-    note: string
+    @wire(json.overrides: { Active: "active", Closed: "closed" })
+    status: enum(Active, Closed)
   }
 }
 """
@@ -187,8 +187,8 @@ def test_a_mixed_annotation_is_refused_and_never_half_removed(tmp_path: Path) ->
   entity Order @ 1 (additive) {
     @key
     orderId: uuid
-    @wire(json: "number", clickhouse: "string")
-    amount: u64
+    @wire(json: "string", json.overrides: { Active: "active" })
+    status: enum(Active, Closed)
   }
 }
 """,

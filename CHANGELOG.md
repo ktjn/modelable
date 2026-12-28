@@ -8,6 +8,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- `using clickhouse_string` completes the clickhouse-rs codec vocabulary for a document-typed field, and `modelable migrate` now converts the `string` encoding: a `json` field's hint becomes both a `rust` codec entry and a `sql-clickhouse` column entry, while any other field type gets the column entry alone, because rust ignores the encoding there. **Every inline `@wire` hint the grammar accepts now has a complete mapping destination and an automated conversion.**
+
 - A mapping's `rust` block may select the clickhouse-rs serde codec for a field: `tenantId using clickhouse_uuid`. This is the codec half of `@wire(clickhouse: ...)`; the column-type half is already expressible as a `sql-clickhouse` `type`. The value is accepted only in a `rust` block, since that is the only target it means anything to, and an unknown codec is rejected when the workspace loads. Generated output matches the annotation's apart from the embedded schema signature.
 
 - A mapping's `rust` target block may declare a field's native Rust type with the same `type` clause: `observedNanos type "u64"`. It replaces the derived type and takes priority over a legacy `@wire(rust.type: ...)` on the same field. C09's losslessness rule applies unchanged — a narrowing or differently-signed type without a proving `constraint { min, max }` is rejected, now at workspace load rather than only at emission — so a mapping is not a way around that check. Generated output matches the legacy override's apart from the embedded schema signature, which counts wire annotations as identity by design.
@@ -45,6 +47,8 @@ releases could contain breaking changes when called out explicitly.
 - **Breaking (3.0, `next` only):** an inline `generate {}` block and a `@custom(...)` annotation are now rejected with a located diagnostic instead of a warning, each naming its replacement — `[generate]` in `modelable.toml` with the `modelable migrate` command that converts the block, and typed facets (`modelable.facets/v1`) for the annotation. Only the retired forms with a complete conversion are rejected: `@wire`, the `json` value-type spelling and `reserved protobuf {}` still warn, because an annotation carrying a non-`json` target, a `json`-to-`document` respelling and an inline reservation transfer each lack a converter, and rejecting them would leave a workspace nowhere to go. The grammar still accepts every retired form so `modelable migrate --preview` can read and convert a rejected workspace; every conversion gate admits a retired-form rejection and stops only for a genuine validation error. `samples/` is converted accordingly.
 
 ### Fixed
+
+- A mapping's clickhouse codec now reaches the generated `From` impl. One consumer read the legacy hint outside the shared resolution point, so a converted mapping produced `.into()` where the annotation produced a `serde_json::to_string` conversion — found by the conversion's own equivalence gate rather than in review.
 
 - `modelable migrate` now sees `@wire` annotations on projection fields. The converter walked model field declarations only, so a projection field's annotation was invisible to it and no amount of previewing would convert one.
 

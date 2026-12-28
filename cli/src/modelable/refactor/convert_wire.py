@@ -63,7 +63,15 @@ from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, loa
 from modelable.config import load_config
 from modelable.diagnostics.model import render_diagnostic
 from modelable.emitters.naming import apply_case_style
-from modelable.parser.ir import MappingDecl, MappingFieldOption, MappingTargetBlock, ParseError, VersionExact
+from modelable.parser.ir import (
+    MappingDecl,
+    MappingFieldOption,
+    MappingTargetBlock,
+    ParseError,
+    ProjectionField,
+    ProjectionVersion,
+    VersionExact,
+)
 from modelable.parser.parse import parse_text
 from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._projection_source_block import _domain_name, _offset
@@ -287,19 +295,25 @@ def _field_names(workspace: Workspace, domain: str, name: str, version: int) -> 
     raise ConvertWireError(f"{domain}.{name}@{version}: declaration not found in the resolved workspace")
 
 
-_CLICKHOUSE_CONVERSIONS: dict[str, tuple[str, str, str]] = {
-    # encoding -> (target, option, value)
-    "uuid": ("rust", "using", "clickhouse_uuid"),
-    "u8": ("sql-clickhouse", "type", "UInt8"),
+_CLICKHOUSE_CONVERSIONS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    # encoding -> every (target, option, value) entry its effect requires
+    "uuid": (("rust", "using", "clickhouse_uuid"),),
+    "u8": (("sql-clickhouse", "type", "UInt8"),),
+    "string": (("rust", "using", "clickhouse_string"), ("sql-clickhouse", "type", "String")),
 }
 """How each clickhouse encoding converts, judged by what it actually affects.
 
 `uuid` leaves the ClickHouse column type alone -- a uuid field already maps to
-`UUID` -- so its only real effect is the clickhouse-rs codec C19 added. `u8`
-forces a non-default column type and is never read by rust, so the whole effect
-is the SQL column. `string` affects both and its rust half needs a codec value
-C19 did not add, so it is refused rather than half-converted.
+`UUID` -- so its only real effect is the clickhouse-rs codec. `u8` forces a
+non-default column type and is never read by rust, so the whole effect is the
+SQL column. `string` affects both, but only for a `document`/`json` field: rust
+reads it to force `String`, and the column becomes `String` too. For any other
+field type rust ignores it, so the codec entry is dropped from the conversion --
+writing one would be rejected, since the value belongs to the document family.
 """
+
+_CODEC_FAMILIES: dict[str, str] = {"clickhouse_string": "document", "clickhouse_uuid": "uuid"}
+"""The value family each codec applies to, used to drop an inapplicable entry."""
 
 _NATIVE_TYPE_TARGETS: dict[str, str] = {"rust": "rust", "postgres": "sql-postgres"}
 """`@wire(<target>.type: ...)` hints whose native type now has a mapping home.
@@ -312,13 +326,47 @@ rather than merely tidier.
 """
 
 
+def _field_families(workspace: Workspace, domain: str, name: str, version: int) -> dict[str, str | None]:
+    """Each field's value family, for judging which codec entries apply.
+
+    Reuses the resolver's own family classification rather than restating which
+    types a codec covers, and a projection field's type through the same source
+    walk the resolver uses.
+    """
+    from modelable.registry.mapping_resolver import _value_family
+
+    domain_def = next((item for item in workspace.mdl.domains if item.name == domain), None)
+    if domain_def is None:
+        return {}
+    for versions in (domain_def.models.get(name, ()), domain_def.projections.get(name, ())):
+        for candidate in versions:
+            if candidate.version != version:
+                continue
+            families: dict[str, str | None] = {}
+            for field in candidate.fields:
+                field_type = getattr(field, "type", None)
+                if (
+                    field_type is None
+                    and isinstance(candidate, ProjectionVersion)
+                    and isinstance(field, ProjectionField)
+                ):
+                    from modelable.compat.projection_fields import resolve_projection_field_type_and_optionality
+
+                    field_type, _ = resolve_projection_field_type_and_optionality(field, candidate, workspace.mdl)
+                families[field.name] = _value_family(field_type) if field_type is not None else None
+            return families
+    return {}
+
+
 def _translate(
     spans: list[tuple[_WireSpan, dict[str, dict[str, str]]]],
     field_names: list[str],
+    field_families: Mapping[str, str | None] | None = None,
 ) -> tuple[dict[str, list[MappingFieldOption]], list[str]]:
     """Return per-target mapping options, plus every untranslatable option found."""
     by_target: dict[str, dict[str, MappingFieldOption]] = {}
     untranslatable: list[str] = []
+    field_families = dict(field_families or {})
 
     def record(
         field_name: str,
@@ -360,19 +408,31 @@ def _translate(
                 encoding = modifiers.get("")
                 conversion = _CLICKHOUSE_CONVERSIONS.get(str(encoding))
                 if conversion is None or span.field_name is None:
+                    # Every encoding the grammar accepts has a destination since
+                    # C20, so this covers a declaration-level hint or an
+                    # encoding added to the grammar without one.
                     untranslatable.append(
-                        f"{owner}: 'clickhouse: {encoding!r}' has no complete mapping destination -- it affects "
-                        "both the sql-clickhouse column type and rust's clickhouse-rs codec, and the rust half "
-                        "needs a `clickhouse_string` codec value that does not exist yet; converting only the "
-                        "column type would silently drop the codec"
+                        f"{owner}: 'clickhouse: {encoding!r}' has no mapping destination for this position"
                     )
                     continue
-                conversion_target, option, value = conversion
-                record(
-                    span.field_name,
-                    target=conversion_target,
-                    **({"using": value} if option == "using" else {"physical_type": value}),
-                )
+                applied = False
+                for conversion_target, option, value in conversion:
+                    family = _CODEC_FAMILIES.get(value)
+                    if family is not None and field_families.get(span.field_name) != family:
+                        # rust ignores this encoding for the field's type, so
+                        # there is no codec to carry over; the column entry
+                        # alone preserves the whole effect.
+                        continue
+                    record(
+                        span.field_name,
+                        target=conversion_target,
+                        **({"using": value} if option == "using" else {"physical_type": value}),
+                    )
+                    applied = True
+                if not applied:
+                    untranslatable.append(
+                        f"{owner}: 'clickhouse: {encoding!r}' has no applicable mapping entry for this field's type"
+                    )
                 continue
             if target != "json":
                 untranslatable.append(f"{owner}: target '{target}' has no mapping representation")
@@ -460,7 +520,11 @@ def convert_wire(
     if not spans:
         raise ConvertWireError(f"{domain}.{name}@{version}: no inline wire hint found, nothing to convert")
 
-    options_by_target, untranslatable = _translate(spans, _field_names(workspace, domain, name, version))
+    options_by_target, untranslatable = _translate(
+        spans,
+        _field_names(workspace, domain, name, version),
+        _field_families(workspace, domain, name, version),
+    )
     if untranslatable:
         raise ConvertWireError(
             f"{domain}.{name}@{version} has untranslatable wire option(s), not converting: " + "; ".join(untranslatable)
