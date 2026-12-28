@@ -18,7 +18,9 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from typing import Any
 
+from modelable.compat.diff import ProjectionChange
 from modelable.parser.ir import MdlFile
 from modelable.registry.mapping_resolver import explain_target_mapping
 
@@ -91,3 +93,61 @@ def compute_target_representation_fingerprint(
         for field_name, (options, _origin) in sorted(resolved.items())
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def compare_projection_version_representations(
+    mdl: MdlFile,
+    domain_name: str,
+    projection_name: str,
+    from_version: int,
+    to_version: int,
+) -> list[ProjectionChange]:
+    """Report one projection's mapping-carried representation differences
+    between two of its versions as `wire`-dimension changes (C26, D5).
+
+    The same classification the inline annotation's comparison applies in
+    `compat.diff._compare_wire`: a changed representation is breaking for the
+    target, an added or removed one is not. Only targets some mapping in the
+    domain actually declares are resolved, so a workspace without mappings
+    reports nothing and costs nothing.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        return []
+    targets = sorted({block.target for mapping in domain.mappings for block in mapping.targets})
+    if not targets:
+        return []
+
+    changes: list[ProjectionChange] = []
+    for target in targets:
+        old_resolved = explain_target_mapping(mdl, domain_name, projection_name, from_version, target)
+        new_resolved = explain_target_mapping(mdl, domain_name, projection_name, to_version, target)
+        for field_name in sorted(set(old_resolved) & set(new_resolved)):
+            old_options = _declared_options(old_resolved[field_name])
+            new_options = _declared_options(new_resolved[field_name])
+            if old_options == new_options:
+                continue
+            if not old_options:
+                kind, breaking, summary = "wire_hint_added", False, f"added for {target!r}"
+            elif not new_options:
+                kind, breaking, summary = "wire_hint_removed", False, f"removed for {target!r}"
+            else:
+                kind, breaking, summary = "wire_hint_changed", True, f"for {target!r} changed"
+            changes.append(
+                ProjectionChange(
+                    dimension="wire",
+                    kind=kind,
+                    breaking=breaking,
+                    field_name=field_name,
+                    message=f"field {field_name!r} representation {summary}",
+                )
+            )
+    return changes
+
+
+def _declared_options(resolution: tuple[dict[str, Any], dict[str, str]]) -> dict[str, Any]:
+    """A field's explicitly mapped options, excluding the built-in default name
+    every resolution carries -- which is equal for both versions and would
+    otherwise make an added mapping look like a changed one."""
+    options, origin = resolution
+    return {key: value for key, value in options.items() if origin.get(key) not in (None, "built-in")}
