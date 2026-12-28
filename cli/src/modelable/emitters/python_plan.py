@@ -13,6 +13,7 @@ from modelable.emitters.diagnostics import type_loss
 from modelable.emitters.naming import package_name
 from modelable.emitters.naming import pascalize_plain as _pascalize
 from modelable.emitters.naming import snake_case as _snake_case
+from modelable.emitters.plan_representation import plan_representation
 from modelable.planner.protocol import PlanDocument, validate_plan
 
 
@@ -61,6 +62,7 @@ def emit_python_projection_plan(
             named_types=names,
             current_domain=domain,
             field=field,
+            using=_using(document, name),
         )
         field_specs.append((index, name, annotation, optional, is_optional, is_nullable, codec))
 
@@ -306,6 +308,7 @@ def _plan_wire_codec(
     named_types: dict[str, tuple[str, str]],
     current_domain: str,
     field: dict[str, Any] | None = None,
+    using: str | None = None,
 ) -> object:
     encoding = None
     for ann in _mappings((field or {}).get("annotations")):
@@ -313,6 +316,8 @@ def _plan_wire_codec(
             targets = ann.get("targets")
             if isinstance(targets, dict) and isinstance(targets.get("json"), dict):
                 encoding = targets["json"].get("encoding")
+    # A mapping's resolved `using` wins over the legacy hint (C24).
+    encoding = using if using is not None else encoding
     kind = field_type.get("kind")
     if kind == "primitive" or kind in _PRIMITIVE_KINDS:
         pk = str(field_type.get("type", kind))
@@ -550,3 +555,8 @@ _PRIMITIVE_KINDS = {
     "i64",
     "i128",
 }
+
+
+def _using(plan: PlanDocument, field_name: str) -> str | None:
+    """This target's resolved `using` for one field, from the plan sidecar (C24)."""
+    return plan_representation(plan).get(field_name, {}).get("using")

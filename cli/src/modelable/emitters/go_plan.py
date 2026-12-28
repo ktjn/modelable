@@ -12,6 +12,7 @@ from modelable.emitters.diagnostics import type_loss
 from modelable.emitters.naming import package_name
 from modelable.emitters.naming import pascalize_plain as _pascalize
 from modelable.emitters.naming import snake_case as _snake_case
+from modelable.emitters.plan_representation import plan_representation
 from modelable.planner.protocol import PlanDocument, validate_plan
 
 
@@ -55,7 +56,7 @@ def emit_go_projection_plan(
             current_domain=domain,
             module_name=module_name,
         )
-        as_string = _plan_field_needs_json_string_tag(field_type, field)
+        as_string = _plan_field_needs_json_string_tag(field_type, field, _using(document, name))
         field_specs.append((len(field_specs), name, annotation, is_optional, as_string))
 
     lines = _header_lines(package_name(domain, separator="_"), imports)
@@ -275,13 +276,17 @@ def _json_tag(name: str, optional: bool, *, as_string: bool = False) -> str:
     return f'`json:"{",".join(parts)}"`'
 
 
-def _plan_field_needs_json_string_tag(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+def _plan_field_needs_json_string_tag(
+    field_type: dict[str, Any], field: dict[str, Any], using: str | None = None
+) -> bool:
     encoding = None
     for ann in _mappings(field.get("annotations")):
         if ann.get("kind") == "wire":
             targets = ann.get("targets")
             if isinstance(targets, dict) and isinstance(targets.get("json"), dict):
                 encoding = targets["json"].get("encoding")
+    # A mapping's resolved `using` wins over the legacy hint (C24).
+    encoding = using if using is not None else encoding
     if encoding == "number":
         return False
     resolved = field_type
@@ -353,3 +358,8 @@ _PRIMITIVE_KINDS = {
     "i64",
     "i128",
 }
+
+
+def _using(plan: PlanDocument, field_name: str) -> str | None:
+    """This target's resolved `using` for one field, from the plan sidecar (C24)."""
+    return plan_representation(plan).get(field_name, {}).get("using")

@@ -1,0 +1,124 @@
+# yaml-language-server: $schema=./schema.json
+# Every plan-based projection emitter honours the resolved representation
+# (C24). Bound to the requester-approved D8 direction. Targets `next`.
+#
+# C23 populated C14's per-target sidecar and wired one consumer. The
+# remaining five read wire annotations straight out of plan facts, so a
+# mapping on a model still reached the model's own artifacts and none of
+# its projections' for those targets -- the same model/projection
+# disagreement C23 closed for TypeScript.
+#
+# One reader, not six: `emitters/plan_representation.py` is the single
+# place that knows where a target's resolved options live in a plan, and
+# C23's private helper in `typescript.py` collapses into it. Each emitter
+# then prefers the resolved `using` over the legacy encoding it already
+# derived, which is the precedence the direct model paths apply.
+#
+# `rust` needed a second change: its own projection path (not the plan
+# one) resolved only the `rust` target block (C19), while T11a wired the
+# `json` block into the model path alone. So a json representation never
+# reached a rust projection by either route.
+#
+# A gate correction came out of the same work. `convert_wire` tolerated
+# the echoed `x-modelable-wire` metadata only for non-`json` hint
+# targets, so a conversion that successfully moved a `json` hint was then
+# blocked by `json-schema` echoing that very hint into the declaration
+# and every projection of it. The echo documents the annotation being
+# removed, so it belongs in the tolerated set -- with every other byte
+# still required to match.
+system: {id: modelable-3.0-c24-slice, version: "0.1", status: draft}
+capabilities:
+  - id: plan-emitter-representation-consumption
+    version: "0.1"
+    status: specified
+    description: >-
+      Every plan-based projection emitter resolves a field's
+      representation from the plan's per-target sidecar, preferring it
+      over the legacy wire hint carried in plan facts.
+    preconditions:
+      - a projection whose source declaration carries a mapping for the json target
+    postconditions:
+      - csharp, python, go, json-schema and rust projections honour the mapping.
+      - A mapped projection matches the equivalently annotated one for each of those targets.
+      - A model and its projection agree on the field's representation.
+    invariants:
+      - A workspace declaring no mapping produces unchanged output for every target.
+      - One reader knows where the sidecar lives; no emitter re-derives the lookup.
+    failure_modes: [PlanProtocolError]
+components:
+  - id: plan-emitter-representation-unit
+    version: "0.1"
+    status: specified
+    description: Completes C23's pattern across the remaining plan emitters.
+    provides: [plan-emitter-representation-consumption]
+    source_paths:
+      - cli/src/modelable/emitters/plan_representation.py
+      - cli/src/modelable/emitters/csharp_plan.py
+      - cli/src/modelable/emitters/python_plan.py
+      - cli/src/modelable/emitters/go_plan.py
+      - cli/src/modelable/emitters/json_schema_plan.py
+      - cli/src/modelable/emitters/rust_plan.py
+      - cli/src/modelable/emitters/rust.py
+      - cli/src/modelable/emitters/typescript.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_plan_emitters_mapping_aware.py
+      - cli/tests/test_plan_projection_representation.py
+    formal_assessment:
+      applies: false
+      rationale: "One shared sidecar reader plus a preference in each emitter's existing numeric-choice helper; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C24-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-emitter-representation-consumption
+    category: functional
+    criteria:
+      - "For csharp, python, go, json-schema and rust, a projection's artifact differs from the unmapped one when its source declares a mapping -- shown per target, not once for the group."
+      - "For each of those targets, a mapped projection matches the equivalently annotated projection, modulo the echoed wire metadata and the embedded schema signature."
+      - "For each of those targets, a model and its projection agree on the field's rendered numeric form."
+      - "A workspace declaring no mapping produces unchanged output."
+  - id: MOD-30-C24-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: plan-emitter-representation-consumption
+    category: contract
+    criteria:
+      - "`emitters/plan_representation.py` is the only reader of the sidecar's location and shape; C23's private helper in `typescript.py` is replaced by it rather than duplicated."
+      - "Each emitter prefers the sidecar's resolved `using` over the legacy encoding it already derived from plan annotations, matching the direct model paths' precedence."
+      - "`rust`'s own projection path also resolves the `json` target block, which neither C19 (rust block only) nor T11a (model path only) covered."
+  - id: MOD-30-C24-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c24-slice
+    category: semantic
+    criteria:
+      - "`convert_wire`'s equivalence gate tolerates the echoed `x-modelable-wire` metadata for a moved `json` hint, not only for non-json targets: `json-schema` echoes the annotation into the declaration and every projection of it, and that metadata documents the annotation being removed."
+      - "Every other byte is still required to match, so the tolerance is scoped to the hint targets a conversion actually moved."
+  - id: MOD-30-C24-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c24-slice
+    category: functional
+    criteria:
+      - "The remaining consumers are measured from `samples/mvp`'s own conversion rather than guessed: typescript, csharp, python, go and json-schema no longer block it; `rust`, `protobuf`, `openapi` and `event-sink` still do."
+      - "`rust`'s remaining difference does not reproduce in a minimal fixture -- a two-field model with the same annotation emits identically from both forms -- so it needs its own investigation rather than a speculative fix here."
+      - "`@wire` remains a warning until those four are closed."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c24-gate-tolerance-widened
+    target: modelable-3.0-c24-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C24-03]
+  - id: c24-verification-category-gap
+    target: modelable-3.0-c24-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C24-04]
+    waives: verification-category
+    expires: verification
+evidence: []

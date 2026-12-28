@@ -9,6 +9,7 @@ from modelable.emitters.base import EmittedArtifact, compute_content_hash, rende
 from modelable.emitters.base import artifact_id as _artifact_id
 from modelable.emitters.diagnostics import type_loss
 from modelable.emitters.naming import pascalize_titlecase as _pascalize
+from modelable.emitters.plan_representation import plan_representation
 from modelable.planner.protocol import PlanDocument, validate_plan
 
 
@@ -68,9 +69,9 @@ def emit_csharp_projection_plan(
                     ),
                     {},
                 )
-                if json_hint.get("encoding") != "number":
+                if (_using(document, name) or json_hint.get("encoding")) != "number":
                     properties.append("    [JsonConverter(typeof(ModelableDecimalJsonConverter))]")
-            elif _plan_type_needs_string_number_handling(field_type, field):
+            elif _plan_type_needs_string_number_handling(field_type, field, _using(document, name)):
                 properties.append(
                     "    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
                 )
@@ -248,13 +249,17 @@ def _unwrap_plan_type(field_type: dict[str, Any]) -> dict[str, Any]:
     return cur
 
 
-def _plan_type_needs_string_number_handling(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+def _plan_type_needs_string_number_handling(
+    field_type: dict[str, Any], field: dict[str, Any], using: str | None = None
+) -> bool:
     encoding = None
     for ann in _mappings(field.get("annotations")):
         if ann.get("kind") == "wire":
             targets = ann.get("targets")
             if isinstance(targets, dict) and isinstance(targets.get("json"), dict):
                 encoding = targets["json"].get("encoding")
+    # A mapping's resolved `using` wins over the legacy hint (C24).
+    encoding = using if using is not None else encoding
     if encoding == "number":
         return False
     resolved = _unwrap_plan_type(field_type)
@@ -375,3 +380,8 @@ _PRIMITIVE_KINDS = {
     "i64",
     "i128",
 }
+
+
+def _using(plan: PlanDocument, field_name: str) -> str | None:
+    """This target's resolved `using` for one field, from the plan sidecar (C24)."""
+    return plan_representation(plan).get(field_name, {}).get("using")
