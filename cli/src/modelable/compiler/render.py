@@ -499,6 +499,10 @@ def _render_mapping(declaration: MappingDecl) -> list[str]:
             lines.append(f"    naming {target.naming}")
         if target.as_name is not None:
             lines.append(f'    as "{target.as_name}"')
+        if target.using is not None:
+            lines.append(f"    using {target.using}")
+        if target.physical_type is not None:
+            lines.append(f'    type "{target.physical_type}"')
         for field in target.fields:
             suffix = field.field_path
             if field.as_name is not None:

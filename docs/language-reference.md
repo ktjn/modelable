@@ -741,10 +741,25 @@ Chains must be acyclic and are limited to 32 levels. Referencing an undeclared s
 - The underlying type must be a primitive, `decimal(p,s)`, `binary(N)`, enum, or another semantic type — not an `array`, `map`, `object`, or model reference.
 - Versioned semantic declarations for one name must have strictly increasing versions. An additive enum version may add values but may not remove one; removing a value requires `(breaking)`. Additive versions may not change a non-enum underlying type.
 - A semantic type's name must not collide with a model name in its domain.
-- A semantic type over `int` or a temporal primitive (`timestamp`, `date`, `time`, `duration`) may carry `@wire(rust.type: "...")` before the `semantic` keyword. It replaces the Rust type inside the generated newtype, so every field that uses the semantic type picks it up once. No other wire target or option is allowed on a `semantic` declaration. Like a field-level hint, it is part of the declaration's schema signature.
+- A semantic type over `int` or a temporal primitive (`timestamp`, `date`, `time`, `duration`) may be given a native Rust type for the generated newtype, so every field that uses the semantic type picks it up once. A semantic type over `int`, `i64`, `u64`, `i128` or `u128` may likewise be given the `number` JSON representation, which every target honours through the field that uses the type. In Modelable 3.0 both are declared by an independent `mapping`, on the target block itself — a `semantic` declaration has no fields of its own:
+
+  ```mdl
+  semantic When: timestamp
+
+  mapping Native for When @ 0 {
+    rust {
+      type "jiff::Timestamp"
+    }
+  }
+  ```
+
+  An unversioned `semantic` declaration is version `0`, which is what the mapping's `for ... @ N` names. `rust` and `json` are the only target blocks a semantic declaration's mapping may carry, and only the declaration-scope `type` (rust) and `using` (json) options mean anything there. A mapped Rust type is accepted only on an unsized int or temporal underlying type and must pass the same safety check the field-level override does.
+
+  The 2.x spelling of both options was an annotation before the `semantic` keyword, which is removed in 3.0. It still parses, so `modelable migrate` can read and convert it, and the compiler reports every occurrence with its source location:
 
   ```
   @wire(rust.type: "jiff::Timestamp") semantic When: timestamp
+  @wire(json: "number")               semantic Big: int
   ```
 
   To switch every temporal primitive to another Rust crate, set `temporal` on the `rust` target in `modelable.toml` instead (see the [wire-format contract](wire-format-contract.md#choosing-the-rust-temporal-crate)).

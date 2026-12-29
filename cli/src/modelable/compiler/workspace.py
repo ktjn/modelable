@@ -347,6 +347,11 @@ def _workspace_may_need_semantic_json_wire_lowering(merged: MdlFile) -> bool:
         declaration.wire_targets().get("json") is not None or isinstance(declaration.underlying, NamedType)
         for domain in merged.domains
         for declaration in domain.semantic_types
+    ) or any(
+        target_block.target == "json" and target_block.using is not None
+        for domain in merged.domains
+        for mapping in domain.mappings
+        for target_block in mapping.targets
     )
 
 
@@ -366,8 +371,30 @@ def _semantic_json_number(merged: MdlFile, domain_name: str, name: str) -> bool:
         if not (isinstance(decl.underlying, PrimitiveType) and decl.underlying.kind in _SEMANTIC_JSON_NUMBER_KINDS):
             return False
         hint = decl.wire_targets().get("json")
-        return hint is not None and hint.encoding == "number"
+        if hint is not None and hint.encoding == "number":
+            return True
+        # A mapping expresses the same choice (C27), and every target other than
+        # rust reads the encoding from the field, so the mapped form has to reach
+        # the same lowering or only the Rust newtype would honour it.
+        return _mapped_semantic_json_number(merged, resolved.domain_name, decl)
     return False
+
+
+def _mapped_semantic_json_number(merged: MdlFile, domain_name: str, decl: SemanticTypeDecl) -> bool:
+    """True when a mapping declares `json { using number }` for this semantic
+    declaration. An unresolvable selection is reported by the mapping validator;
+    here it simply contributes no representation."""
+    from modelable.registry.mapping_resolver import (
+        MappingOptionConflictError,
+        MappingSelectionError,
+        resolve_declaration_representation,
+    )
+
+    try:
+        resolved = resolve_declaration_representation(merged, domain_name, decl.name, decl.version, "json")
+    except LookupError, MappingSelectionError, MappingOptionConflictError:
+        return False
+    return resolved.get("using") == "number"
 
 
 def _nested_semantic_json_number(merged: MdlFile, domain_name: str, field_type: FieldType) -> str | None:
