@@ -43,9 +43,10 @@ from modelable.refactor._projection_source_block import _domain_name, _offset
 from modelable.refactor.convert_wire import (
     ConvertWireError,
     ConvertWireResult,
-    _assert_equivalent_target_outputs,
     _build_diff,
     _collect_wire_spans,
+    _compare_target_outputs,
+    _reviewed_differences,
     _strip_spans,
     restore_on_failure,
 )
@@ -150,6 +151,7 @@ def convert_semantic_wire(
     version: int,
     *,
     targets: Sequence[str] | None = None,
+    accept_differences: Sequence[str] | None = None,
 ) -> ConvertWireResult:
     """Convert one semantic declaration's inline wire hints, verifying `targets`.
 
@@ -226,7 +228,7 @@ def convert_semantic_wire(
     old_digest = _legacy_semantic_signature(workspace, domain, name, version)
     new_digest = _legacy_semantic_signature(candidate_workspace, domain, name, version)
     moved_hint_targets = sorted({target for _, annotation_targets in spans for target in annotation_targets})
-    signature_only, metadata_only = _assert_equivalent_target_outputs(
+    signature_only, metadata_only, differences = _compare_target_outputs(
         workspace,
         candidate_workspace,
         old_digest=old_digest,
@@ -234,6 +236,7 @@ def convert_semantic_wire(
         targets=targets,
         moved_hint_targets=moved_hint_targets,
     )
+    reviewed = _reviewed_differences(f"{domain}.{name}@{version}", differences, accept_differences)
 
     return ConvertWireResult(
         path=path,
@@ -249,6 +252,7 @@ def convert_semantic_wire(
         legacy_signature_after=new_digest,
         signature_only_artifacts=tuple(signature_only),
         wire_metadata_only_artifacts=tuple(metadata_only),
+        accepted_difference_artifacts=reviewed,
     )
 
 
@@ -259,8 +263,9 @@ def apply_convert_semantic_wire(
     version: int,
     *,
     targets: Sequence[str] | None = None,
+    accept_differences: Sequence[str] | None = None,
 ) -> ConvertWireResult:
-    result = convert_semantic_wire(root, domain, name, version, targets=targets)
+    result = convert_semantic_wire(root, domain, name, version, targets=targets, accept_differences=accept_differences)
     with restore_on_failure(result.changes, result.created):
         for changed, candidate in result.changes.items():
             changed.write_text(candidate, encoding="utf-8", newline="\n")

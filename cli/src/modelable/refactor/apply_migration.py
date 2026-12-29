@@ -101,7 +101,14 @@ def _convert(
     declaration's own mapping file and does not apply to the semantic scope.
     """
     if entry.scope == "semantic":
-        return convert_semantic_wire(workspace_root, entry.domain, entry.declaration, entry.version, targets=targets)
+        return convert_semantic_wire(
+            workspace_root,
+            entry.domain,
+            entry.declaration,
+            entry.version,
+            targets=targets,
+            accept_differences=entry.review_artifacts,
+        )
     return convert_wire(
         workspace_root,
         entry.domain,
@@ -109,6 +116,7 @@ def _convert(
         entry.version,
         targets=targets,
         split_mappings=split_mappings,
+        accept_differences=entry.review_artifacts,
     )
 
 
