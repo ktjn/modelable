@@ -438,7 +438,31 @@ def _emit_projection(
         },
         legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
         using_by_field=_plan_using_by_field(plan),
+        # A mapping's resolved per-field `as`, which this path never consulted:
+        # the model path has passed it since T07a, so a projection honoured the
+        # declaration's `@wire(json.fieldCase: ...)` but ignored the equivalent
+        # mapping (C28).
+        mapped_names=_mapped_property_names(mdl, domain, projection_name, version.version),
     )
+
+
+def _mapped_property_names(
+    mdl: MdlFile,
+    domain: DomainDef,
+    declaration: str,
+    version: int,
+) -> dict[str, str]:
+    """A declaration's explicitly mapped property names for the `json` target.
+
+    The built-in default name every resolution carries is excluded, so a
+    declaration without a mapping renames nothing.
+    """
+    resolved = explain_target_mapping(mdl, domain.name, declaration, version, "json")
+    return {
+        name: options["name"]
+        for name, (options, origin) in resolved.items()
+        if options.get("name") is not None and origin.get("name") != "built-in"
+    }
 
 
 def _plan_using_by_field(plan: PlanDocument) -> dict[str, str]:

@@ -1449,8 +1449,19 @@ def _emit_projection(
             using=projection_json_options.get(field.name, ({}, {}))[0].get("using"),
         )
         merged_json_wire = _merge_declaration_wire(version.wire_targets(), wire)
-        json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire)
-        if storage_gated and json_name_attrs and getattr(merged_json_wire.get("json"), "field_case", None) is None:
+        # A mapping's resolved per-field `as`, which this path never consulted:
+        # the model path has passed it since T11a, so a projection honoured the
+        # declaration's `@wire(json.fieldCase: ...)` but ignored the equivalent
+        # mapping -- the asymmetry C21 closed for inherited options (C28).
+        mapped_name = projection_json_options.get(field.name, ({}, {}))[0].get("name")
+        json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire, mapped_name=mapped_name)
+        explicit_name = mapped_name is not None and mapped_name != field.name
+        if (
+            storage_gated
+            and json_name_attrs
+            and not explicit_name
+            and getattr(merged_json_wire.get("json"), "field_case", None) is None
+        ):
             default_cased_fields.append(field.name)
         serde_attrs = [
             *json_name_attrs,
