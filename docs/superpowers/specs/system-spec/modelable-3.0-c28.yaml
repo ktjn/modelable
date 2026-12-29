@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=./schema.json
+# A projection honours its mapping's resolved property name (C28).
+# Bound to the requester-approved D1/D7 direction. Targets `next`.
+#
+# A mapping's per-field `as` renames a field for one target. On a model,
+# rust and typescript honour it and agree with the equivalent
+# `@wire(json.fieldCase: ...)` annotation. On a projection, both honour
+# the annotation and ignore the mapping: their projection paths derive
+# the wire name from the declaration's own annotations and never consult
+# the resolved options -- the same asymmetry C21 closed for inherited
+# options and C24 for the plan emitters.
+#
+# Measured, not assumed: `convert_wire` refuses to move a projection's
+# `fieldCase`, naming `typescript` and `rust` content differences, so a
+# workspace carrying one cannot migrate at all and M07f would strand it.
+#
+# `csharp` and `json-schema` ignore *both* forms on a projection. They
+# are therefore consistent with the annotation's own behaviour and the
+# gate does not name them; widening that is a separate question from this
+# retirement, which only needs the mapped form to reach wherever the
+# annotation already reached.
+#
+# One diagnostic needed the same treatment. EMIT007 warns that a
+# storage-bound Rust projection's wire names default to their declared
+# casing, and its condition counted only an explicit `fieldCase`
+# annotation as an override -- so a correctly mapped projection kept the
+# warning, and its advice named an annotation M07f rejects.
+system: {id: modelable-3.0-c28-slice, version: "0.1", status: draft}
+capabilities:
+  - id: projection-property-name-resolution
+    version: "0.1"
+    status: specified
+    description: >-
+      A projection's rust and typescript artifacts render a field's
+      property name from the resolved mapping, preferring it over the
+      declaration-level case convention.
+    preconditions:
+      - a projection whose mapping declares an explicit per-field `as` for the json target
+    postconditions:
+      - The declared camelCase name is no longer the wire name.
+      - The mapped projection matches the equivalently annotated one.
+      - "`convert_wire` moves a projection's `fieldCase` without a content difference."
+    invariants:
+      - A projection without a mapping renders exactly what it did before.
+      - The built-in default name every resolution carries is never treated as a rename.
+    failure_modes: [ConvertWireError]
+components:
+  - id: projection-property-name-unit
+    version: "0.1"
+    status: specified
+    description: Closes the projection/model asymmetry for the resolved property name.
+    provides: [projection-property-name-resolution]
+    source_paths:
+      - cli/src/modelable/emitters/rust.py
+      - cli/src/modelable/emitters/typescript.py
+      - cli/src/modelable/emitters/typescript_plan.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_projection_property_names.py
+      - cli/tests/test_emit_rust.py
+    formal_assessment:
+      applies: false
+      rationale: "One resolved-name argument in each of two projection paths, both already resolving the same mapping for other options; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C28-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-property-name-resolution
+    category: functional
+    criteria:
+      - "For rust and typescript, a projection whose mapping declares a per-field `as` no longer renders the declared camelCase name on the wire, and did render it without the mapping -- shown per target."
+      - "For each of those targets, a mapped projection matches the equivalently annotated projection, modulo the echoed wire metadata and the embedded schema signature."
+      - "A projection without a mapping renders identical output across repeated loads, still carrying the declared name."
+      - "`convert_wire` moves a projection's declaration-level `fieldCase` into explicit per-field `as` entries and verifies every contract target, which it previously refused with typescript and rust differences."
+  - id: MOD-30-C28-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: projection-property-name-resolution
+    category: contract
+    criteria:
+      - "Rust expresses the wire name through `serde(rename)`, so a snake_case mapped name removes the attribute rather than adding one: the resolved name is compared against the Rust identifier, never assumed to need a rename."
+      - "EMIT007 treats an explicit mapped name as an override, so a correctly mapped storage-bound projection no longer carries the warning."
+      - "`csharp` and `json-schema` are deliberately unchanged: they ignore the annotation on a projection too, so the mapped form reaches exactly where the annotation reached and no further."
+  - id: MOD-30-C28-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c28-slice
+    category: functional
+    criteria:
+      - "The slice exists because the retirement needs it: the blocked conversion was measured from `convert_wire`'s own refusal, not inferred from reading the emitters."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c28-mapped-name-reaching-fewer-targets-than-the-annotation
+    target: projection-property-name-resolution
+    treatment: mitigation
+    mitigated_by: [MOD-30-C28-01]
+  - id: c28-diagnostic-advising-a-rejected-form
+    target: projection-property-name-resolution
+    treatment: mitigation
+    mitigated_by: [MOD-30-C28-02]
+  - id: c28-verification-category-gap
+    target: modelable-3.0-c28-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C28-03]
+    waives: verification-category
+    expires: verification
+evidence: []

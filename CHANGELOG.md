@@ -58,6 +58,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- A projection's `rust` and `typescript` artifacts now honour a mapping's explicit per-field `as`, which only the model path did. Both honoured the equivalent declaration-level `@wire(json.fieldCase: ...)` annotation, so a projection carrying one could not be converted at all — `modelable migrate` refused it, naming both targets. EMIT007, which warns that a storage-bound Rust projection's wire names default to their declared casing, now treats a mapped name as an override too.
+
 - A `semantic` declaration's representation-free signature no longer changes when its representation merely moves into an equivalent mapping. `compute_semantic_only_signature` stripped wire annotations for a model or projection but not for a semantic declaration, whose canonical rendering includes them, so a semantically inert move looked like a semantic change. The published 2.x signature function is unchanged.
 
 - `openapi` and `event-sink` documents now honour a mapping's resolved representation. `openapi_plan` shares `json_schema_plan`'s field renderer but never passed it the resolved options, and `event_sink` reuses that same renderer for its payloads, so both rendered a mapped field in its default form.

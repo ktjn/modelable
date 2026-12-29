@@ -24,8 +24,14 @@ def emit_typescript_projection_plan(
     wire_by_field: dict[str, object] | None = None,
     legacy_numeric_json: bool = False,
     using_by_field: dict[str, str] | None = None,
+    mapped_names: dict[str, str] | None = None,
 ) -> EmittedArtifact:
-    """Emit a TypeScript projection from plan facts and optional import context."""
+    """Emit a TypeScript projection from plan facts and optional import context.
+
+    A mapping's explicit per-field `as` (`mapped_names`, C28) names the property
+    outright and so wins over a declaration-level `field_case` convention, the
+    precedence the model path already applies.
+    """
     document = validate_plan(plan)
     domain = _string(document, "domain")
     projection = _string(document, "projection")
@@ -46,7 +52,7 @@ def emit_typescript_projection_plan(
             and field_type.get("resolved_underlying_type") is None
         ):
             warnings.append(missing_metadata(f"{domain}.{projection}.{name}"))
-        field_name = apply_case_style(name, field_case) if field_case else name
+        field_name = (mapped_names or {}).get(name) or (apply_case_style(name, field_case) if field_case else name)
         type_name = _type_to_ts(
             field_type,
             (wire_by_field or {}).get(name, field.get("annotations", [])),
