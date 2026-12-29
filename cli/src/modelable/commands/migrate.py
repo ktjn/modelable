@@ -167,7 +167,13 @@ def migrate(
         for wire_entry in result.wire_conversions:
             identity = f"{wire_entry.domain}.{wire_entry.declaration}@{wire_entry.version}"
             subject = "semantic " if wire_entry.scope == "semantic" else ""
-            if wire_entry.ready:
+            if wire_entry.ready and wire_entry.review_artifacts:
+                console.print(f"[yellow]NEEDS REVIEW[/yellow] inline @wire on {subject}{identity}")
+                console.print(wire_entry.diff_text or "", markup=False)
+                console.print("  changes generated output for:")
+                for artifact in wire_entry.review_artifacts:
+                    console.print(f"    {escape(artifact)}")
+            elif wire_entry.ready:
                 console.print(f"[green]READY[/green] inline @wire on {subject}{identity}")
                 console.print(wire_entry.diff_text or "", markup=False)
             else:

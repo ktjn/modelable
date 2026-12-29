@@ -42,7 +42,17 @@ gate instead requires:
 Clause 2 is what verifies the *effective* representation is preserved. A
 declaration whose hint still reaches a target that does not yet consume
 mappings therefore fails clause 2 with that target named, rather than silently
-changing its output. C13's representation fingerprint is deliberately not part
+changing its output.
+
+A remaining *content* difference is reported rather than refused outright
+(M02e): some conversions are correct and still not byte-identical, because a
+projection inherits its source's resolved representation (C21) where the 2.x
+annotation reached only some targets. Such a difference is named per artifact
+and converts only when the caller passes that exact list back as
+`accept_differences`, so nothing is written on the strength of a difference
+nobody reviewed. A structural break -- a changed artifact set or changed
+warnings -- is not a representation difference and no acceptance can authorise
+it. C13's representation fingerprint is deliberately not part
 of the gate: it reads only the mapping system, so it necessarily changes when a
 representation moves out of the legacy hint into a mapping.
 """
@@ -110,6 +120,23 @@ class ConvertWireError(ValueError):
     pass
 
 
+class RepresentationDifferenceError(ConvertWireError):
+    """A conversion changes a verified target's content, and the change needs a
+    decision rather than a fix (M02e, D6).
+
+    Raised instead of a plain refusal when every remaining difference is an
+    artifact's *content*. The caller reviews `artifacts` and passes the exact
+    list back as `accept_differences` to convert; nothing is written on the
+    strength of a difference nobody looked at. A structural break -- a changed
+    artifact set or changed warnings -- is not this, and stays a plain
+    :class:`ConvertWireError` no acceptance can authorise.
+    """
+
+    def __init__(self, message: str, artifacts: Sequence[str]) -> None:
+        super().__init__(message)
+        self.artifacts = tuple(artifacts)
+
+
 @dataclass(frozen=True)
 class ConvertWireResult:
     path: Path
@@ -132,6 +159,13 @@ class ConvertWireResult:
     including hints belonging to other targets, so moving one into a mapping
     removes that key from the document. The difference is confined to exactly
     the hint targets this conversion moved; everything else must still match.
+    """
+    accepted_difference_artifacts: tuple[str, ...] = ()
+    """Artifacts whose content difference was reviewed and explicitly accepted (M02e).
+
+    Empty for a conversion that preserved every verified target's bytes, which
+    is still the normal case. A non-empty list means the caller passed exactly
+    these refs as `accept_differences` after reviewing them.
     """
 
     @property
@@ -490,6 +524,7 @@ def convert_wire(
     *,
     targets: Sequence[str] | None = None,
     split_mappings: bool = False,
+    accept_differences: Sequence[str] | None = None,
 ) -> ConvertWireResult:
     """Convert one declaration's inline json wire hints, verifying `targets`.
 
@@ -612,7 +647,7 @@ def convert_wire(
         # caller's set would leave exactly the output this hint touches
         # unchecked. Verification only ever gets stricter here (M02c).
         targets = (*targets, "sql-clickhouse")
-    signature_only, metadata_only = _assert_equivalent_target_outputs(
+    signature_only, metadata_only, differences = _compare_target_outputs(
         workspace,
         candidate_workspace,
         old_digest=old_digest,
@@ -620,6 +655,7 @@ def convert_wire(
         targets=targets,
         moved_hint_targets=moved_hint_targets,
     )
+    reviewed = _reviewed_differences(f"{domain}.{name}@{version}", differences, accept_differences)
 
     return ConvertWireResult(
         path=path,
@@ -635,6 +671,7 @@ def convert_wire(
         legacy_signature_after=new_digest,
         signature_only_artifacts=tuple(signature_only),
         wire_metadata_only_artifacts=tuple(metadata_only),
+        accepted_difference_artifacts=reviewed,
     )
 
 
@@ -646,8 +683,17 @@ def apply_convert_wire(
     *,
     targets: Sequence[str] | None = None,
     split_mappings: bool = False,
+    accept_differences: Sequence[str] | None = None,
 ) -> ConvertWireResult:
-    result = convert_wire(root, domain, name, version, targets=targets, split_mappings=split_mappings)
+    result = convert_wire(
+        root,
+        domain,
+        name,
+        version,
+        targets=targets,
+        split_mappings=split_mappings,
+        accept_differences=accept_differences,
+    )
     with restore_on_failure(result.changes, result.created):
         for changed, candidate in result.changes.items():
             changed.write_text(candidate, encoding="utf-8", newline="\n")
@@ -795,7 +841,7 @@ def _without_signatures(content: Any, digests: Sequence[tuple[str, str]]) -> Any
     return out
 
 
-def _assert_equivalent_target_outputs(
+def _compare_target_outputs(
     original: Workspace,
     candidate: Workspace,
     *,
@@ -803,14 +849,20 @@ def _assert_equivalent_target_outputs(
     new_digest: str,
     targets: Sequence[str] | None = None,
     moved_hint_targets: Sequence[str] = (),
-) -> tuple[list[str], list[str]]:
-    """Verify clause 2 of the gate.
+) -> tuple[list[str], list[str], list[str]]:
+    """Compare clause 2 of the gate.
 
     Returns the artifacts whose only difference was the embedded legacy
-    signature, and those whose only further difference was a moved hint's
-    echoed `x-modelable-wire` metadata (M02b).
+    signature, those whose only further difference was a moved hint's echoed
+    `x-modelable-wire` metadata (M02b), and those whose content still differs.
+
+    A content difference is returned for the caller to refuse or review (M02e);
+    a structural break -- a changed artifact set or changed warnings -- raises
+    here, because no acceptance decision can make it a representation
+    difference.
     """
-    mismatches: list[str] = []
+    structural: list[str] = []
+    differences: list[str] = []
     signature_only: list[str] = []
     metadata_only: list[str] = []
     selected = dict(TARGET_EMITTERS) if targets is None else {name: TARGET_EMITTERS[name] for name in targets}
@@ -822,7 +874,7 @@ def _assert_equivalent_target_outputs(
         except Exception as exc:
             raise ConvertWireError(f"target '{target_name}' failed to generate: {exc}") from exc
         if original_artifacts.keys() != candidate_artifacts.keys():
-            mismatches.append(f"{target_name}: artifact set changed")
+            structural.append(f"{target_name}: artifact set changed")
             continue
         for ref, original_artifact in original_artifacts.items():
             candidate_artifact = candidate_artifacts[ref]
@@ -833,7 +885,7 @@ def _assert_equivalent_target_outputs(
             # difference (C25).
             ref_digests = _signature_pair_for_ref(original, candidate, ref)
             if original_artifact.warnings != candidate_artifact.warnings:
-                mismatches.append(f"{target_name}:{ref} warnings differ")
+                structural.append(f"{target_name}:{ref} warnings differ")
             if original_artifact.content == candidate_artifact.content:
                 continue
             digests = [(old_digest, new_digest), *([ref_digests] if ref_digests is not None else [])]
@@ -848,12 +900,36 @@ def _assert_equivalent_target_outputs(
             ) == _without_moved_wire_metadata(without_signature[1], moved_hint_targets):
                 metadata_only.append(f"{target_name}:{ref}")
             else:
-                mismatches.append(f"{target_name}:{ref} content differs")
-    if mismatches:
+                differences.append(f"{target_name}:{ref}")
+    if structural:
         raise ConvertWireError(
-            "conversion would change generated output beyond the embedded legacy signature: " + "; ".join(mismatches)
+            "conversion would change generated output beyond the embedded legacy signature: " + "; ".join(structural)
         )
-    return signature_only, metadata_only
+    return signature_only, metadata_only, differences
+
+
+def _reviewed_differences(
+    subject: str,
+    differences: Sequence[str],
+    accept_differences: Sequence[str] | None,
+) -> tuple[str, ...]:
+    """Refuse an unreviewed content difference, or record the reviewed one (M02e).
+
+    Acceptance is per artifact and exact: a decision about one target's output
+    never authorises another's, and an empty or partial list refuses.
+    """
+    if not differences:
+        return ()
+    accepted = tuple(accept_differences or ())
+    outstanding = [artifact for artifact in differences if artifact not in accepted]
+    if outstanding:
+        raise RepresentationDifferenceError(
+            f"{subject}: conversion changes generated output for "
+            + ", ".join(sorted(outstanding))
+            + "; review each difference and accept it explicitly",
+            sorted(differences),
+        )
+    return tuple(sorted(differences))
 
 
 def _build_diff(path: Path, original_text: str, candidate_text: str) -> str:

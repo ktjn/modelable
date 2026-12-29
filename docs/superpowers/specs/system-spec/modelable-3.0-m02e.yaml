@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=./schema.json
+# An intentional representation difference is reviewable, not a refusal
+# (M02e). Bound to the requester's decision of 2026-12-29 on the
+# migration gate, under the approved D6 direction. Targets `next`.
+#
+# M02a's gate requires every verified target's bytes to be identical
+# apart from an embedded legacy signature or the echoed metadata of the
+# moved hint. One real conversion cannot satisfy it, and not because
+# anything is wrong: a source field's `@wire(json: "string")`
+# re-exported by a hand-written projection reaches that projection's
+# artifact only for `typescript` in 2.x, while the equivalent mapping
+# reaches `csharp`, `go`, `json-schema` and `python` too, because a
+# projection inherits its source's resolved representation (C21, D1).
+# The widening is the point -- 2.x was inconsistent across targets --
+# but it is not byte-identical, so the gate refused it and
+# `migrate --apply` blocked the whole batch. Measured on `next` before
+# this slice, identically with and without M07f's rejection: a
+# pre-existing conversion gap, which M07f would have turned from a
+# warning into an unmigratable workspace.
+#
+# The requester chose the reviewable third state over refusing or
+# holding M07f. It implements the roadmap's own stance on consumer
+# migration: record each intentional difference, reviewer and decision
+# against the exact comparison; no blanket bypass.
+system: {id: modelable-3.0-m02e-slice, version: "0.1", status: draft}
+capabilities:
+  - id: reviewable-representation-difference
+    version: "0.1"
+    status: specified
+    description: >-
+      A conversion whose remaining difference is an artifact's content
+      names each differing artifact and converts only against an explicit
+      per-artifact acceptance.
+    preconditions:
+      - a conversion that preserves semantics but changes a verified target's bytes
+    postconditions:
+      - Each differing artifact is named.
+      - The conversion proceeds when exactly those artifacts are accepted.
+      - "`migrate --preview` reports the entry as needing review, with its artifacts."
+    invariants:
+      - An unreviewed difference is never converted.
+      - A structural break is never reviewable.
+    failure_modes: [RepresentationDifferenceError, ConvertWireError, MigrationApplyError]
+components:
+  - id: reviewable-representation-difference-unit
+    version: "0.1"
+    status: specified
+    description: Turns the gate's refusal into a decision the author records.
+    provides: [reviewable-representation-difference]
+    source_paths:
+      - cli/src/modelable/refactor/convert_wire.py
+      - cli/src/modelable/refactor/convert_semantic_wire.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/refactor/apply_migration.py
+      - cli/src/modelable/commands/migrate.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_reviewable_representation_difference.py
+      - cli/tests/test_convert_wire.py
+      - cli/tests/test_convert_semantic_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "One classification returned from an existing comparison plus a decision list threaded through preview and apply; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M02E-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reviewable-representation-difference
+    category: functional
+    criteria:
+      - "A conversion whose remaining difference is an artifact's content raises `RepresentationDifferenceError`, naming every differing artifact as `target:ref`."
+      - "The same conversion succeeds when exactly those artifacts are passed as `accept_differences`, and records them on the result."
+      - "A partial or mismatched acceptance list still refuses: a decision about one target's output never authorises another's."
+      - "Both the declaration and semantic converters behave identically, because the comparison and the decision are shared."
+  - id: MOD-30-M02E-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reviewable-representation-difference
+    category: contract
+    criteria:
+      - "`migrate --preview` reports such an entry as needing review rather than ready or blocked, listing each differing artifact, and prints the acceptance argument for it."
+      - "The acceptance key covers the reviewed artifact list as well as the diff and the signature pair, so a decision recorded against one difference set stops matching another."
+      - "`--apply` writes a reviewed entry only against that key, and writes nothing without it; the whole batch stays all-or-nothing."
+  - id: MOD-30-M02E-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reviewable-representation-difference
+    category: semantic
+    criteria:
+      - "A changed artifact set or a changed warning is not a representation difference: it raises a plain `ConvertWireError` that no acceptance can authorise."
+      - "The semantic-only signature check (clause 1) is unchanged -- a conversion that is not semantically inert is still refused outright, never offered for review."
+      - "A conversion that preserves every verified target's bytes records no accepted artifacts, so the common case is indistinguishable from before."
+  - id: MOD-30-M02E-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02e-slice
+    category: functional
+    criteria:
+      - "The blocked conversion is reproduced end to end: a 2.x workspace using all three `@wire` scopes previews 3 ready, 0 blocked and applies clean, where the inherited-hint entry previously blocked the batch."
+      - "The widened target set is measured from the conversion's own report, not inferred from reading the emitters."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02e-gate-weakened-into-a-blanket-bypass
+    target: reviewable-representation-difference
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02E-01, MOD-30-M02E-02, MOD-30-M02E-03]
+  - id: m02e-structural-break-mistaken-for-a-representation-difference
+    target: reviewable-representation-difference
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02E-03]
+  - id: m02e-verification-category-gap
+    target: modelable-3.0-m02e-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02E-04]
+    waives: verification-category
+    expires: verification
+evidence: []

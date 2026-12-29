@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +45,8 @@ from modelable.refactor.convert_semantic_wire import (
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
+    ConvertWireResult,
+    RepresentationDifferenceError,
     convert_wire,
     discover_wire_annotations,
 )
@@ -97,6 +100,14 @@ class WireConversionPreview:
     recorded acceptance stops matching.
     """
 
+    review_artifacts: tuple[str, ...] = ()
+    """Artifacts whose content this conversion changes, each needing a decision (M02e).
+
+    Empty for a conversion that preserves every verified target's bytes. A
+    non-empty list means the entry is appliable but only against an acceptance
+    key covering exactly these refs, so no difference is written on the strength
+    of nobody having looked at it.
+    """
     scope: str = "declaration"
     """Which converter this entry belongs to (M02d).
 
@@ -162,6 +173,59 @@ def _configured_overlay_targets(config: ModelableConfig) -> list[str]:
     return sorted(targets)
 
 
+def _wire_preview(
+    workspace_root: Path,
+    domain: str,
+    declaration: str,
+    version: int,
+    *,
+    convert: Callable[..., ConvertWireResult],
+    scope: str,
+) -> WireConversionPreview:
+    """Preview one wire conversion, reviewing a content difference rather than
+    reporting it as blocked (M02e).
+
+    A difference is re-converted with that exact artifact list accepted, so the
+    preview shows the same diff the apply will write, and the acceptance key
+    covers the artifacts as well as the diff and the signature pair: a decision
+    recorded against one difference set stops matching another.
+    """
+    accepted: tuple[str, ...] = ()
+    try:
+        result = convert(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
+    except RepresentationDifferenceError as exc:
+        accepted = exc.artifacts
+        try:
+            result = convert(
+                workspace_root,
+                domain,
+                declaration,
+                version,
+                targets=WIRE_CONTRACT_TARGETS,
+                accept_differences=accepted,
+            )
+        except ConvertWireError as inner:
+            return WireConversionPreview(domain, declaration, version, None, str(inner), scope=scope)
+    except ConvertWireError as exc:
+        return WireConversionPreview(domain, declaration, version, None, str(exc), scope=scope)
+    return WireConversionPreview(
+        domain,
+        declaration,
+        version,
+        result.diff_text,
+        None,
+        acceptance_key=acceptance_key(
+            f"{domain}.{declaration}@{version}",
+            result.diff_text,
+            result.legacy_signature_before,
+            result.legacy_signature_after,
+            *accepted,
+        ),
+        review_artifacts=accepted,
+        scope=scope,
+    )
+
+
 def preview_migration(workspace_root: Path) -> MigrationPreview:
     """Discover and preview every eligible projection-source-block and
     overlay conversion in the workspace at `workspace_root`. Writes
@@ -193,48 +257,13 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
 
     wire_previews: list[WireConversionPreview] = []
     for domain, declaration, version in discover_wire_annotations(sources_by_path):
-        try:
-            wire_result = convert_wire(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
-            wire_previews.append(
-                WireConversionPreview(
-                    domain,
-                    declaration,
-                    version,
-                    wire_result.diff_text,
-                    None,
-                    acceptance_key=acceptance_key(
-                        f"{domain}.{declaration}@{version}",
-                        wire_result.diff_text,
-                        wire_result.legacy_signature_before,
-                        wire_result.legacy_signature_after,
-                    ),
-                )
-            )
-        except ConvertWireError as exc:
-            wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
+        wire_previews.append(
+            _wire_preview(workspace_root, domain, declaration, version, convert=convert_wire, scope="declaration")
+        )
     for domain, declaration, version in discover_semantic_wire_annotations(sources_by_path):
-        try:
-            semantic_result = convert_semantic_wire(
-                workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS
-            )
-            wire_previews.append(
-                WireConversionPreview(
-                    domain,
-                    declaration,
-                    version,
-                    semantic_result.diff_text,
-                    None,
-                    acceptance_key=acceptance_key(
-                        f"{domain}.{declaration}@{version}",
-                        semantic_result.diff_text,
-                        semantic_result.legacy_signature_before,
-                        semantic_result.legacy_signature_after,
-                    ),
-                    scope="semantic",
-                )
-            )
-        except ConvertWireError as exc:
-            wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc), scope="semantic"))
+        wire_previews.append(
+            _wire_preview(workspace_root, domain, declaration, version, convert=convert_semantic_wire, scope="semantic")
+        )
 
     generate_previews: list[GenerateConversionPreview] = []
     generate_sites = discover_generate_blocks(sources_by_path)
