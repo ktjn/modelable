@@ -916,6 +916,67 @@ def _validate_semantic_json_wire(
         )
 
 
+_SEMANTIC_RUST_TYPE_KINDS = frozenset({"int", "date", "time", "timestamp", "duration"})
+
+
+def _validate_semantic_mapping(
+    mdl: MdlFile,
+    domain: DomainDef,
+    decl: SemanticTypeDecl,
+    diagnostics: list[Diagnostic],
+    path: str | Path | None,
+) -> None:
+    """Apply the annotation's own rules to a mapping's declaration-scope
+    options (C27), reported where the author can see them rather than at
+    emission. A mapping must not be a way around a rule the annotation obeys.
+    """
+    from modelable.registry.mapping_resolver import (
+        MappingOptionConflictError,
+        MappingSelectionError,
+        resolve_declaration_representation,
+    )
+
+    label = f"{domain.name}: semantic type '{decl.name}'"
+    try:
+        rust_options = resolve_declaration_representation(mdl, domain.name, decl.name, decl.version, "rust")
+        json_options = resolve_declaration_representation(mdl, domain.name, decl.name, decl.version, "json")
+    except (LookupError, MappingSelectionError, MappingOptionConflictError) as exc:
+        diagnostics.append(_diag("SEM", f"{label} has an unresolvable mapping: {exc}", path))
+        return
+
+    mapped_type = rust_options.get("type")
+    if mapped_type is not None:
+        if not (isinstance(decl.underlying, PrimitiveType) and decl.underlying.kind in _SEMANTIC_RUST_TYPE_KINDS):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"{label} only supports a mapped rust type on unsized int and temporal underlying types",
+                    path,
+                )
+            )
+        elif not _is_safe_rust_wire_type(mapped_type):
+            diagnostics.append(_diag("SEM", f"{label} has unsafe or invalid mapped rust type {mapped_type!r}", path))
+    if rust_options.get("using") is not None:
+        diagnostics.append(_diag("SEM", f"{label} supports only `type` in a rust mapping", path))
+
+    mapped_using = json_options.get("using")
+    if mapped_using is not None:
+        if mapped_using != "number":
+            diagnostics.append(_diag("SEM", f"{label} only supports `using number` in a json mapping", path))
+        elif not (isinstance(decl.underlying, PrimitiveType) and decl.underlying.kind in _JSON_ENCODABLE_INT_KINDS):
+            diagnostics.append(
+                _diag(
+                    "SEM",
+                    f"{label} only supports `using number` directly on an int, i64, u64, i128, or u128 "
+                    "underlying type (an alias of another semantic type inherits the representation "
+                    "from the type it aliases)",
+                    path,
+                )
+            )
+    if json_options.get("type") is not None:
+        diagnostics.append(_diag("SEM", f"{label} supports only `using` in a json mapping", path))
+
+
 def _validate_semantic_types(
     domain: DomainDef,
     mdl: MdlFile,
@@ -973,6 +1034,7 @@ def _validate_semantic_types(
             )
 
         _validate_semantic_wire(domain.name, decl, diagnostics, path)
+        _validate_semantic_mapping(mdl, domain, decl, diagnostics, path)
 
         # Member-identity checks specific to enum-backed declarations (E1):
         # reuse the anonymous-enum member rules on the declared member set.

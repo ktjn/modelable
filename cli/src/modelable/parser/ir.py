@@ -828,6 +828,11 @@ class MappingTargetBlock(BaseModel):
     # Whole-declaration rename for this target (e.g. a SQL table name), distinct
     # from a per-field rename in `fields`.
     as_name: str | None = None
+    # Whole-declaration physical type and representation (C27), the counterpart
+    # of `as_name`: a `semantic` declaration has no fields of its own, so its
+    # Rust type and JSON encoding attach to the target block itself.
+    physical_type: str | None = None
+    using: str | None = None
     fields: list[MappingFieldOption] = Field(default_factory=list)
 
 

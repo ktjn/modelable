@@ -377,7 +377,14 @@ def _emit_rust_single_crate(
             allocated_id = (registry_ids or {}).get(qualified_name) if decl.registry else None
             allocation = (enum_numbers or {}).get(qualified_name)
             artifacts.append(
-                _emit_semantic_type(domain, decl, out_dir, allocated_id=allocated_id, enum_allocation=allocation)
+                _emit_semantic_type(
+                    domain,
+                    decl,
+                    out_dir,
+                    allocated_id=allocated_id,
+                    enum_allocation=allocation,
+                    mapped=_semantic_representation(workspace.mdl, domain.name, decl),
+                )
             )
         for projection in latest_enum_projection_declarations(domain):
             resolved = resolve_named_declaration(
@@ -472,6 +479,7 @@ def _emit_rust_packages(
                     current_pkg=pkg.name,
                     package_for_domain=package_for_domain,
                     enum_allocation=allocation,
+                    mapped=_semantic_representation(mdl, domain.name, decl),
                 )
                 artifacts.append(artifact)
                 modules.append(artifact.path.stem)
@@ -969,6 +977,21 @@ def _semantic_temporal_serde_attr(underlying: FieldType) -> str | None:
     return None
 
 
+def _semantic_representation(mdl: MdlFile, domain_name: str, decl: SemanticTypeDecl) -> dict[str, dict[str, str]]:
+    """A semantic declaration's mapped `type`/`using` per target (C27).
+
+    The destination of `@wire(rust.type: ...)` and `@wire(json: "number")` on a
+    `semantic` declaration, which have no per-field form to resolve: the options
+    attach to the mapping's target block itself.
+    """
+    from modelable.registry.mapping_resolver import resolve_declaration_representation
+
+    return {
+        target: resolve_declaration_representation(mdl, domain_name, decl.name, decl.version, target)
+        for target in ("rust", "json")
+    }
+
+
 def _emit_semantic_type(
     domain: DomainDef,
     decl: SemanticTypeDecl,
@@ -979,6 +1002,7 @@ def _emit_semantic_type(
     current_pkg: str | None = None,
     package_for_domain: dict[str, str] | None = None,
     enum_allocation: EnumNumberAllocation | None = None,
+    mapped: dict[str, dict[str, str]] | None = None,
 ) -> EmittedArtifact:
     artifact_id = f"{domain.name}.{decl.name}"
     struct_name = decl.name
@@ -992,7 +1016,10 @@ def _emit_semantic_type(
             enum_allocation=enum_allocation,
         )
     rust_hint = decl.wire_targets().get("rust")
-    rust_type_override = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
+    legacy_rust_type = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
+    # A mapping wins over the legacy hint, the precedence every other
+    # representation option already applies (C17/C18).
+    rust_type_override = (mapped or {}).get("rust", {}).get("type") or legacy_rust_type
     if rust_type_override is not None:
         from modelable.validation.semantic import is_safe_rust_wire_type
 
@@ -1012,7 +1039,8 @@ def _emit_semantic_type(
     needs_serde_json = rust_type == "serde_json::Value"
     field_attr = None if rust_type_override is not None else _semantic_temporal_serde_attr(decl.underlying)
     json_hint = decl.wire_targets().get("json")
-    json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    legacy_json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    json_encoding = (mapped or {}).get("json", {}).get("using") or legacy_json_encoding
     needs_json_str = (
         field_attr is None
         and rust_type_override is None

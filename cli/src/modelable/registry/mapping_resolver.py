@@ -29,6 +29,7 @@ from modelable.parser.ir import (
     PrimitiveType,
     ProjectionField,
     ProjectionVersion,
+    SemanticTypeDecl,
     VersionExact,
     VersionMin,
     VersionPinned,
@@ -66,7 +67,7 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
                 continue
             target_domain, target_name = _qualify(domain.name, mapping.for_declaration)
             candidates = _iter_candidates_for_name(
-                mdl, target_domain, target_name, allowed_kinds=frozenset({"model", "projection"})
+                mdl, target_domain, target_name, allowed_kinds=frozenset({"model", "projection", "semantic_type"})
             )
             if not candidates:
                 diagnostics.append(
@@ -74,7 +75,8 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
                         code="MAP-001",
                         message=(
                             f"mapping {mapping.name!r} targets unknown declaration "
-                            f"{target_domain}.{target_name}: no model or projection with that name exists"
+                            f"{target_domain}.{target_name}: no model, projection or semantic type "
+                            "with that name exists"
                         ),
                         severity="error",
                         path=path,
@@ -103,6 +105,9 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
                 continue
 
             for candidate in matching:
+                if isinstance(candidate.declaration, SemanticTypeDecl):
+                    diagnostics.extend(_semantic_target_diagnostics(mapping, candidate, path))
+                    continue
                 fields = _declaration_fields(candidate.declaration)
                 for target_block in mapping.targets:
                     for field_option in target_block.fields:
@@ -123,6 +128,61 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
             by_target.setdefault((target_domain, target_name), []).append((domain.name, mapping))
 
     diagnostics.extend(_reject_conflicting_overlaps(by_target, path))
+    return diagnostics
+
+
+_SEMANTIC_MAPPING_TARGETS = frozenset({"rust", "json"})
+"""Targets a `semantic` declaration's mapping may carry (C27).
+
+The same two the annotation accepts: `rust` for the native type inside the
+generated newtype, `json` for the encoding every field using the type picks up.
+Any other target block would be silently ignored, which is the construct-without-
+behavior the truthful-capabilities gate forbids.
+"""
+
+
+def _semantic_target_diagnostics(
+    mapping: MappingDecl,
+    candidate: _DeclarationCandidate,
+    path: str,
+) -> list[Diagnostic]:
+    """A `semantic` declaration has no fields, so only the declaration-scope
+    `type`/`using` options mean anything on one (C27)."""
+    subject = f"{candidate.domain_name}.{candidate.name}@{candidate.version_number}"
+    diagnostics: list[Diagnostic] = []
+    for target_block in mapping.targets:
+        if target_block.target not in _SEMANTIC_MAPPING_TARGETS:
+            diagnostics.append(
+                Diagnostic(
+                    code="MAP-006",
+                    message=(
+                        f"mapping {mapping.name!r} declares target {target_block.target!r} for semantic type "
+                        f"{subject}; only {', '.join(sorted(_SEMANTIC_MAPPING_TARGETS))} are supported there"
+                    ),
+                    severity="error",
+                    path=path,
+                )
+            )
+            continue
+        unsupported = [
+            label
+            for label, value in (("naming", target_block.naming), ("as", target_block.as_name))
+            if value is not None
+        ]
+        if target_block.fields:
+            unsupported.append("field options")
+        for label in unsupported:
+            diagnostics.append(
+                Diagnostic(
+                    code="MAP-006",
+                    message=(
+                        f"mapping {mapping.name!r} target {target_block.target!r} declares {label} for semantic type "
+                        f"{subject}, which has no fields of its own"
+                    ),
+                    severity="error",
+                    path=path,
+                )
+            )
     return diagnostics
 
 
@@ -455,6 +515,49 @@ def resolve_target_declaration_name(
         if target_block.target == target:
             return target_block.as_name
     return None
+
+
+def resolve_declaration_representation(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> dict[str, str]:
+    """Resolve a declaration's own `type`/`using` for one target (C27, D7).
+
+    The whole-declaration counterpart of
+    :func:`resolve_target_declaration_name`, for a declaration whose
+    representation is not per-field: a `semantic` declaration has no fields of
+    its own, so its Rust type and JSON encoding attach to the target block.
+    Returns an empty mapping when no selected mapping declares either.
+    """
+    domain = next((item for item in mdl.domains if item.name == domain_name), None)
+    if domain is None:
+        raise LookupError(f"unknown domain {domain_name!r}")
+    candidates = [
+        candidate
+        for candidate in _iter_candidates_for_name(
+            mdl, domain_name, decl_name, allowed_kinds=frozenset({"model", "projection", "semantic_type"})
+        )
+        if candidate.version_number == version
+    ]
+    if not candidates:
+        raise LookupError(f"unresolved declaration {domain_name}.{decl_name}@{version}")
+    selected = select_named_mapping(domain, candidates[0], target, requested=mapping_selection)
+    if selected is None:
+        return {}
+    resolved: dict[str, str] = {}
+    for target_block in selected.targets:
+        if target_block.target != target:
+            continue
+        if target_block.physical_type is not None:
+            resolved["type"] = target_block.physical_type
+        if target_block.using is not None:
+            resolved["using"] = target_block.using
+    return resolved
 
 
 def explain_target_mapping(
