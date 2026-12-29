@@ -14,6 +14,7 @@ the mapping on its own.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.refactor._target_emitters import TARGET_EMITTERS
@@ -61,7 +62,7 @@ def _artifact(root: Path, source: str, target: str, ref: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "orders.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     artifacts = TARGET_EMITTERS[target](workspace, Path("preview"))  # type: ignore[operator]
     return repr(next(item.content for item in artifacts if item.ref == ref))
 

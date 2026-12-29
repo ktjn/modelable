@@ -20,6 +20,7 @@ dialects, which would have left exactly the output this hint touches unchecked.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.sql import emit_sql
@@ -143,7 +144,7 @@ def test_a_declaration_with_no_clickhouse_hint_is_unaffected(tmp_path: Path) -> 
 
 def _ddl(root: Path) -> str:
     workspace = load_workspace(root)
-    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     return "\n".join(
         artifact.content
         for artifact in emit_sql(workspace, Path("preview"), "clickhouse")

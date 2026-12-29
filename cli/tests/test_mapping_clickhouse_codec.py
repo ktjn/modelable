@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
@@ -92,7 +93,7 @@ def _row(root: Path, source: str) -> str:
     (root / "model.mdl").write_text(source, encoding="utf-8")
     (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     artifact = next(a for a in emit_rust(workspace, root / "out") if a.ref == "telemetry.SpanRow@1")
     assert isinstance(artifact.content, str)
     return artifact.content

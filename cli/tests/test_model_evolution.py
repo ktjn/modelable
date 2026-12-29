@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compat.checker import analyze_impact, check_model_version_compatibility
 from modelable.compat.diff import compare_model_versions
@@ -477,7 +478,7 @@ domain orders {
 """
     workspace = _workspace(source)
 
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
     expanded = next(v for v in workspace.mdl.domains[0].models["Order"] if v.version == 2)
     assert len(expanded.annotations) == 1
     assert expanded.annotations[0].targets["json"].field_case == "snake_case"
@@ -507,7 +508,7 @@ domain orders {
 """
     workspace = _workspace(source)
 
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
     expanded = next(v for v in workspace.mdl.domains[0].models["Order"] if v.version == 2)
     assert len(expanded.annotations) == 1
     assert expanded.annotations[0].targets["json"].field_case == "camelCase"
@@ -607,7 +608,7 @@ domain orders {{
 
 def _model_versions(source: str):
     workspace = _workspace(source)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     versions = workspace.mdl.domains[0].models["Order"]
     return next(v for v in versions if v.version == 1), next(v for v in versions if v.version == 2)
 
@@ -976,7 +977,7 @@ _PROJECTION_NAMES = (
 def _d6_workspace(evolved: bool):
     text = _customer_block(evolved) + _PROJECTIONS_BLOCK
     workspace = _workspace(text)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     return workspace.mdl
 
 

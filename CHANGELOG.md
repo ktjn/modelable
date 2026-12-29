@@ -44,6 +44,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- **The inline `@wire(...)` annotation is removed.** A workspace that declares one is now rejected with the annotation's own source location and guidance naming the `mapping` declaration that replaces it, at every scope it attaches to: a field, a model or projection declaration, and a `semantic` declaration. The grammar still parses the form, so `modelable migrate --preview`/`--apply` read and convert a workspace the compiler rejects — run those first, then upgrade. `reserved protobuf {}` and the `json` value-type spelling still warn, each because its own conversion is incomplete.
+
 - A mapping's `using` option now accepts a plain `int` field, matching the kinds `@wire(json: "string")` has always accepted. json-schema, typescript, csharp, python and go produce the same output from the mapping as from the annotation; `rust` honours neither form on a plain `int`, which is recorded rather than changed here. The vocabulary and the emitter paths widened in one change deliberately — accepting a representation no target honours would be silent loss.
 
 - `modelable migrate` now converts clickhouse `@wire` hints, judging each encoding by what it actually affects: `uuid` becomes a `rust` block's clickhouse-rs codec selection (the ClickHouse column type for a uuid field is already `UUID`, so the codec is the hint's only real effect), and `u8` becomes a `sql-clickhouse` block's `UInt8` physical type (rust never reads it). `string` is still refused, now naming the missing `clickhouse_string` codec value. A conversion that moves a clickhouse hint also verifies `sql-clickhouse` output even when the caller's target set omits it, since that is the output such a hint can change.

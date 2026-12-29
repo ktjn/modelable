@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from helpers import legacy_intake_errors
+
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
 
 
@@ -25,7 +27,7 @@ def test_deferred_syntax_produces_workspace_warning_not_error():
 
     workspace = load_workspace_from_sources([source])
 
-    assert workspace.errors == []
+    assert not legacy_intake_errors(workspace)
     assert len(workspace.warnings) == 1
     assert workspace.warnings[0].code == "DEFERRED"
     assert workspace.warnings[0].severity == "warning"
@@ -52,7 +54,7 @@ def test_no_deferred_syntax_produces_no_workspace_warnings():
     assert workspace.sources[0].warnings == []
 
 
-def test_inline_wire_annotation_produces_migration_warning_with_location():
+def test_inline_wire_annotation_is_rejected_with_location():
     source = WorkspaceDocumentSource(
         path=Path("orders.mdl"),
         uri="file:///orders.mdl",
@@ -70,13 +72,14 @@ def test_inline_wire_annotation_produces_migration_warning_with_location():
 
     workspace = load_workspace_from_sources([source])
 
-    assert workspace.errors == []
-    migrate_warnings = [w for w in workspace.warnings if w.code == "MIGRATE"]
-    assert len(migrate_warnings) == 1
-    assert migrate_warnings[0].severity == "warning"
-    assert "@wire" in migrate_warnings[0].message
-    assert "3.0" in migrate_warnings[0].message
-    assert migrate_warnings[0].line is not None
+    rejections = [e for e in workspace.errors if e.code == "MIGRATE"]
+    assert len(rejections) == 1
+    assert rejections[0].severity == "error"
+    assert "@wire" in rejections[0].message
+    assert "mapping" in rejections[0].message
+    assert "modelable migrate" in rejections[0].message
+    assert rejections[0].line is not None
+    assert not [w for w in workspace.warnings if w.code == "MIGRATE"]
 
 
 def test_generate_block_is_rejected():
@@ -178,10 +181,9 @@ def test_migration_warning_survives_cached_source_reload():
     text = """
     domain orders {
       owner: "test-team"
-      @wire(json.fieldCase: "snake_case")
       entity Order @ 1 (additive) {
         @key orderId: uuid
-        status: string
+        payload: json
       }
     }
     """

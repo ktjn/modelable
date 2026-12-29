@@ -16,6 +16,7 @@ differences, so a workspace carrying one cannot migrate at all.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.refactor._target_emitters import TARGET_EMITTERS
@@ -76,7 +77,7 @@ def _artifact(root: Path, source: str, target: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     artifacts = TARGET_EMITTERS[target](workspace, Path("preview"))  # type: ignore[operator]
     return "".join(str(item.content) for item in artifacts if item.ref == "tracing.SpanRow@1")
 

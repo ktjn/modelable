@@ -315,7 +315,7 @@ Emitter diagnostics are warnings unless the artifact cannot be generated correct
 | `EMIT004` | Generated artifact failed validation |
 | `EMIT005` | Deferred or unavailable target requested |
 | `EMIT006` | Rust enum member collision: distinct canonical members generate the same identifier |
-| `EMIT007` | Storage-bound Rust projection has no explicit `@wire(json.fieldCase: ...)` override, so the wire name may not match the physical column casing |
+| `EMIT007` | Storage-bound Rust projection has no explicit property-name override (a `mapping`'s `json` block), so the wire name may not match the physical column casing |
 | `EMIT008` | Target does not represent value constraints: the declaration compiles but its `constraint { ... }` metadata is dropped from this target's output |
 
 ## 12. Open Decisions

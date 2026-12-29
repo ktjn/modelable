@@ -38,10 +38,11 @@ def storage_bound_field_case_default(target: str, owner: str, fields: list[str])
     return emit_warning(
         "EMIT007",
         f"{target} struct '{owner}' is bound to a storage adapter but has no explicit "
-        f"@wire(json.fieldCase: ...) override: field(s) {quoted} default to their declared "
+        f"property-name override: field(s) {quoted} default to their declared "
         "IDL casing on the wire, which will not match a differently-cased physical column "
-        'name; add @wire(json.fieldCase: "snake_case") to the projection (or source model) '
-        "if the physical schema uses snake_case columns",
+        "name; declare a `mapping` for the projection (or source model) with a `json` block "
+        'naming each field, e.g. `json { spanId as "span_id" }`, if the physical schema uses '
+        "snake_case columns",
     )
 
 

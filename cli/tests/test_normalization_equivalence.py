@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compat.diff import compare_model_versions, is_field_change_breaking
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace_from_sources
@@ -137,7 +138,7 @@ def test_double_load_produces_identical_normalized_ir_and_signatures():
     first = load_normalized(BILLING_MDL, CUSTOMER_MDL)
     second = load_normalized(BILLING_MDL, CUSTOMER_MDL)
 
-    assert not first.errors
+    assert not legacy_intake_errors(first)
     assert_normalized_ir_equal(first, second)
     assert collect_version_signatures(first) == collect_version_signatures(second)
 
@@ -146,7 +147,7 @@ def test_signatures_are_stable_across_source_order():
     forward = load_normalized(BILLING_MDL, CUSTOMER_MDL)
     backward = load_normalized(CUSTOMER_MDL, BILLING_MDL)
 
-    assert not backward.errors
+    assert not legacy_intake_errors(backward)
     # Domain order follows source order, but per-version canonical signatures
     # must not depend on it.
     assert collect_version_signatures(forward).keys() == collect_version_signatures(backward).keys()
