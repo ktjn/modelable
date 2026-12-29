@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=./schema.json
+# The clickhouse string codec applies to a map of JSON values (C29).
+# Bound to the requester-approved D1/D7 direction. Targets `next`.
+#
+# Found by running the migration against the Observable consumer
+# workspace, which stores OpenTelemetry attributes as `map<string, json>`
+# ClickHouse columns under `@wire(clickhouse: "string")`.
+#
+# The Rust emitter renders such a field as `String` with a
+# `serde_json::to_string` conversion -- for a primitive `json` field and
+# for a `map<string, json>` alike, since both are a JSON document on the
+# wire. The mapping resolver's value family recognised only the
+# primitive, so `using clickhouse_string` on a map field was rejected
+# (MAP-002) and M02c's conversion table dropped the codec half, emitting
+# the `sql-clickhouse` column entry alone on the premise that "rust
+# ignores the encoding for any other field type".
+#
+# That premise is false for a map of JSON values. The conversion changed
+# three of Observable's storage-bound projections from `String` to
+# `HashMap<String, serde_json::Value>` -- a struct bound to a ClickHouse
+# `String` column. M02e's review state surfaced it rather than applying
+# it, which is how it was caught; the fix makes the destination exist so
+# nothing needs reviewing.
+system: {id: modelable-3.0-c29-slice, version: "0.1", status: draft}
+capabilities:
+  - id: document-family-map-values
+    version: "0.1"
+    status: specified
+    description: >-
+      A field whose value family is a JSON document includes a map of JSON
+      values, so a mapping may select the clickhouse string codec for it
+      and the conversion keeps both halves of the legacy hint.
+    preconditions:
+      - a storage-bound projection re-exporting a `map<string, json>` column
+    postconditions:
+      - "`using clickhouse_string` is accepted for such a field."
+      - Generated Rust matches the legacy annotation's, including the `From` impl.
+      - The conversion emits both the rust codec entry and the column entry.
+    invariants:
+      - The family follows the emitter's own rule, so a map of non-JSON values still rejects the codec.
+    failure_modes: [MappingRepresentationError]
+components:
+  - id: document-family-map-values-unit
+    version: "0.1"
+    status: specified
+    description: Makes the destination match what the Rust emitter already honours.
+    provides: [document-family-map-values]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_clickhouse_map_codec.py
+    formal_assessment:
+      applies: false
+      rationale: "One value-family branch mirroring an existing emitter condition; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C29-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-family-map-values
+    category: functional
+    criteria:
+      - "A mapping's `rust { <field> using clickhouse_string }` is accepted for a `map<string, json>` field and renders it as `String`."
+      - "Generated Rust matches the equivalent `@wire(clickhouse: \"string\")` annotation's, apart from the embedded schema signature, including the `serde_json::to_string` conversion in the generated `From` impl."
+      - "`modelable migrate` converts such a hint into both a `rust` codec entry and a `sql-clickhouse` column entry, with no artifact needing review."
+      - "A field without the codec is unchanged: it still renders as `HashMap<String, serde_json::Value>`."
+  - id: MOD-30-C29-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-family-map-values
+    category: semantic
+    criteria:
+      - "The family follows the Rust emitter's own rule -- a map *of JSON values*, not every map -- so a `map<string, string>` still rejects the codec, because rust renders it as a HashMap whatever the encoding says."
+      - "Accepting a representation no target honours would be silent loss, which is the same reason C22 widened the emitter paths before the vocabulary."
+  - id: MOD-30-C29-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c29-slice
+    category: functional
+    criteria:
+      - "The defect was found by a real consumer migration, not by inspection: three of Observable's storage-bound projections converted into a struct whose type no longer matched its ClickHouse column."
+      - "A test pins the consumer's shape -- a storage-bound projection re-exporting a `map<string, json>` column under the codec -- for each of the three projections it blocked."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c29-conversion-dropping-an-honoured-representation
+    target: document-family-map-values
+    treatment: mitigation
+    mitigated_by: [MOD-30-C29-01]
+  - id: c29-family-widened-past-what-an-emitter-honours
+    target: document-family-map-values
+    treatment: mitigation
+    mitigated_by: [MOD-30-C29-02]
+  - id: c29-verification-category-gap
+    target: modelable-3.0-c29-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C29-03]
+    waives: verification-category
+    expires: verification
+evidence: []

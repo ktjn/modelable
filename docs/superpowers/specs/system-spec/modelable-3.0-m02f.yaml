@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=./schema.json
+# Every annotated declaration converts, including an unversioned one and
+# an inert hint (M02f). Bound to the requester-approved D2/D6 direction.
+# Targets `next`.
+#
+# Two gaps found by applying the migration to the Observable consumer
+# workspace, both of which left an annotation in place with no diagnostic
+# explaining why -- after the retirement, a workspace that neither
+# compiles nor migrates.
+#
+#   1. A `model_decl`'s version lives in an optional `model_header`, so a
+#      `value NlqTimeRange { ... }` written without one is version 0.
+#      Discovery required an explicit version and skipped it, so six of
+#      Observable's annotations were never reported at all.
+#   2. Four declarations carry `@wire(json.fieldCase: "snake_case")`
+#      whose every field is already single-word lowercase, so the hint
+#      translates to no options. The conversion refused with "every wire
+#      hint already matches the 3.0 default, nothing to convert" --
+#      declining to remove an annotation that 3.0 rejects.
+#
+# An inert hint now converts by deletion, with no mapping written,
+# through the same equivalence gate as any other conversion. That gate is
+# what proves the hint was inert, rather than the translation table's
+# say-so.
+system: {id: modelable-3.0-m02f-slice, version: "0.1", status: draft}
+capabilities:
+  - id: complete-annotation-discovery
+    version: "0.1"
+    status: specified
+    description: >-
+      Every inline `@wire` annotation a workspace carries is discovered
+      and converted, including one on an unversioned declaration and one
+      whose options are already the 3.0 default.
+    preconditions:
+      - a workspace carrying an annotation on an unversioned declaration or an inert hint
+    postconditions:
+      - Discovery reports the declaration at version 0.
+      - An inert hint is removed and no mapping is written.
+      - After applying every discovered conversion, no annotation remains.
+    invariants:
+      - A declared version is never shadowed by the default.
+      - A deletion is verified by the same gate as any other conversion.
+    failure_modes: [ConvertWireError]
+components:
+  - id: complete-annotation-discovery-unit
+    version: "0.1"
+    status: specified
+    description: Closes the two discovery/translation gaps a real consumer exposed.
+    provides: [complete-annotation-discovery]
+    source_paths:
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_unversioned_declaration.py
+    formal_assessment:
+      applies: false
+      rationale: "A default version in one identity reader and a skipped insertion for an empty mapping; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M02F-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: complete-annotation-discovery
+    category: functional
+    criteria:
+      - "Discovery reports an annotated declaration written without a version header at version 0, for every model kind, since `model_header` is optional for all of them."
+      - "Such a declaration converts, writing `mapping <Name>Json for <Name> @ 0`, and the converted workspace loads clean."
+      - "A declared version is still reported as its own version: the default never shadows it."
+  - id: MOD-30-M02F-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: complete-annotation-discovery
+    category: functional
+    criteria:
+      - "An annotation whose every option already matches the 3.0 default converts by deletion: the annotation is removed and no mapping is written, not even an empty one."
+      - "The deletion goes through the same equivalence gate as any other conversion, which is what proves the hint was inert; for such a declaration even the legacy signature is unchanged."
+      - "After applying every discovered conversion in a workspace, no inline annotation remains anywhere in it."
+  - id: MOD-30-M02F-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02f-slice
+    category: functional
+    criteria:
+      - "Both gaps were found by a real consumer migration: 6 annotations were silently skipped and 4 declarations refused, out of 52 in the workspace."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02f-annotation-left-behind-without-a-diagnostic
+    target: complete-annotation-discovery
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02F-01, MOD-30-M02F-02]
+  - id: m02f-deletion-skipping-the-gate
+    target: complete-annotation-discovery
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02F-02]
+  - id: m02f-verification-category-gap
+    target: modelable-3.0-m02f-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02F-03]
+    waives: verification-category
+    expires: verification
+evidence: []

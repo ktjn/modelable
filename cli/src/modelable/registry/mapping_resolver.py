@@ -23,6 +23,7 @@ from modelable.parser.ir import (
     FieldType,
     FixedBinaryType,
     MappingDecl,
+    MapType,
     MdlFile,
     ModelVersion,
     ObjectType,
@@ -232,6 +233,16 @@ def _value_family(field_type: FieldType) -> str | None:
         if field_type.kind == "json":
             # `document` and `json` are one value domain spelled two ways (C16),
             # so the family is named for the 3.0 spelling.
+            return "document"
+        return None
+    if isinstance(field_type, MapType):
+        # A map *of JSON values* is a JSON document on the wire, which is the
+        # emitter's own rule for the clickhouse string codec: rust renders both
+        # a `json` field and a `map<string, json>` as `String` with a
+        # `serde_json::to_string` conversion, and a map of anything else as a
+        # HashMap whatever the encoding says (C29). Deliberately not every map.
+        value = field_type.value
+        if isinstance(value, PrimitiveType) and value.kind == "json":
             return "document"
         return None
     if isinstance(field_type, FixedBinaryType):
