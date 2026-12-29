@@ -9,6 +9,8 @@ output byte-identical, which it cannot while rust reads only the legacy hint.
 
 from pathlib import Path
 
+from helpers import legacy_intake_errors
+
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 
@@ -16,7 +18,7 @@ from modelable.emitters.rust import emit_rust
 def _emit(root: Path, source: str) -> str:
     (root / "test.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
     artifacts = emit_rust(workspace, root / "out")
     return next(artifact for artifact in artifacts if artifact.ref == "types.Counters@1").content
 

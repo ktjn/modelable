@@ -5,14 +5,15 @@ through the raw parse tree, so legacy intake is confined to migration rather
 than removed from the grammar. Rejection happens in validation, with guidance
 naming the replacement and the command that performs the conversion.
 
-Only the forms with a complete 3.0 destination are rejected here. `@wire`,
-`reserved protobuf {}` and the `json` value-type spelling still warn, each
-because its own conversion is incomplete; `test_still_warns_*` pins that
-distinction so neither half drifts silently.
+Only the forms with a complete 3.0 destination are rejected here. `reserved
+protobuf {}` and the `json` value-type spelling still warn, each because its
+own conversion is incomplete; `test_still_warns_*` pins that distinction so
+neither half drifts silently.
 """
 
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from modelable.cli import cli
@@ -105,18 +106,55 @@ def test_validate_fails_on_a_retired_form(tmp_path: Path) -> None:
     assert "generate" in result.output
 
 
-def test_still_warns_for_inline_wire_hints(tmp_path: Path) -> None:
-    """`@wire` keeps warning: an annotation carrying a non-`json` target
-    (`rust.type`, `clickhouse`, `postgres.type`) has no mapping destination
-    built yet, so rejecting it would strand a workspace with no conversion."""
+def test_an_inline_wire_hint_is_rejected_with_guidance(tmp_path: Path) -> None:
+    """Every scope and target a `@wire` annotation can name now has a mapping
+    destination (C17-C20, C27) and an automated conversion (M02a-M02d), and
+    every consumer of a resolved representation honours it (C21-C26), so the
+    annotation is rejected rather than warned about."""
     (tmp_path / "orders.mdl").write_text(
         'domain orders {\n  owner: "orders-team"\n\n  entity Order @ 1 (additive) {\n    @key\n'
         '    orderId: uuid\n    @wire(clickhouse: "uuid")\n    amount: int\n  }\n}\n',
         encoding="utf-8",
     )
 
+    messages = _errors(tmp_path)
+
+    assert any("@wire" in message for message in messages)
+    assert any("mapping" in message and "modelable migrate" in message for message in messages)
+    assert not any("@wire" in message for message in _warnings(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        '@wire(rust.type: "jiff::Timestamp")\n  semantic When: timestamp',
+        '@wire(json: "number")\n  semantic Big: int',
+    ],
+    ids=["rust-type", "json-number"],
+)
+def test_an_inline_wire_hint_on_a_semantic_declaration_is_rejected(tmp_path: Path, declaration: str) -> None:
+    """The fourth scope, and the one that gated this retirement: its destination
+    is C27's declaration-scope `type`/`using`, its conversion M02d's."""
+    (tmp_path / "orders.mdl").write_text(
+        f'domain orders {{\n  owner: "orders-team"\n\n  {declaration}\n\n'
+        "  entity Order @ 1 (additive) {\n    @key\n    orderId: uuid\n  }\n}\n",
+        encoding="utf-8",
+    )
+
+    messages = _errors(tmp_path)
+
+    assert any("@wire" in message and "mapping" in message for message in messages)
+
+
+def test_a_converted_semantic_declaration_is_accepted(tmp_path: Path) -> None:
+    (tmp_path / "orders.mdl").write_text(
+        'domain orders {\n  owner: "orders-team"\n\n  semantic When: timestamp\n\n'
+        "  entity Order @ 1 (additive) {\n    @key\n    orderId: uuid\n    at: When\n  }\n\n"
+        '  mapping WhenJson for When @ 0 {\n    rust {\n      type "jiff::Timestamp"\n    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     assert _errors(tmp_path) == []
-    assert any("@wire" in message for message in _warnings(tmp_path))
 
 
 def test_still_warns_for_protobuf_reservations(tmp_path: Path) -> None:

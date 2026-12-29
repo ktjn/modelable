@@ -286,7 +286,7 @@ modelable lineage customer.Customer@2
 modelable diff REF_A REF_B --path PATH
 ```
 
-Compares two published versions of the same model or the same projection and reports a compatibility finding per change. For models: field additions, removals, renames, nullability changes, identity changes, enum changes, type changes, and discriminated-union changes (`union_discriminator_changed`, `union_variant_added`, `union_variant_removed`, `union_variant_changed` — all breaking). For projections: field shape changes (as for models), lineage changes (remapped source fields, changed computed expressions — always reported, never breaking on their own), access/classification/`@pii` changes, `@wire` hint changes, `where`/`group by`/join changes, and source-version changes (delegated to the same model-compatibility check). Intended to support compatibility review before publishing a new version.
+Compares two published versions of the same model or the same projection and reports a compatibility finding per change. For models: field additions, removals, renames, nullability changes, identity changes, enum changes, type changes, and discriminated-union changes (`union_discriminator_changed`, `union_variant_added`, `union_variant_removed`, `union_variant_changed` — all breaking). For projections: field shape changes (as for models), lineage changes (remapped source fields, changed computed expressions — always reported, never breaking on their own), access/classification/`@pii` changes, representation changes (a `mapping`'s `as`/`using`/`type`), `where`/`group by`/join changes, and source-version changes (delegated to the same model-compatibility check). Intended to support compatibility review before publishing a new version.
 If the comparison is breaking, the command prints the report and exits with code `1`.
 
 **Arguments:**
@@ -1364,8 +1364,9 @@ its base (see [Language Reference
   shape `add` (which always appends) can produce. Reordering would change
   generated field/column order in every codegen target, a real artifact
   change A2 forbids.
-- Aborts if the base version's model-level `@wire` annotations or `access`
-  block cannot be inherited-or-replaced-whole: `evolves` has no syntax for
+- Aborts if the base version's `access` block, or the retired model-level
+  `@wire` annotations it may still carry before migration, cannot be
+  inherited-or-replaced-whole: `evolves` has no syntax for
   "explicitly none" when the base has some, so a target version that
   genuinely drops all of them cannot be expressed as a delta.
 - Aborts if the target version's field block contains any comment, rather
@@ -1874,8 +1875,9 @@ validation and target generation.
   Projection access and classification changes add `governance_review`
   consequences when human review is required, including through
   `modelable impact` for a direct projection version transition.
-  Projection `@wire` hint changes add target-neutral `breaking` or `recompile`
-  consequences with causal paths.
+  Projection representation changes -- a `mapping`'s `as`/`using`/`type` for a
+  target -- add target-neutral `breaking` or `recompile` consequences with
+  causal paths.
   Additive enum-member growth that carries an exhaustive-consumer implication
   adds a `consumer_update` review consequence with a causal path.
   Newly added enum-projection versions are also classified as direct

@@ -57,11 +57,6 @@ _DUPLICATE_PROJECTION_SOURCE_MESSAGE = (
 
 
 _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
-    "ann_wire": (
-        "inline `@wire(...)` is removed in Modelable 3.0; representation options move to an "
-        "independent MDL `mapping` declaration (`as`/`using`). Preserved by `modelable migrate` "
-        "as an explicit override where the 3.0 default would differ."
-    ),
     "pt_json": (
         "the `json` value type is renamed to `document` in Modelable 3.0; both keywords "
         "declare the same JSON value domain, so respelling changes no generated artifact, "
@@ -74,9 +69,6 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
 }
 """Retired in 3.0, still a warning: each of these lacks a complete conversion.
 
-- `ann_wire` -- an annotation carrying a non-`json` target (`rust.type`,
-  `clickhouse`, `postgres.type`) has no mapping destination built, so M02a's
-  converter refuses it; rejecting the form would strand that workspace.
 - `pt_json` -- C16 added the `document` keyword, but nothing respells an
   existing declaration, so a rejection would point nowhere.
 - `reservation_block` -- M04 recorded the transfer into the field-number
@@ -87,6 +79,11 @@ Move an entry into `_MIGRATION_REJECTED_MESSAGES` when its converter lands.
 """
 
 _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
+    "ann_wire": (
+        "inline `@wire(...)` is removed in Modelable 3.0; representation options move to an "
+        "independent MDL `mapping` declaration (`as`/`using`/`type`). Run `modelable migrate --preview` "
+        "to see the equivalent mapping, then `modelable migrate --apply` to write it."
+    ),
     "ann_custom": (
         "`@custom(...)` is removed in Modelable 3.0; convert the payload to a typed facet "
         "(see `modelable.facets/v1`), which carries the same metadata with a declared schema."

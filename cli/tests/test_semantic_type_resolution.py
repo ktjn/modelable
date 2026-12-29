@@ -1,4 +1,5 @@
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.parser.parse import parse_text_to_ir
 from modelable.registry.resolver import (
@@ -339,8 +340,8 @@ def test_semantic_only_signature_unaffected_by_2x_wire_lowering():
 
     plain = build(False)
     wired = build(True)
-    assert plain.errors == []
-    assert wired.errors == []
+    assert not legacy_intake_errors(plain)
+    assert not legacy_intake_errors(wired)
 
     new_plain = compute_semantic_only_signature(plain.semantic_mdl, "customer", "Customer", 1)
     new_wired = compute_semantic_only_signature(wired.semantic_mdl, "customer", "Customer", 1)
@@ -380,8 +381,8 @@ def test_semantic_only_signature_unaffected_by_a_field_wire_annotation():
 
     plain = build(False)
     wired = build(True)
-    assert plain.errors == []
-    assert wired.errors == []
+    assert not legacy_intake_errors(plain)
+    assert not legacy_intake_errors(wired)
 
     assert compute_semantic_only_signature(plain.semantic_mdl, "customer", "Customer", 1) == (
         compute_semantic_only_signature(wired.semantic_mdl, "customer", "Customer", 1)

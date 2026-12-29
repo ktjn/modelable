@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.expressions.cel import parse_cel
@@ -129,7 +130,7 @@ domain inv {
 """,
     )
     good_ws = load_workspace_from_sources([good_src])
-    assert good_ws.errors == []
+    assert not legacy_intake_errors(good_ws)
 
 
 def test_package_artifact_zip_bomb_rejected_before_extraction(tmp_path: Path) -> None:

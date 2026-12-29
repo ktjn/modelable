@@ -78,23 +78,18 @@ def test_a_workspace_without_a_mapping_is_unchanged(tmp_path: Path, emitter) -> 
     assert first == second
 
 
-def test_the_flagship_sample_converts(tmp_path: Path) -> None:
+def test_the_flagship_sample_is_converted() -> None:
     """`samples/mvp` is the end-to-end case this chain was aiming at: one
     `@wire(json: "string")` on an optional plain `int`, inherited by four
     auto-projections across nine targets. It blocked until C21 (inheritance),
     C22 (int vocabulary), C23 (plan sidecar), C24 (five emitters) and C25 (these
-    two, plus two gate corrections) were all in place."""
-    import shutil
-
-    from modelable.refactor.convert_wire import WIRE_CONTRACT_TARGETS, convert_wire
-
+    two, plus two gate corrections) were all in place; M07f applied the
+    conversion with `modelable migrate --apply` and rejected the annotation, so
+    the committed sample now carries the mapping and loads clean."""
     sample = Path(__file__).resolve().parents[2] / "samples" / "mvp"
-    root = tmp_path / "mvp"
-    shutil.copytree(sample, root)
+    text = (sample / "customer.mdl").read_text(encoding="utf-8")
 
-    result = convert_wire(root, "customer", "Customer", 2, targets=WIRE_CONTRACT_TARGETS)
-
-    block = next(item for item in result.mapping.targets if item.target == "json")
-    assert block.fields[0].field_path == "loyaltyPoints"
-    assert block.fields[0].using == "string"
-    assert "@wire(json" not in result.candidate_text
+    assert "@wire(" not in text
+    assert "mapping CustomerJson for Customer @ 2" in text
+    assert "loyaltyPoints using string" in text
+    assert not load_workspace(sample).errors

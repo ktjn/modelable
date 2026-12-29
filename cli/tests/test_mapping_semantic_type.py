@@ -22,6 +22,7 @@ import re
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.render import render_mdl
 from modelable.compiler.workspace import load_workspace
@@ -117,7 +118,7 @@ def _rust(root: Path, source: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "events.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     return "\n".join(
         artifact.content for artifact in emit_rust(workspace, Path("preview")) if isinstance(artifact.content, str)
     )
@@ -236,7 +237,7 @@ def _emit(root: Path, source: str, target: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "events.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     return "".join(repr(artifact.content) for artifact in TARGET_EMITTERS[target](workspace, Path("preview")))  # type: ignore[operator]
 
 

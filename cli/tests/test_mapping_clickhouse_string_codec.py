@@ -18,6 +18,7 @@ exactly what M02b refused the whole encoding to avoid.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
@@ -80,7 +81,7 @@ def _workspace(root: Path, source: str) -> Path:
 
 def _rust(root: Path) -> str:
     workspace = load_workspace(root)
-    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     artifact = next(a for a in emit_rust(workspace, root / "out") if a.ref == "telemetry.SpanRow@1")
     assert isinstance(artifact.content, str)
     return artifact.content

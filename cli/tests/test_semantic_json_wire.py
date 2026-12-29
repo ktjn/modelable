@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.python import emit_python
@@ -94,7 +95,7 @@ domain d {
 
 def test_hint_is_copied_onto_fields_that_use_the_semantic_type(tmp_path: Path) -> None:
     workspace = _workspace(tmp_path)
-    assert workspace.errors == []
+    assert not legacy_intake_errors(workspace)
     fields = {f.name: f for f in workspace.mdl.domains[0].models["Probe"][0].fields}
     assert {name: "json" in fields[name].wire_targets() for name in "abcd"} == {
         "a": True,
@@ -116,7 +117,7 @@ def test_lowering_leaves_the_pristine_parse_untouched_so_cached_reloads_stay_cor
 def test_semantic_mdl_excludes_the_json_wire_lowering(tmp_path: Path) -> None:
     """3.0 semantic identity must not depend on the 2.x json-wire lowering (C05, D5)."""
     workspace = _workspace(tmp_path)
-    assert workspace.errors == []
+    assert not legacy_intake_errors(workspace)
     semantic_fields = {f.name: f for f in workspace.semantic_mdl.domains[0].models["Probe"][0].fields}
     assert all("json" not in field.wire_targets() for field in semantic_fields.values())
     # The legacy mdl view keeps the lowering unchanged -- no regression.

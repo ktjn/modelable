@@ -24,6 +24,7 @@ both halves.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
@@ -81,7 +82,7 @@ def _rust(root: Path, source: str) -> str:
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors, workspace.errors
+    assert not legacy_intake_errors(workspace), workspace.errors
     return next(item.content for item in emit_rust(workspace, Path("preview")) if item.ref == "tracing.SpanRow@1")
 
 

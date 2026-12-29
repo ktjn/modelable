@@ -10,6 +10,7 @@ blocking conversion of a declaration-level `fieldCase` into a mapping.
 from pathlib import Path
 
 import pytest
+from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.csharp import emit_csharp
@@ -49,7 +50,7 @@ _RENAMED_UNDER_FIELD_CASE = """domain orders {
 def _workspace(root: Path, source: str):
     (root / "orders.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
     return workspace
 
 

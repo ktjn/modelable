@@ -10,6 +10,8 @@ model but is not applied on the projection path at all.
 
 from pathlib import Path
 
+from helpers import legacy_intake_errors
+
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.typescript import emit_typescript
@@ -65,7 +67,7 @@ _OVERRIDDEN = """domain tracing {
 def _typescript(root: Path, source: str, ref: str) -> list[str]:
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
     content = next(item for item in emit_typescript(workspace, root / "out") if item.ref == ref).content
     return [line.strip() for line in content.splitlines() if "startTimeUnixNano" in line]
 
@@ -88,7 +90,7 @@ def test_rust_already_inherited_the_hint_and_still_agrees(tmp_path: Path) -> Non
     the two targets disagreed about the same value. They must now agree."""
     (tmp_path / "tracing.mdl").write_text(_DIRECT, encoding="utf-8")
     workspace = load_workspace(tmp_path)
-    assert not workspace.errors
+    assert not legacy_intake_errors(workspace)
 
     artifacts = {item.ref: item.content for item in emit_rust(workspace, tmp_path / "out")}
 
