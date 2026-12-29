@@ -193,6 +193,12 @@ def _declaration_identity(node: Tree[Any]) -> tuple[str, int] | None:
         )
         if header is not None:
             version = next((int(token) for token in header.children if isinstance(token, Token)), None)
+        elif node.data == "model_decl":
+            # `model_header` is optional, so a declaration written without one
+            # is version 0 -- the IR default, and what a mapping's `for ... @ 0`
+            # resolves against (M02f). Discovery previously skipped these, so a
+            # workspace kept an annotation the preview never reported.
+            version = 0
     if name is None or version is None:
         return None
     return name, version
@@ -341,10 +347,12 @@ _CLICKHOUSE_CONVERSIONS: dict[str, tuple[tuple[str, str, str], ...]] = {
 `uuid` leaves the ClickHouse column type alone -- a uuid field already maps to
 `UUID` -- so its only real effect is the clickhouse-rs codec. `u8` forces a
 non-default column type and is never read by rust, so the whole effect is the
-SQL column. `string` affects both, but only for a `document`/`json` field: rust
-reads it to force `String`, and the column becomes `String` too. For any other
-field type rust ignores it, so the codec entry is dropped from the conversion --
-writing one would be rejected, since the value belongs to the document family.
+SQL column. `string` affects both, but only for a field rust renders as a JSON
+document: a `document`/`json` field or a `map<string, json>` (C29), each of
+which rust forces to `String` while the column becomes `String` too. For any
+other field type rust ignores it, so the codec entry is dropped from the
+conversion -- writing one would be rejected, since the value belongs to the
+document family.
 """
 
 _CODEC_FAMILIES: dict[str, str] = {"clickhouse_string": "document", "clickhouse_uuid": "uuid"}
@@ -565,11 +573,12 @@ def convert_wire(
         raise ConvertWireError(
             f"{domain}.{name}@{version} has untranslatable wire option(s), not converting: " + "; ".join(untranslatable)
         )
-    if not options_by_target:
-        raise ConvertWireError(
-            f"{domain}.{name}@{version}: every wire hint already matches the 3.0 default, nothing to convert"
-        )
-
+    # An annotation whose every option already matches the 3.0 default converts
+    # by deletion: no mapping is written, because there is nothing to express.
+    # Refusing it left a workspace carrying a rejected annotation the tool
+    # declined to remove, with nowhere to go -- four of Observable's
+    # declarations (M02f). The deletion goes through the same gate as any other
+    # conversion, which is what proves the hint was inert.
     mapping = MappingDecl(
         name=f"{name}Json",
         for_declaration=name,
@@ -577,7 +586,7 @@ def convert_wire(
         targets=[MappingTargetBlock(target=target, fields=options) for target, options in options_by_target.items()],
     )
 
-    rendered = "\n".join(_indent(_render_mapping(mapping), 2))
+    rendered = "\n".join(_indent(_render_mapping(mapping), 2)) if mapping.targets else ""
     stripped = _strip_spans(text, [(span.start, span.end) for span, _ in spans])
     changes: dict[Path, str] = {path: stripped}
     created: list[Path] = []
@@ -602,8 +611,10 @@ def convert_wire(
         shift = len(stripped) - len(text)
         # Placed immediately after its declaration's closing brace, separated by
         # a blank line (the roadmap's M06 default placement); the declaration's
-        # own trailing newline still follows the inserted block.
-        changes[path] = stripped[: insert_offset + shift] + "\n\n" + rendered + stripped[insert_offset + shift :]
+        # own trailing newline still follows the inserted block. An inert hint
+        # renders nothing, so its conversion is the strip alone (M02f).
+        if rendered:
+            changes[path] = stripped[: insert_offset + shift] + "\n\n" + rendered + stripped[insert_offset + shift :]
 
     candidate_by_path = {**sources_by_path, **changes}
     candidate_sources = [
