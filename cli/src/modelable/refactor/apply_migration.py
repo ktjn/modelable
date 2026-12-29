@@ -30,13 +30,15 @@ from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
 from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor.convert_generate import convert_generate
+from modelable.refactor.convert_semantic_wire import convert_semantic_wire
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
+    ConvertWireResult,
     convert_wire,
     restore_on_failure,
 )
-from modelable.refactor.plan_migration import preview_migration
+from modelable.refactor.plan_migration import WireConversionPreview, preview_migration
 
 
 class MigrationApplyError(ValueError):
@@ -82,6 +84,32 @@ class AppliedGenerateConversion:
 class MigrationApplyResult:
     applied: tuple[AppliedConversion, ...]
     generate: AppliedGenerateConversion | None = None
+
+
+def _convert(
+    workspace_root: Path,
+    entry: WireConversionPreview,
+    *,
+    targets: Sequence[str],
+    split_mappings: bool,
+) -> ConvertWireResult:
+    """Run the converter the preview entry's scope names (M02d).
+
+    A `semantic` declaration's options are declaration-scope and its conversion
+    is a separate function, so the scope is carried on the entry rather than
+    inferred from the identity. `--split-mappings` is a placement option for a
+    declaration's own mapping file and does not apply to the semantic scope.
+    """
+    if entry.scope == "semantic":
+        return convert_semantic_wire(workspace_root, entry.domain, entry.declaration, entry.version, targets=targets)
+    return convert_wire(
+        workspace_root,
+        entry.domain,
+        entry.declaration,
+        entry.version,
+        targets=targets,
+        split_mappings=split_mappings,
+    )
 
 
 def apply_migration(
@@ -132,14 +160,7 @@ def apply_migration(
         )
 
     planned = [
-        convert_wire(
-            workspace_root,
-            entry.domain,
-            entry.declaration,
-            entry.version,
-            targets=selected_targets,
-            split_mappings=split_mappings,
-        )
+        _convert(workspace_root, entry, targets=selected_targets, split_mappings=split_mappings)
         for entry in preview.wire_conversions
     ]
     generate_entry = next(iter(preview.generate_conversions), None)
@@ -159,14 +180,7 @@ def apply_migration(
             # Recomputed against current disk state rather than reusing the
             # planned text: an earlier entry in this batch may share the file,
             # and each conversion's own gate must still hold after that write.
-            fresh = convert_wire(
-                workspace_root,
-                entry.domain,
-                entry.declaration,
-                entry.version,
-                targets=selected_targets,
-                split_mappings=split_mappings,
-            )
+            fresh = _convert(workspace_root, entry, targets=selected_targets, split_mappings=split_mappings)
             for changed, candidate in fresh.changes.items():
                 changed.write_text(candidate, encoding="utf-8", newline="\n")
             applied.append(

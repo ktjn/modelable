@@ -70,11 +70,26 @@ def compute_semantic_only_signature(
             return compute_version_signature(domain_name, name, _without_wire_annotations(projection_version))
     for declaration in domain.semantic_types:
         if declaration.name == name and declaration.version == version_number:
-            return compute_semantic_signature(domain_name, declaration)
+            return compute_semantic_signature(domain_name, _without_declaration_wire_annotations(declaration))
     for enum_projection in domain.enum_projections:
         if enum_projection.name == name and enum_projection.version == version_number:
             return compute_enum_projection_signature(domain_name, enum_projection)
     raise LookupError(f"unknown declaration {domain_name}.{name}@{version_number}")
+
+
+def _without_declaration_wire_annotations(declaration: SemanticTypeDecl) -> SemanticTypeDecl:
+    """Drop a semantic declaration's `@wire` annotations (D5, M02d).
+
+    The same rule :func:`_without_wire_annotations` applies to a model or
+    projection. A semantic declaration has no fields of its own, and
+    `render_signature_semantic_type` renders its annotations, so without this
+    the semantic-only signature changes when the declaration's representation
+    merely moves into an equivalent mapping (C27) -- a move that is
+    semantically inert by construction.
+    """
+    return declaration.model_copy(
+        update={"annotations": [item for item in declaration.annotations if not isinstance(item, AnnWire)]}
+    )
 
 
 def _without_wire_annotations[VersionT: (ModelVersion, ProjectionVersion)](version: VersionT) -> VersionT:

@@ -37,6 +37,10 @@ from modelable.refactor.convert_generate import (
 )
 from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
 from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
+from modelable.refactor.convert_semantic_wire import (
+    convert_semantic_wire,
+    discover_semantic_wire_annotations,
+)
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
@@ -91,6 +95,15 @@ class WireConversionPreview:
     signature pair the conversion moves it to, so any drift in the source or in
     the resulting representation yields a different key and a previously
     recorded acceptance stops matching.
+    """
+
+    scope: str = "declaration"
+    """Which converter this entry belongs to (M02d).
+
+    `"declaration"` is a model's or projection's own hints and its fields';
+    `"semantic"` is a `semantic` declaration's, whose options are
+    declaration-scope and whose conversion is `convert_semantic_wire`. Apply
+    dispatches on this rather than guessing from the identity.
     """
 
     @property
@@ -199,6 +212,29 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
             )
         except ConvertWireError as exc:
             wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
+    for domain, declaration, version in discover_semantic_wire_annotations(sources_by_path):
+        try:
+            semantic_result = convert_semantic_wire(
+                workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS
+            )
+            wire_previews.append(
+                WireConversionPreview(
+                    domain,
+                    declaration,
+                    version,
+                    semantic_result.diff_text,
+                    None,
+                    acceptance_key=acceptance_key(
+                        f"{domain}.{declaration}@{version}",
+                        semantic_result.diff_text,
+                        semantic_result.legacy_signature_before,
+                        semantic_result.legacy_signature_after,
+                    ),
+                    scope="semantic",
+                )
+            )
+        except ConvertWireError as exc:
+            wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc), scope="semantic"))
 
     generate_previews: list[GenerateConversionPreview] = []
     generate_sites = discover_generate_blocks(sources_by_path)

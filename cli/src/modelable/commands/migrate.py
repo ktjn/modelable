@@ -166,11 +166,12 @@ def migrate(
                 )
         for wire_entry in result.wire_conversions:
             identity = f"{wire_entry.domain}.{wire_entry.declaration}@{wire_entry.version}"
+            subject = "semantic " if wire_entry.scope == "semantic" else ""
             if wire_entry.ready:
-                console.print(f"[green]READY[/green] inline @wire on {identity}")
+                console.print(f"[green]READY[/green] inline @wire on {subject}{identity}")
                 console.print(wire_entry.diff_text or "", markup=False)
             else:
-                console.print(f"[yellow]BLOCKED[/yellow] inline @wire on {identity}: {wire_entry.error}")
+                console.print(f"[yellow]BLOCKED[/yellow] inline @wire on {subject}{identity}: {wire_entry.error}")
             if wire_entry.ready:
                 console.print(f"  accept with: --accept {wire_entry.acceptance_key}")
         for generate_entry in result.generate_conversions:
