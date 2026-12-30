@@ -27,6 +27,8 @@ FENCE = re.compile(r"^```mdl\s*$\n(.*?)^```\s*$", re.M | re.S)
 # Keyed by the exact first non-empty line of the fence body.
 ALLOWLIST_FIRST_LINES = {
     "@annotation  fieldName:  Type",  # §2.2 field declaration template
+    # §4.1 mapping declaration template, with [optional] parts and <placeholders>
+    "mapping Name [@ version] [for Declaration @ version_spec] {",
 }
 
 
