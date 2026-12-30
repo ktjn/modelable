@@ -172,15 +172,27 @@ def test_still_warns_for_protobuf_reservations(tmp_path: Path) -> None:
     assert any("reserved protobuf" in message for message in _warnings(tmp_path))
 
 
-def test_still_warns_for_the_json_value_type(tmp_path: Path) -> None:
-    """The `json` spelling keeps warning: C16 added the `document` keyword but
-    no converter respells an existing declaration, so there is nothing for a
-    rejection to point a workspace at."""
+def test_the_json_value_type_is_rejected_with_guidance(tmp_path: Path) -> None:
+    """M02g gave the respelling a converter, so the spelling joins the rejected
+    set: the message names `document` and the command that writes it."""
     (tmp_path / "orders.mdl").write_text(
         'domain orders {\n  owner: "orders-team"\n\n  entity Order @ 1 (additive) {\n    @key\n'
         "    orderId: uuid\n    payload: json\n  }\n}\n",
         encoding="utf-8",
     )
 
+    messages = _errors(tmp_path)
+
+    assert any("document" in message for message in messages)
+    assert any("modelable migrate" in message for message in messages)
+    assert not any("document" in message for message in _warnings(tmp_path))
+
+
+def test_a_respelled_workspace_is_accepted(tmp_path: Path) -> None:
+    (tmp_path / "orders.mdl").write_text(
+        'domain orders {\n  owner: "orders-team"\n\n  entity Order @ 1 (additive) {\n    @key\n'
+        "    orderId: uuid\n    payload: document\n  }\n}\n",
+        encoding="utf-8",
+    )
+
     assert _errors(tmp_path) == []
-    assert any("document" in message for message in _warnings(tmp_path))

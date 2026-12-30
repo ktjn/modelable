@@ -190,6 +190,14 @@ def migrate(
                     f"[yellow]BLOCKED[/yellow] inline `generate {{}}` in {escape(scopes)}: "
                     f"{escape(generate_entry.error or '')}"
                 )
+        for spelling_entry in result.document_spelling_conversions:
+            files = ", ".join(path.name for path in spelling_entry.files)
+            subject = f"`json` value type in {escape(files)} ({spelling_entry.occurrences} occurrence(s))"
+            if spelling_entry.ready:
+                console.print(f"[green]READY[/green] {subject}")
+                console.print(spelling_entry.diff_text or "", markup=False)
+            else:
+                console.print(f"[yellow]BLOCKED[/yellow] {subject}: {escape(spelling_entry.error or '')}")
         console.print(f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; no files written")
         return
     if apply_:

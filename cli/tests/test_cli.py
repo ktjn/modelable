@@ -1384,7 +1384,7 @@ domain customer {
 
 def test_validate_prints_diagnostic_location_without_emoji_substitution(tmp_path):
     """A diagnostic location whose line number reads as a Rich emoji shortcode
-    (`workspace.mdl:100:14` contains `:100:`, which Rich renders as an emoji)
+    (`workspace.mdl:100:5` contains `:100:`, which Rich renders as an emoji)
     must print verbatim. `rich.markup.escape` neutralizes `[...]` markup but
     not emoji codes, so the location was corrupted -- and on a cp1252 console
     the substituted character raises UnicodeEncodeError and aborts `validate`.
@@ -1398,7 +1398,9 @@ def test_validate_prints_diagnostic_location_without_emoji_substitution(tmp_path
   owner: "test-team"
   entity Customer @ 1 (additive) {{
     @key customerId: uuid
-    payload: json
+    reserved protobuf {{
+      numbers: [7]
+    }}
   }}
 }}
 """,
@@ -1407,7 +1409,7 @@ def test_validate_prints_diagnostic_location_without_emoji_substitution(tmp_path
         result = runner.invoke(cli, ["validate", "workspace.mdl"])
 
     assert result.exit_code == 0
-    assert "workspace.mdl:100:14:" in result.output
+    assert "workspace.mdl:100:5:" in result.output
     assert "\U0001f4af" not in result.output
 
 
@@ -1423,9 +1425,24 @@ domain customer {
   owner: "test-team"
   entity Customer @ 1 (additive) {
     @key customerId: uuid
-    payload: json
-    extra: json
-    audit: json
+  }
+  entity Invoice @ 1 (additive) {
+    @key invoiceId: uuid
+    reserved protobuf {
+      numbers: [7]
+    }
+  }
+  entity Shipment @ 1 (additive) {
+    @key shipmentId: uuid
+    reserved protobuf {
+      numbers: [8]
+    }
+  }
+  entity Refund @ 1 (additive) {
+    @key refundId: uuid
+    reserved protobuf {
+      numbers: [9]
+    }
   }
 }
 """,
@@ -1437,5 +1454,5 @@ domain customer {
     warning_lines = [line for line in result.output.splitlines() if "MIGRATE" in line]
     assert len(warning_lines) == 1
     assert "+2 more" in warning_lines[0]
-    assert "workspace.mdl:7:12" in warning_lines[0]
-    assert "workspace.mdl:8:12" in warning_lines[0]
+    assert "workspace.mdl:15:5" in warning_lines[0]
+    assert "workspace.mdl:21:5" in warning_lines[0]

@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=./schema.json
+# Respell the retired `json` value type, and reject it (M02g). Bound to
+# the requester's G0/M07 approval (ktjn, 2026-12-27, revision
+# 3.0-draft.3), whose scope includes rejecting obsolete grammar. Targets
+# `next`.
+#
+# C16 added the `document` keyword for the JSON value domain and left the
+# 2.x `json` spelling parsing with a warning. M07a could not reject it
+# and recorded why: with no converter, a rejection would point a
+# workspace at a keyword it had no way to reach. M07f's own record names
+# this as one of the two forms still warning.
+#
+# The two keywords declare one value domain -- they share a `kind`, so
+# every emitter, canonical signature and compatibility result is
+# identical across the respelling, and `render_mdl` reproduces whichever
+# keyword was written. Unlike a representation move, then, this
+# conversion is verifiably *byte*-identical for every target with no
+# signature tolerance whatsoever, and the gate requires exactly that.
+#
+# Only a type position is respelled. `json` also names a mapping's
+# target block, a field, and the retired annotation's target; each is a
+# different grammar rule, and the conversion rewrites spans located from
+# the parse tree rather than matching text.
+#
+# With this, `reserved protobuf {}` is the only retired form that still
+# warns, blocked on M04's recorded schema mismatch.
+system: {id: modelable-3.0-m02g-slice, version: "0.1", status: draft}
+capabilities:
+  - id: document-spelling-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      `modelable migrate` respells every `json` type position as
+      `document`, verified byte-identical for every target, and the 2.x
+      spelling is rejected once it has somewhere to go.
+    preconditions:
+      - a workspace declaring a field whose type is written `json`
+    postconditions:
+      - Every type position is respelled and the workspace reloads clean.
+      - Every verified target's artifacts are byte-identical.
+      - A workspace declaring the retired spelling is rejected with its source location.
+    invariants:
+      - Only a type position is respelled; a mapping's `json` target block is untouched.
+      - The conversion is whole-workspace, so no half-respelled state is reachable.
+    failure_modes: [ConvertDocumentSpellingError]
+components:
+  - id: document-spelling-conversion-unit
+    version: "0.1"
+    status: specified
+    description: The converter M07a named as the `json` spelling's missing prerequisite.
+    provides: [document-spelling-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_document_spelling.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/refactor/apply_migration.py
+      - cli/src/modelable/commands/migrate.py
+      - cli/src/modelable/validation/deferred_syntax.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_document_spelling.py
+      - cli/tests/test_document_type.py
+      - cli/tests/test_retired_syntax_rejection.py
+    formal_assessment:
+      applies: false
+      rationale: "A span rewrite located from the parse tree plus one diagnostic moving between two severity tables; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M02G-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-spelling-conversion
+    category: functional
+    criteria:
+      - "Every `json` type position is respelled, including inside `array<...>` and `map<..., ...>`."
+      - "A mapping's `json` target block, which is a different grammar rule, is untouched."
+      - "Discovery reports each file with its occurrence count, and a workspace already using `document` is refused with `nothing to convert`."
+      - "`migrate --preview` lists the respelling and `--apply` writes it, in the same all-or-nothing batch as any other conversion; the applied workspace reloads clean."
+  - id: MOD-30-M02G-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-spelling-conversion
+    category: semantic
+    criteria:
+      - "Every verified target's artifacts are byte-identical, with no signature or metadata tolerance: the two keywords are one value domain, so any difference is a defect rather than a decision."
+      - "A changed artifact set or a changed warning is reported as a mismatch like a changed byte."
+      - "The declaration's semantic-only signature is unchanged, recorded on the result rather than assumed."
+  - id: MOD-30-M02G-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: document-spelling-conversion
+    category: functional
+    criteria:
+      - "The `json` value type is rejected rather than warned about, with its source location and a message naming `document` and both migrate commands."
+      - "A respelled workspace is accepted, and the two severities stay mutually exclusive so neither half drifts silently."
+      - "`reserved protobuf {}` is now the only retired form that still warns; `test_still_warns_*` pins that distinction."
+      - "Tests that needed a still-warning form were moved onto `reserved protobuf {}`, so the suite no longer depends on this particular retirement's schedule."
+  - id: MOD-30-M02G-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m02g-slice
+    category: functional
+    criteria:
+      - "The language reference records the spelling as removed with its replacement, rather than as a warning."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m02g-respelling-something-other-than-a-type
+    target: document-spelling-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02G-01]
+  - id: m02g-rejecting-a-form-with-no-conversion
+    target: document-spelling-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02G-01, MOD-30-M02G-03]
+  - id: m02g-verification-category-gap
+    target: modelable-3.0-m02g-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M02G-04]
+    waives: verification-category
+    expires: verification
+evidence: []

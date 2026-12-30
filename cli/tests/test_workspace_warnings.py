@@ -183,7 +183,13 @@ def test_migration_warning_survives_cached_source_reload():
       owner: "test-team"
       entity Order @ 1 (additive) {
         @key orderId: uuid
-        payload: json
+      }
+      entity Shipment @ 1 (additive) {
+        @key shipmentId: uuid
+        reserved protobuf {
+          numbers: [7]
+          names: ["legacy"]
+        }
       }
     }
     """

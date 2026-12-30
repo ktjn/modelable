@@ -29,6 +29,7 @@ from pathlib import Path
 from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
 from modelable.refactor._legacy_intake import blocking_errors
+from modelable.refactor.convert_document_spelling import convert_document_spelling
 from modelable.refactor.convert_generate import convert_generate
 from modelable.refactor.convert_semantic_wire import convert_semantic_wire
 from modelable.refactor.convert_wire import (
@@ -151,6 +152,9 @@ def apply_migration(
     ]
     blocked += [f"overlay '{entry.target}': {entry.error}" for entry in preview.overlay_conversions if not entry.ready]
     blocked += [f"generate block(s): {entry.error}" for entry in preview.generate_conversions if not entry.ready]
+    blocked += [
+        f"`json` value type: {entry.error}" for entry in preview.document_spelling_conversions if not entry.ready
+    ]
     if blocked:
         raise MigrationApplyError(
             "the workspace has blocked conversion(s); resolve them before applying any: " + "; ".join(blocked)
@@ -173,10 +177,14 @@ def apply_migration(
     ]
     generate_entry = next(iter(preview.generate_conversions), None)
     planned_generate = convert_generate(workspace_root) if generate_entry is not None else None
+    spelling_entry = next(iter(preview.document_spelling_conversions), None)
+    planned_spelling = convert_document_spelling(workspace_root) if spelling_entry is not None else None
 
     all_changes = {path: text for result in planned for path, text in result.changes.items()}
     if planned_generate is not None:
         all_changes.update(planned_generate.changes)
+    if planned_spelling is not None:
+        all_changes.update(planned_spelling.changes)
     all_created = tuple(path for result in planned for path in result.created)
     if planned_generate is not None:
         all_created += planned_generate.created
@@ -214,6 +222,13 @@ def apply_migration(
                 changed_paths=tuple(sorted(fresh_generate.changes)),
                 created_paths=fresh_generate.created,
             )
+        if spelling_entry is not None:
+            # Recomputed last, like the generate conversion and for the same
+            # reason: an earlier write in this batch moves the spans this one
+            # rewrites.
+            fresh_spelling = convert_document_spelling(workspace_root)
+            for changed, candidate in fresh_spelling.changes.items():
+                changed.write_text(candidate, encoding="utf-8", newline="\n")
         reloaded = load_workspace(workspace_root)
         reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
