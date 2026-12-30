@@ -1,4 +1,4 @@
-"""docs/language-reference.md §9 CEL vocabulary must match cel.py constants."""
+"""docs/language-reference.md §10 CEL vocabulary must match cel.py constants."""
 
 import re
 from pathlib import Path
@@ -15,8 +15,8 @@ LANGUAGE_REFERENCE = REPO_ROOT / "docs" / "language-reference.md"
 
 def _section_93() -> str:
     text = LANGUAGE_REFERENCE.read_text(encoding="utf-8")
-    match = re.search(r"### 9\.3 Functions(.*?)### 9\.4", text, re.S)
-    assert match is not None, "docs §9.3 not found"
+    match = re.search(r"### 10\.3 Functions(.*?)### 10\.4", text, re.S)
+    assert match is not None, "docs §10.3 not found"
     return match.group(1)
 
 
