@@ -43,6 +43,11 @@ from modelable.refactor.convert_generate import (
 )
 from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
 from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
+from modelable.refactor.convert_protobuf_reservations import (
+    ConvertProtobufReservationsError,
+    convert_protobuf_reservations,
+    discover_protobuf_reservations,
+)
 from modelable.refactor.convert_semantic_wire import (
     convert_semantic_wire,
     discover_semantic_wire_annotations,
@@ -147,6 +152,24 @@ class DocumentSpellingConversionPreview:
 
 
 @dataclass(frozen=True)
+class ReservationConversionPreview:
+    """The `reserved protobuf {}` move into the field-number ledger (M04b).
+
+    One entry for the whole workspace: the ledger is a single file. A
+    version-scoped reservation is reported here as blocked with its own reason
+    rather than converted, which is why the form still only warns.
+    """
+
+    declarations: tuple[tuple[str, str, int], ...]
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
 class GenerateConversionPreview:
     scopes: tuple[str, ...]
     targets: tuple[str, ...]
@@ -165,6 +188,7 @@ class MigrationPreview:
     wire_conversions: tuple[WireConversionPreview, ...] = ()
     generate_conversions: tuple[GenerateConversionPreview, ...] = ()
     document_spelling_conversions: tuple[DocumentSpellingConversionPreview, ...] = ()
+    reservation_conversions: tuple[ReservationConversionPreview, ...] = ()
 
     @property
     def _entries(
@@ -174,7 +198,8 @@ class MigrationPreview:
         | OverlayConversionPreview
         | WireConversionPreview
         | GenerateConversionPreview
-        | DocumentSpellingConversionPreview,
+        | DocumentSpellingConversionPreview
+        | ReservationConversionPreview,
         ...,
     ]:
         return (
@@ -183,6 +208,7 @@ class MigrationPreview:
             *self.wire_conversions,
             *self.generate_conversions,
             *self.document_spelling_conversions,
+            *self.reservation_conversions,
         )
 
     @property
@@ -320,10 +346,21 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
         except ConvertDocumentSpellingError as exc:
             document_previews.append(DocumentSpellingConversionPreview(files, occurrences, None, str(exc)))
 
+    reservation_previews: list[ReservationConversionPreview] = []
+    reservation_sites = discover_protobuf_reservations(sources_by_path)
+    if reservation_sites:
+        declarations = tuple(reservation_sites)
+        try:
+            reservation_result = convert_protobuf_reservations(workspace_root)
+            reservation_previews.append(ReservationConversionPreview(declarations, reservation_result.diff_text, None))
+        except ConvertProtobufReservationsError as exc:
+            reservation_previews.append(ReservationConversionPreview(declarations, None, str(exc)))
+
     return MigrationPreview(
         tuple(projection_previews),
         tuple(overlay_previews),
         tuple(wire_previews),
         tuple(generate_previews),
         tuple(document_previews),
+        tuple(reservation_previews),
     )

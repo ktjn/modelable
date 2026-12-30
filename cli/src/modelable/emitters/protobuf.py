@@ -260,7 +260,10 @@ def _emit_model_version(
         ref=f"{domain.name}.{model_name}@{version.version}",
         fields=proto_fields,
         indexes=indexes,
-        reservations=version.protobuf_reservations,
+        reservations=_effective_reservations(
+            version.protobuf_reservations,
+            *_version_unpaired_reservations(allocation, version_numbers),
+        ),
     )
     base_path = out_dir / domain.name / f"{model_name}.v{version.version}"
 
@@ -339,7 +342,10 @@ def _emit_projection_version(
         version=version,
         ref=f"{domain.name}.{projection_name}@{version.version}",
         fields=proto_fields,
-        reservations=version.protobuf_reservations,
+        reservations=_effective_reservations(
+            version.protobuf_reservations,
+            *_version_unpaired_reservations(allocation, version_numbers),
+        ),
     )
     base_path = out_dir / domain.name / f"{projection_name}.v{version.version}"
     proto_artifact = EmittedArtifact(
@@ -1001,6 +1007,31 @@ def _render_proto(
         lines.append("}")
     lines.append("")
     return "\n".join(lines)
+
+
+def _effective_reservations(
+    reservations: ProtobufReservations | None,
+    unpaired_numbers: tuple[int, ...],
+    unpaired_names: tuple[str, ...],
+) -> ProtobufReservations | None:
+    """The reservations this version effectively declares: inline plus the
+    ledger's unpaired evidence (M04b).
+
+    The manifest documents what the schema reserves, and moving a block into the
+    ledger does not change that -- so the manifest must report the union, or the
+    move would alter it and its `schema_fingerprint` while the `.proto` stayed
+    byte-identical.
+
+    Deliberately only the *unpaired* ledger evidence: the paired allocator
+    reservations have never appeared in the manifest, and adding them now would
+    change the fingerprint of every workspace with a retired field, which is a
+    wider change than moving a block.
+    """
+    numbers = sorted(set(reservations.numbers if reservations is not None else ()) | set(unpaired_numbers))
+    names = sorted(set(reservations.names if reservations is not None else ()) | set(unpaired_names))
+    if not numbers and not names:
+        return None
+    return ProtobufReservations(numbers=numbers, names=names)
 
 
 def _manifest_json(

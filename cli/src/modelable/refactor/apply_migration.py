@@ -31,6 +31,10 @@ from modelable.diagnostics.model import render_diagnostic
 from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor.convert_document_spelling import convert_document_spelling
 from modelable.refactor.convert_generate import convert_generate
+from modelable.refactor.convert_protobuf_reservations import (
+    apply_convert_protobuf_reservations,
+    convert_protobuf_reservations,
+)
 from modelable.refactor.convert_semantic_wire import convert_semantic_wire
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
@@ -82,9 +86,24 @@ class AppliedGenerateConversion:
 
 
 @dataclass(frozen=True)
+class AppliedFileConversion:
+    """A whole-workspace conversion that has no per-declaration identity.
+
+    The `json` respelling (M02g) and the `reserved protobuf {}` move (M04b)
+    both rewrite files and, in the reservation case, the ledger. They were
+    applied without being reported, so `migrate --apply` could write files and
+    still print "applied 0 conversion(s)".
+    """
+
+    label: str
+    changed_paths: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
 class MigrationApplyResult:
     applied: tuple[AppliedConversion, ...]
     generate: AppliedGenerateConversion | None = None
+    file_conversions: tuple[AppliedFileConversion, ...] = ()
 
 
 def _convert(
@@ -177,6 +196,8 @@ def apply_migration(
     ]
     generate_entry = next(iter(preview.generate_conversions), None)
     planned_generate = convert_generate(workspace_root) if generate_entry is not None else None
+    reservation_entry = next(iter(preview.reservation_conversions), None)
+    planned_reservations = convert_protobuf_reservations(workspace_root) if reservation_entry is not None else None
     spelling_entry = next(iter(preview.document_spelling_conversions), None)
     planned_spelling = convert_document_spelling(workspace_root) if spelling_entry is not None else None
 
@@ -185,11 +206,14 @@ def apply_migration(
         all_changes.update(planned_generate.changes)
     if planned_spelling is not None:
         all_changes.update(planned_spelling.changes)
+    if planned_reservations is not None:
+        all_changes.update(planned_reservations.changes)
     all_created = tuple(path for result in planned for path in result.created)
     if planned_generate is not None:
         all_created += planned_generate.created
 
     applied: list[AppliedConversion] = []
+    file_conversions: list[AppliedFileConversion] = []
     applied_generate: AppliedGenerateConversion | None = None
     with restore_on_failure(all_changes, all_created):
         for entry in preview.wire_conversions:
@@ -222,6 +246,17 @@ def apply_migration(
                 changed_paths=tuple(sorted(fresh_generate.changes)),
                 created_paths=fresh_generate.created,
             )
+        if reservation_entry is not None:
+            # Writes the ledger as well as the sources, and restores both: a
+            # workspace whose blocks are gone but whose ledger does not yet
+            # carry them is the one state that loses evidence (M04b).
+            fresh_reservations = apply_convert_protobuf_reservations(workspace_root)
+            file_conversions.append(
+                AppliedFileConversion(
+                    label="reserved protobuf {} -> field-number ledger",
+                    changed_paths=(*sorted(fresh_reservations.changes), fresh_reservations.ledger_path),
+                )
+            )
         if spelling_entry is not None:
             # Recomputed last, like the generate conversion and for the same
             # reason: an earlier write in this batch moves the spans this one
@@ -229,6 +264,12 @@ def apply_migration(
             fresh_spelling = convert_document_spelling(workspace_root)
             for changed, candidate in fresh_spelling.changes.items():
                 changed.write_text(candidate, encoding="utf-8", newline="\n")
+            file_conversions.append(
+                AppliedFileConversion(
+                    label="`json` value type -> `document`",
+                    changed_paths=tuple(sorted(fresh_spelling.changes)),
+                )
+            )
         reloaded = load_workspace(workspace_root)
         reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
@@ -237,4 +278,8 @@ def apply_migration(
                 + "; ".join(render_diagnostic(item) for item in reload_errors)
             )
 
-    return MigrationApplyResult(applied=tuple(applied), generate=applied_generate)
+    return MigrationApplyResult(
+        applied=tuple(applied),
+        generate=applied_generate,
+        file_conversions=tuple(file_conversions),
+    )

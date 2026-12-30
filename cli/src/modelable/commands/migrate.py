@@ -198,6 +198,18 @@ def migrate(
                 console.print(spelling_entry.diff_text or "", markup=False)
             else:
                 console.print(f"[yellow]BLOCKED[/yellow] {subject}: {escape(spelling_entry.error or '')}")
+        for reservation_entry in result.reservation_conversions:
+            subject = ", ".join(
+                f"{domain}.{name}@{version}" for domain, name, version in reservation_entry.declarations
+            )
+            if reservation_entry.ready:
+                console.print(f"[green]READY[/green] `reserved protobuf {{}}` on {escape(subject)}")
+                console.print(reservation_entry.diff_text or "", markup=False)
+            else:
+                console.print(
+                    f"[yellow]BLOCKED[/yellow] `reserved protobuf {{}}` on {escape(subject)}: "
+                    f"{escape(reservation_entry.error or '')}"
+                )
         console.print(f"[green]OK[/green] {result.ready_count} ready, {result.blocked_count} blocked; no files written")
         return
     if apply_:
@@ -216,6 +228,10 @@ def migrate(
             applied_targets = ", ".join(applied.generate.targets)
             moved = escape("generate {} -> [generate]")
             console.print(f"[green]APPLIED[/green] {moved} ({escape(applied_targets)}) [dim]{paths}[/dim]")
+            count += 1
+        for file_conversion in applied.file_conversions:
+            paths = ", ".join(str(path) for path in file_conversion.changed_paths)
+            console.print(f"[green]APPLIED[/green] {escape(file_conversion.label)} [dim]{paths}[/dim]")
             count += 1
         console.print(f"[green]OK[/green] applied {count} conversion(s)")
         return
