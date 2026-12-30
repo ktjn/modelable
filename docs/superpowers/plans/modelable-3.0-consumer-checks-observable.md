@@ -16,11 +16,12 @@ Scalable needs the same run, recorded separately.
 | 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete and clean on 2.3.2; drifts under 3.0 (see [step 3](#step-3-results)) |
 | 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | complete, 0 blocked |
 | 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | yes | **rehearsed on a copy**, clean |
+| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh` | partly | Rust half **complete**; frontend not run |
 
 Every step has now been executed at least once against a copy of the real
-workspace. What remains for release acceptance is a return against the
-consumer's *own* build and tests, not against the compiler alone — see
-[Step 3 results](#step-3-results). Scalable's run is recorded in
+workspace, including a return against Observable's own Rust build and tests —
+see [step 3 results](#step-3-results). The frontend half is outstanding, and
+generated TypeScript does not drift. Scalable's run is recorded in
 [its own file](modelable-3.0-consumer-checks-scalable.md).
 
 Observable's result is recorded in that repository at
@@ -248,13 +249,80 @@ comparison, per the roadmap's consumer-check step 2; the consumer's own return
 should confirm no runtime consumer depended on the camelCase spelling the
 schema previously published.
 
+### Return against Observable's own build and tests
+
+Run on 2026-12-30 natively on Windows, against a `git worktree` of `79421003`
+with the migration applied (30 conversions) and `MODELABLE_BIN` pointed at a
+`next` build (`b32d9d87`, M04b). `scripts/check-generated-drift.sh` and
+`scripts/regenerate-models.sh` were invoked through `MODELABLE_BIN` instead of
+their `uv run --project models modelable` line, which would have resolved 2.3.2.
+
+| Command | Result |
+|---|---|
+| `check-generated-drift.sh` | 10 files drift: 6 rust, 4 json-schema, **0 typescript** |
+| `regenerate-models.sh` | rewrites exactly those 10, nothing else |
+| `cargo build -p observable-storage-contracts` | passes |
+| `cargo test -p observable-storage-contracts` | passes |
+| `cargo build --workspace --locked` | **passes**, whole workspace |
+| `cargo test --workspace --locked --no-fail-fast` | 4 model-coupled failures, below; 6 pre-existing; 1 flake |
+
+All six rust drifts are the embedded `SCHEMA_CONTENT_SIGNATURE` and nothing
+else — 6 changed lines each, 0 outside the signature bytes. Struct fields, serde
+attributes and clickhouse codecs are untouched.
+
+The four json-schema drifts are the whole committed set under
+`contracts/schemas/`, all of them the snake_case correction. The "22 files"
+above counts affected declarations in a full compile; Observable commits only
+four schemas, and each is affected.
+
+### The camelCase question, answered by the consumer's own code
+
+The open question above — whether any runtime consumer depended on the camelCase
+property names 2.3.2 published — is answered in Observable's repository, and the
+answer is no. `libs/domain/src/contract_schema_test.rs` carries a workaround with
+this header:
+
+> Field names are converted to camelCase before validation because the
+> json-schema emitter does not honor `@wire(json.fieldCase: "snake_case")` …
+> declare camelCase property names; our real wire JSON is snake_case.
+
+So Observable's real wire JSON was already snake_case, the published schema
+contradicted it, and the consumer compensated in its test rather than in its
+runtime. Confirmed by the generated TypeScript, which declares `tenant_id` where
+the committed schema declared `tenantId`.
+
+The consequence is a **required consumer follow-up, not a modelable defect**:
+those four tests fail after migration because they camelize instances to match a
+schema that is now correctly snake_case. Dropping the four
+`camelize_top_level(&value)` calls makes all four pass against the 3.0 schemas,
+verified in the worktree. That is the only source change the migration requires
+of Observable.
+
+### Pre-existing failures, not attributable here
+
+`cargo test --workspace` fails 7 integration targets on the migrated worktree
+and **6 on pristine `79421003`**, verified by restoring the worktree and
+re-running the whole suite. Attribution of the difference:
+
+- The 6 common to both (`admin-service postgres_tenants_integration`,
+  `auth-service`/`catalog-service`/`health-service` `tenant_purge_integration`,
+  `catalog-service catalog_asset_sync_integration`, `query-api it`) are
+  pre-existing. `health-service`'s `every_tenant_table_is_purged_or_retained`
+  asserts a tenant-table list missing four tables that exist in the schema
+  (`dependency_contribution_rules`, `evidence_qualifications`,
+  `segment_assessments`, `shared_infrastructure_health`) — a purge-coverage gap
+  in that repository, reached without any generated model code.
+- The seventh, `admin-service shared_views_integration`, is a **flake**: run on
+  its own it passes on both the pristine and the migrated worktree, and its test
+  binary hashes identically across the migration, so it does not link any
+  regenerated file. These targets are container-backed and run in parallel.
+
 ### Not yet done
 
-- A return against Observable's **own build and tests**. The rehearsal above
-  verifies the compiler and the generated bytes, not the consumer's own gates.
-  Q03 release acceptance still requires that return.
-- Confirmation that no runtime consumer depended on the camelCase property
-  names 2.3.2's json-schema published; see the intentional difference above.
+- The non-Rust half of Observable's gate: the frontend build and tests were not
+  run, since the worktree has no `node_modules`. Generated TypeScript does not
+  drift, so no generated input to the frontend changed; that is an argument, not
+  a return.
 
 ## Blockers
 
