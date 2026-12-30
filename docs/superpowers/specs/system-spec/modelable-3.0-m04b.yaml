@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=./schema.json
+# Move an inline `reserved protobuf {}` block into the field-number
+# ledger (M04b). Bound to the requester-approved D5/D7 direction, and to
+# the requester's choice of 2026-12-30 to refuse the version-scoped shape
+# rather than invent a version for it. Targets `next`.
+#
+# M04a gave the ledger unpaired reservations; this performs the move. The
+# conversion computes nothing of its own: the allocator already carries a
+# block's unpaired evidence onto the allocation it returns, and M04a made
+# the ledger persist it, so this runs the production allocation path,
+# writes the ledger, strips the blocks, and requires the generated
+# Protobuf and gRPC bytes to be identical.
+#
+# One shape is refused, and it is why `reserved protobuf {}` still only
+# warns. Inline evidence is version-scoped by where the block sits: a
+# block on `Order @ 2` reserving the name `total` says nothing about
+# `Order @ 1`'s own `total` field. The same evidence in the ledger is
+# declaration-wide, so the earlier version's field would read as a
+# reintroduction and allocation would fail. Found by this slice's own
+# test against the shape the repository's existing T21 fixture uses, not
+# by inspection. The ledger carries no version and guessing one would
+# invent the relationship M04 refused to invent, so such a block is
+# reported with its name and left in place.
+#
+# The rejection is therefore deliberately NOT part of this slice:
+# rejecting the form while one shape cannot convert would strand that
+# workspace, which is what M07a forbade. Expressing it needs per-version
+# unpaired evidence in the ledger -- a further schema step.
+system: {id: modelable-3.0-m04b-slice, version: "0.1", status: draft}
+capabilities:
+  - id: reservation-ledger-conversion
+    version: "0.1"
+    status: specified
+    description: >-
+      `modelable migrate` moves an inline `reserved protobuf {}` block
+      into the field-number ledger, verified to leave the Protobuf and
+      gRPC bytes unchanged, and refuses by name the one shape the ledger
+      cannot express.
+    preconditions:
+      - a declaration carrying an inline reservation block
+    postconditions:
+      - The block is removed and the ledger carries its unpaired evidence.
+      - Protobuf and gRPC output is byte-identical.
+      - A version-scoped reservation is reported with its name and nothing is written.
+    invariants:
+      - The ledger is written before the sources, so no state loses the evidence.
+      - A reserved name still blocks reintroduction after the move.
+    failure_modes: [ConvertProtobufReservationsError]
+components:
+  - id: reservation-ledger-conversion-unit
+    version: "0.1"
+    status: specified
+    description: The conversion half of M04's recorded gap.
+    provides: [reservation-ledger-conversion]
+    source_paths:
+      - cli/src/modelable/refactor/convert_protobuf_reservations.py
+      - cli/src/modelable/refactor/plan_migration.py
+      - cli/src/modelable/refactor/apply_migration.py
+      - cli/src/modelable/commands/migrate.py
+      - cli/src/modelable/emitters/protobuf.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_convert_protobuf_reservations.py
+      - cli/tests/test_emit_protobuf_field_numbers.py
+    formal_assessment:
+      applies: false
+      rationale: "A span strip plus the existing allocation path, with one manifest field widened; no new concurrency, protocol or persisted schema beyond M04a's."
+requirements:
+  - id: MOD-30-M04B-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reservation-ledger-conversion
+    category: functional
+    criteria:
+      - "Every inline reservation block is discovered by declaration and version, and a workspace without one is refused with `nothing to convert`."
+      - "A converted block leaves no `reserved protobuf {}` in the source, and the ledger carries its numbers and names as unpaired evidence."
+      - "A numbers-only block moves without inventing a name, which is the distinction M04 refused to guess at."
+      - "`migrate --preview` reports the entry and `--apply` writes it, counting and naming both the rewritten sources and the ledger."
+  - id: MOD-30-M04B-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reservation-ledger-conversion
+    category: semantic
+    criteria:
+      - "Protobuf and gRPC artifacts are byte-identical across the move, each side emitted with its own allocation exactly as the compiler emits it; only those two targets are verified because only they read the ledger."
+      - "The Protobuf manifest reports the effective reservations -- inline plus the ledger's unpaired evidence -- so the move does not change the manifest or its `schema_fingerprint` while the `.proto` stays identical. Only unpaired evidence is added, since including the paired allocator reservations would change the fingerprint of every workspace with a retired field."
+      - "A reserved name still blocks reintroducing that field after the move, when the ledger is the only record left."
+  - id: MOD-30-M04B-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: reservation-ledger-conversion
+    category: functional
+    criteria:
+      - "A block reserving a name that some version of the same declaration still declares is refused, naming the field and the declaring versions, and explaining that per-version unpaired evidence is what it would need."
+      - "A refused conversion writes nothing: the sources are byte-unchanged and no ledger is created."
+      - "`migrate --preview` reports such an entry as blocked with that reason rather than omitting it."
+  - id: MOD-30-M04B-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m04b-slice
+    category: functional
+    criteria:
+      - "`reserved protobuf {}` is deliberately still a warning: rejecting it while the version-scoped shape cannot convert would strand that workspace, which is the condition M07a set and M02g honoured."
+      - "The limitation is recorded in the roadmap and in the module, not only in this spec."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m04b-version-scoped-evidence-silently-widened
+    target: reservation-ledger-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04B-03]
+  - id: m04b-manifest-drift-against-an-identical-proto
+    target: reservation-ledger-conversion
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04B-02]
+  - id: m04b-verification-category-gap
+    target: modelable-3.0-m04b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04B-04]
+    waives: verification-category
+    expires: verification
+evidence: []
