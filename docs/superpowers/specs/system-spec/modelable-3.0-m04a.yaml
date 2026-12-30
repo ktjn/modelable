@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=./schema.json
+# The field-number ledger carries unpaired reservations (M04a), closing
+# the schema gap M04 recorded. Bound to the requester-approved D5/D7
+# direction. Targets `next`.
+#
+# M04 named this honestly and refused to guess at it:
+# `ProtobufFieldAllocation.reservations` requires paired `(name, number)`
+# tuples, while an inline `reserved protobuf {}` block gives independent
+# name-only and number-only lists -- which is standard Protobuf, where
+# `reserved 7;` and `reserved "legacy";` are separate statements.
+# Transferring unpaired evidence into a paired schema needed either a
+# schema extension or an invented pairing convention, and inventing one
+# would have fabricated a relationship the source never stated.
+#
+# The extension is the answer Protobuf itself gives: the ledger carries
+# `unpaired_reserved_numbers` and `unpaired_reserved_names` beside the
+# paired `reservations`. Both are omitted from the written file when
+# empty, so every lockfile written before this round-trips byte for byte
+# -- including the ones consumers commit.
+#
+# Scoped to the ledger. The converter that moves an inline block into it,
+# and the rejection that converter would unblock, are the next step: this
+# slice makes the destination exist, exactly as C17-C20 and C27 made
+# `@wire`'s destinations exist before M02a-M02d moved anything.
+system: {id: modelable-3.0-m04a-slice, version: "0.1", status: draft}
+capabilities:
+  - id: unpaired-reservation-ledger
+    version: "0.1"
+    status: specified
+    description: >-
+      The persisted field-number ledger records reserved numbers and
+      reserved names independently, and the allocator and Protobuf
+      emitter treat that evidence exactly as an inline block's.
+    preconditions:
+      - a declaration whose retired fields are known only as unpaired names or numbers
+    postconditions:
+      - The ledger round-trips unpaired reservations.
+      - A ledger reservation renders the same `reserved` statements an inline block does.
+      - A ledger-reserved name still blocks reintroducing that field name.
+    invariants:
+      - A ledger without unpaired reservations is written byte-identically to before.
+      - A field a version still declares is never reserved in that version's own message.
+    failure_modes: [ProtobufFieldNumberConflictError]
+components:
+  - id: unpaired-reservation-ledger-unit
+    version: "0.1"
+    status: specified
+    description: Closes M04's recorded schema gap without inventing a pairing.
+    provides: [unpaired-reservation-ledger]
+    source_paths:
+      - cli/src/modelable/registry/protobuf_numbers.py
+      - cli/src/modelable/emitters/protobuf.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_protobuf_reservation_ledger.py
+      - cli/tests/test_emit_protobuf_field_numbers.py
+      - cli/tests/test_registry_protobuf_numbers.py
+    formal_assessment:
+      applies: false
+      rationale: "Two additive fields on an existing persisted record, carried through one allocator and one renderer; no new concurrency or protocol."
+requirements:
+  - id: MOD-30-M04A-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: unpaired-reservation-ledger
+    category: serialization
+    criteria:
+      - "`write_lock_file`/`read_lock_file` round-trip `unpaired_reserved_numbers` and `unpaired_reserved_names` alongside the paired `reservations`."
+      - "An allocation with no unpaired reservations writes exactly the bytes it wrote before this slice: both keys are omitted rather than written empty, so a committed lockfile does not churn."
+      - "A ledger entry written before this slice reads back with both lists empty."
+  - id: MOD-30-M04A-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: unpaired-reservation-ledger
+    category: functional
+    criteria:
+      - "A ledger-sourced reservation renders the same `reserved N;` and `reserved \"name\";` statements an equivalent inline block renders -- the property a future conversion depends on, asserted on the reservation lines rather than on whole-file identity, since field numbering is the allocator's own concern."
+      - "A ledger-reserved name still blocks reintroducing a field of that name, so moving the evidence cannot weaken the check that made it worth recording."
+      - "A ledger-reserved number is never allocated to a live field."
+  - id: MOD-30-M04A-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: unpaired-reservation-ledger
+    category: semantic
+    criteria:
+      - "Unpaired evidence is filtered per rendered version exactly as the paired reservations are: a field a version still declares is never also reserved in that version's own message, which T21 requires and which an unfiltered first attempt broke -- caught by `test_retired_field_does_not_corrupt_an_older_still_emitted_version`."
+      - "Unpaired evidence is carried forward rather than recomputed: it records what a retired field occupied, which no current declaration can state."
+      - "The new fields are named `unpaired_*` to stay distinct from the existing `reserved_numbers` property, which is the paired reservations keyed by field name."
+  - id: MOD-30-M04A-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m04a-slice
+    category: functional
+    criteria:
+      - "The slice is the destination only. The converter that moves an inline `reserved protobuf {}` block into the ledger, and the rejection it would unblock, remain outstanding and are recorded as such."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m04a-lockfile-churn-for-existing-consumers
+    target: unpaired-reservation-ledger
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04A-01]
+  - id: m04a-reserving-a-live-field-in-an-older-version
+    target: unpaired-reservation-ledger
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04A-03]
+  - id: m04a-verification-category-gap
+    target: modelable-3.0-m04a-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M04A-04]
+    waives: verification-category
+    expires: verification
+evidence: []

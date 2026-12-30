@@ -82,6 +82,20 @@ class ProtobufFieldAllocation:
     name: str
     fields: tuple[tuple[str, int], ...] = ()
     reservations: tuple[tuple[str, int], ...] = ()
+    unpaired_reserved_numbers: tuple[int, ...] = ()
+    """Numbers reserved with no name attached (M04a).
+
+    Named `unpaired_` to keep it distinct from the `reserved_numbers` property
+    below, which is the paired `reservations` keyed by field name.
+
+    Standard Protobuf: `reserved 7;` and `reserved "legacy";` are independent
+    statements, and an inline `reserved protobuf {}` block gives the same
+    unpaired evidence. Paired `reservations` cannot express it, so moving a
+    block into the ledger needed these rather than an invented pairing (the gap
+    M04 recorded and refused to guess at).
+    """
+    unpaired_reserved_names: tuple[str, ...] = ()
+    """Names reserved with no number attached (M04a); see `unpaired_reserved_numbers`."""
     by_version: dict[int, tuple[tuple[str, int], ...]] = _dataclass_field(default_factory=dict)
 
     @property
@@ -144,10 +158,15 @@ def _allocate_one(
             f"{sorted(duplicate_values)} to both a live field and a reservation."
         )
 
-    explicit_reserved_numbers: set[int] = set()
+    # Unpaired evidence from the ledger counts exactly as an inline block's
+    # does: the conversion that moves one into the other (M04a) must not change
+    # which numbers are unavailable or which names are blocked.
+    explicit_reserved_numbers: set[int] = set(prior.unpaired_reserved_numbers) if prior else set()
+    explicit_reserved_names: set[str] = set(prior.unpaired_reserved_names) if prior else set()
     for version in versions:
         if version.protobuf_reservations is not None:
             explicit_reserved_numbers |= set(version.protobuf_reservations.numbers)
+            explicit_reserved_names |= set(version.protobuf_reservations.names)
 
     conflicting_pins = explicit_reserved_numbers & set(number_by_identity.values())
     if conflicting_pins:
@@ -180,7 +199,7 @@ def _allocate_one(
         previous_version_number = version.version
 
     identity_of: dict[str, str] = {}
-    seen_explicit_reserved_names: set[str] = set()
+    seen_explicit_reserved_names: set[str] = set(prior.unpaired_reserved_names) if prior else set()
     root_by_version: dict[int, dict[str, str]] = {}
     for version in versions:
         new_identity_of: dict[str, str] = {}
@@ -234,7 +253,16 @@ def _allocate_one(
         )
     )
     reservations = tuple(sorted(reserved_by_identity.items(), key=lambda item: item[1]))
-    return ProtobufFieldAllocation(name=qualified, fields=fields, reservations=reservations, by_version=by_version)
+    return ProtobufFieldAllocation(
+        name=qualified,
+        fields=fields,
+        reservations=reservations,
+        by_version=by_version,
+        # Carried forward, never recomputed: unpaired evidence records what a
+        # retired field used to occupy, which no current declaration can state.
+        unpaired_reserved_numbers=tuple(sorted(explicit_reserved_numbers)),
+        unpaired_reserved_names=tuple(sorted(explicit_reserved_names)),
+    )
 
 
 def allocate_protobuf_field_numbers(
@@ -280,7 +308,13 @@ def read_lock_file(path: Path) -> dict[str, ProtobufFieldAllocation]:
             (cast(str, field["name"]), cast(int, field["number"]))
             for field in cast(list[dict[str, object]], entry.get("reservations", []))
         )
-        result[name] = ProtobufFieldAllocation(name=name, fields=fields, reservations=reservations)
+        result[name] = ProtobufFieldAllocation(
+            name=name,
+            fields=fields,
+            reservations=reservations,
+            unpaired_reserved_numbers=tuple(cast(list[int], entry.get("unpaired_reserved_numbers", []))),
+            unpaired_reserved_names=tuple(cast(list[str], entry.get("unpaired_reserved_names", []))),
+        )
     return result
 
 
@@ -289,6 +323,18 @@ def write_lock_file(path: Path, allocations: dict[str, ProtobufFieldAllocation])
         name: {
             "fields": [{"name": field, "number": number} for field, number in allocation.fields],
             "reservations": [{"name": field, "number": number} for field, number in allocation.reservations],
+            # Omitted when empty: every lockfile written before M04a must round
+            # -trip byte for byte, including the ones consumers commit.
+            **(
+                {"unpaired_reserved_numbers": list(allocation.unpaired_reserved_numbers)}
+                if allocation.unpaired_reserved_numbers
+                else {}
+            ),
+            **(
+                {"unpaired_reserved_names": list(allocation.unpaired_reserved_names)}
+                if allocation.unpaired_reserved_names
+                else {}
+            ),
         }
         for name, allocation in sorted(allocations.items())
     }
