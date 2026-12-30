@@ -895,6 +895,12 @@ describe('App', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(299));
     expect(client.openWorkspace).toHaveBeenCalledTimes(1);
+    // The transient status, asserted here rather than in the Playwright suite:
+    // it is observable only between the edit and the controller's 300 ms
+    // debounce, so a browser test racing to see it is a flake by construction.
+    expect(
+      screen.getByText('Synchronizing language services…'),
+    ).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(client.openWorkspace).toHaveBeenCalledTimes(2);
 
@@ -915,6 +921,62 @@ describe('App', () => {
     for (const [saved] of vi.mocked(repository.save).mock.calls) {
       expect(saved).not.toHaveProperty('diagnostics');
     }
+    vi.useRealTimers();
+  });
+
+  test('a completed save does not reopen the synchronized status', async () => {
+    // The playground showed "Synchronizing language services…" forever after
+    // creating a file: the status effect also depends on the persistence
+    // phase, so the debounced save flipping 'saving' -> 'saved' re-ran it and
+    // reset the status for a revision the controller had already accepted --
+    // which means it does no further work and never reports again. Whether the
+    // save landed before or after synchronization decided it, which is why the
+    // browser test was flaky rather than broken.
+    const client = new FakeCompilerClient();
+    const saves: Deferred<WorkspaceSaveResult>[] = [];
+    const repository: WorkspaceRepository = {
+      load: vi.fn(async (): Promise<WorkspaceLoadResult> => ({
+        status: 'missing',
+      })),
+      save: vi.fn((): Promise<WorkspaceSaveResult> => {
+        const request = deferred<WorkspaceSaveResult>();
+        saves.push(request);
+        return request.promise;
+      }),
+      remove: vi.fn(async () => undefined),
+    };
+    render(
+      <App createClient={() => client} createRepository={() => repository} />,
+    );
+    await initialize(client);
+    vi.useFakeTimers();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Model source' }), {
+      target: { value: 'domain broken {' },
+    });
+    // The save is in flight and deliberately unresolved, so the phase is
+    // 'saving' while the language service synchronizes.
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const request = latestRequest(client.workspaceRequests);
+    await act(async () => {
+      request.resolve({
+        workspace_revision: 2,
+        diagnostics: [documentDiagnostic],
+        source_hashes: {},
+      });
+      await request.promise;
+    });
+    expect(screen.getByText('Language services synchronized')).toBeTruthy();
+
+    // The save lands afterwards: 'saving' -> 'saved'.
+    const save = latestRequest(saves);
+    await act(async () => {
+      save.resolve('saved');
+      await save.promise;
+    });
+
+    expect(repository.save).toHaveBeenCalled();
+    expect(screen.getByText('Language services synchronized')).toBeTruthy();
     vi.useRealTimers();
   });
 

@@ -306,14 +306,23 @@ test('creates, validates, and restores a multi-file workspace', async ({
   await expect(sourceOutput(page)).toContainText(/domain\s*orders/);
 });
 
-// The "Language services synchronized" status transition is genuinely slow
-// under load -- the worker has to boot a Python runtime -- so its two waits
-// allow 30s rather than 10s. Retries stay configured for this test alone (via
-// its own describe block) so a genuine regression elsewhere still fails on the
-// first try. The 10s window was exhausting all three attempts on a loaded
-// machine, blocking the pre-push gate on a transition that completes in ~8s
-// when the machine is idle; widening the wait does not weaken the assertion,
-// which still requires the status to appear.
+// The "Language services synchronized" transition is genuinely slow under load
+// -- the worker has to boot a Python runtime -- so its waits allow 30s rather
+// than 10s.
+//
+// Two causes of its flakiness are fixed rather than retried around. It asserted
+// that the *transient* "Synchronizing language services…" status was visible,
+// which a browser cannot hold open and which synchronization usually wins --
+// App.test.tsx covers that transient status with the debounce held open
+// instead. And the status really did stick: a save landing after
+// synchronization re-ran the status effect for an already-accepted revision,
+// so the UI claimed to be synchronizing forever (App.test.tsx pins that too).
+//
+// A third cause is still open, so the retries stay for this test alone. Under
+// `--repeat-each` on a loaded machine roughly one run in six still ends with
+// the status stuck at "Synchronizing language services…" beside "Saved
+// locally" and one diagnostic, after the `completion.mdl` step -- measured, not
+// inferred. Remove the retries with that fix, not before.
 test.describe('cross-file live diagnostics', () => {
   test.describe.configure({ retries: 2 });
 
@@ -358,16 +367,10 @@ test.describe('cross-file live diagnostics', () => {
       { timeout: 10_000 },
     );
     await expect(
-      page.getByText('Synchronizing language services…'),
-    ).toBeVisible();
-    await expect(
       page.getByText('Language services synchronized'),
     ).toBeVisible({ timeout: 30_000 });
 
     await createWorkspaceFile(page, 'completion.mdl', 'dom');
-    await expect(
-      page.getByText('Synchronizing language services…'),
-    ).toBeVisible();
     await expect(
       page.getByText('Language services synchronized'),
     ).toBeVisible({ timeout: 30_000 });
