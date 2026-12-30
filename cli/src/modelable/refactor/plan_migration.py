@@ -31,6 +31,11 @@ from pathlib import Path
 from modelable.compiler.workspace import load_workspace
 from modelable.config import ModelableConfig, load_config
 from modelable.refactor._projection_source_block import discover_projection_source_blocks
+from modelable.refactor.convert_document_spelling import (
+    ConvertDocumentSpellingError,
+    convert_document_spelling,
+    discover_json_spellings,
+)
 from modelable.refactor.convert_generate import (
     ConvertGenerateError,
     convert_generate,
@@ -123,6 +128,25 @@ class WireConversionPreview:
 
 
 @dataclass(frozen=True)
+class DocumentSpellingConversionPreview:
+    """The workspace-wide `json` -> `document` respelling (M02g).
+
+    One entry for the whole workspace: the spelling is lexical and per
+    occurrence, so there is no declaration to convert one at a time, and a
+    half-respelled workspace would be a worse state than either end.
+    """
+
+    files: tuple[Path, ...]
+    occurrences: int
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
 class GenerateConversionPreview:
     scopes: tuple[str, ...]
     targets: tuple[str, ...]
@@ -140,12 +164,17 @@ class MigrationPreview:
     overlay_conversions: tuple[OverlayConversionPreview, ...]
     wire_conversions: tuple[WireConversionPreview, ...] = ()
     generate_conversions: tuple[GenerateConversionPreview, ...] = ()
+    document_spelling_conversions: tuple[DocumentSpellingConversionPreview, ...] = ()
 
     @property
     def _entries(
         self,
     ) -> tuple[
-        ProjectionConversionPreview | OverlayConversionPreview | WireConversionPreview | GenerateConversionPreview,
+        ProjectionConversionPreview
+        | OverlayConversionPreview
+        | WireConversionPreview
+        | GenerateConversionPreview
+        | DocumentSpellingConversionPreview,
         ...,
     ]:
         return (
@@ -153,6 +182,7 @@ class MigrationPreview:
             *self.overlay_conversions,
             *self.wire_conversions,
             *self.generate_conversions,
+            *self.document_spelling_conversions,
         )
 
     @property
@@ -277,9 +307,23 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
         except ConvertGenerateError as exc:
             generate_previews.append(GenerateConversionPreview(scopes, (), None, str(exc)))
 
+    document_previews: list[DocumentSpellingConversionPreview] = []
+    spelling_sites = discover_json_spellings(sources_by_path)
+    if spelling_sites:
+        files = tuple(path for path, _ in spelling_sites)
+        occurrences = sum(count for _, count in spelling_sites)
+        try:
+            spelling_result = convert_document_spelling(workspace_root)
+            document_previews.append(
+                DocumentSpellingConversionPreview(files, occurrences, spelling_result.diff_text, None)
+            )
+        except ConvertDocumentSpellingError as exc:
+            document_previews.append(DocumentSpellingConversionPreview(files, occurrences, None, str(exc)))
+
     return MigrationPreview(
         tuple(projection_previews),
         tuple(overlay_previews),
         tuple(wire_previews),
         tuple(generate_previews),
+        tuple(document_previews),
     )

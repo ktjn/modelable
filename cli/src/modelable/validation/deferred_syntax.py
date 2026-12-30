@@ -57,20 +57,13 @@ _DUPLICATE_PROJECTION_SOURCE_MESSAGE = (
 
 
 _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
-    "pt_json": (
-        "the `json` value type is renamed to `document` in Modelable 3.0; both keywords "
-        "declare the same JSON value domain, so respelling changes no generated artifact, "
-        "signature or compatibility result."
-    ),
     "reservation_block": (
         "`reserved protobuf {}` is removed in Modelable 3.0; reservations move to a "
         "version-controlled Protobuf field-number lockfile, allocated per mapping."
     ),
 }
-"""Retired in 3.0, still a warning: each of these lacks a complete conversion.
+"""Retired in 3.0, still a warning: this one lacks a complete conversion.
 
-- `pt_json` -- C16 added the `document` keyword, but nothing respells an
-  existing declaration, so a rejection would point nowhere.
 - `reservation_block` -- M04 recorded the transfer into the field-number
   lockfile as blocked by a schema mismatch: inline evidence is unpaired
   name-only or number-only, the lockfile's reservations are paired tuples.
@@ -79,6 +72,12 @@ Move an entry into `_MIGRATION_REJECTED_MESSAGES` when its converter lands.
 """
 
 _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
+    "pt_json": (
+        "the `json` value type is renamed to `document` in Modelable 3.0; both keywords declare the "
+        "same JSON value domain, so respelling changes no generated artifact, signature or "
+        "compatibility result. Run `modelable migrate --preview` to see the respelling, then "
+        "`modelable migrate --apply` to write it."
+    ),
     "ann_wire": (
         "inline `@wire(...)` is removed in Modelable 3.0; representation options move to an "
         "independent MDL `mapping` declaration (`as`/`using`/`type`). Run `modelable migrate --preview` "

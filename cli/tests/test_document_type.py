@@ -109,17 +109,19 @@ def test_document_keyword_does_not_reserve_the_identifier() -> None:
     ]
 
 
-def test_legacy_json_type_produces_a_migration_warning() -> None:
+def test_legacy_json_type_is_rejected() -> None:
+    """Rejected rather than warned since M02g gave the respelling a converter:
+    the message names `document` and the command that writes it."""
     workspace = load_workspace_from_sources(
         [WorkspaceDocumentSource(path=Path("orders.mdl"), uri="file:///orders.mdl", text=_source("json"))]
     )
 
-    assert workspace.errors == []
-    migrate_warnings = [item for item in workspace.warnings if item.code == "MIGRATE"]
-    assert len(migrate_warnings) == 3
-    assert all("document" in item.message for item in migrate_warnings)
-    assert all("3.0" in item.message for item in migrate_warnings)
-    assert all(item.line is not None for item in migrate_warnings)
+    rejections = [item for item in workspace.errors if item.code == "MIGRATE"]
+    assert len(rejections) == 3
+    assert all("document" in item.message for item in rejections)
+    assert all("modelable migrate" in item.message for item in rejections)
+    assert all(item.line is not None for item in rejections)
+    assert not [item for item in workspace.warnings if item.code == "MIGRATE"]
 
 
 def test_document_type_produces_no_migration_warning() -> None:
