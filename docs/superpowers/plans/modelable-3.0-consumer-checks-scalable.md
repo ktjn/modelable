@@ -18,7 +18,7 @@ applies here unchanged, so this file records only what differs and the results.
 | 2 · Compare against the manifest | complete, clean under a 3.0 build |
 | 2a · Preview inline `@wire` conversions | complete, 0 blocked, 0 needing review |
 | 3 · Apply and verify against a 3.0 build | **rehearsed on a copy**, clean |
-| 3 · Return against the consumer's own gate | **not run** — see [Not yet done](#not-yet-done) |
+| 3 · Return against the consumer's own gate | Rust build **complete**; full gate needs Linux — see [step 3](#step-3--return-against-scalables-own-build) |
 
 ## What differs from Observable
 
@@ -107,14 +107,63 @@ Scalable carries none of the shapes that produced Observable's four defects: no
 `json.fieldCase`, no clickhouse codecs, no storage-bound ClickHouse projections,
 no declaration written without a version header.
 
+## Step 3 — return against Scalable's own build
+
+Run on 2026-12-30 natively on Windows, against a `git worktree` of `ff6f3cd6`
+with the migration applied (20 + 4 = 24 conversions) and `MODELABLE_BIN` pointed
+at a `next` build (`b32d9d87`, M04b). The earlier WSL blocker was a missing C
+toolchain in WSL, not a repository problem: `cc` is absent there. Native Windows
+has `cargo`, `rustc`, `cargo-nextest` and a JDK, so the Rust half runs.
+
+| Command | Result |
+|---|---|
+| `cargo build -p scalable-model` | passes |
+| `cargo build -p marketplace-{accounts,ordering,catalog-inventory,ledger,foundation}` | passes |
+| `cargo nextest run` on those six crates | 3 tests, all pass |
+| `cargo build --workspace --locked` | **passes**, whole workspace |
+| `cargo nextest run --workspace --locked` | **test compile fails, platform-only** |
+
+The workspace test compile fails in `crates/scalable-node`'s own test code, on
+`std::fs::Permissions::from_mode(0o755)` — a Unix-only API, unavailable on
+Windows. It is reached before any generated model code and is independent of the
+migration.
+
+Still outstanding: `bash scripts/local-ci.sh` in full. `cargo fmt`/`clippy`, the
+dlopen module-artifact steps, the recorded-history checker and the TLC step are
+Linux-shaped, so the complete gate needs a Linux host. What a Linux run must
+still confirm, beyond the above: clippy warnings, module loading, histories.
+
+## A version-skew hazard this exposed
+
+`modelable` 2.3.2 **silently generates different JSON encoding from a migrated
+workspace**, and nothing in Scalable's build can detect it:
+
+| Source | Build | `capacity: u64`, `*Millis: i64` in JSON |
+|---|---|---|
+| pre-migration `@wire(json: "number")` | 2.3.2 | number — what the consumer builds against today |
+| post-migration `mapping … json { … using number }` | 2.3.2 | **string** |
+| post-migration | `next` | number — correct |
+
+2.3.2 parses the `mapping` declaration but its rust emitter does not read the
+`json` representation from it, so the 64-bit default (string, for JavaScript
+safe-integer range) applies instead. Verified three ways: stripping the mappings
+from the migrated file gives 2.3.2 the same string output, and adding an
+explicit `[mappings]` selection does not change it either, so this is neither a
+selection problem nor a migration defect — the wiring is `next`-only.
+
+`build-support/modelable_binary.rs` asserts `REQUIRED_MODELABLE_VERSION`, but
+**the `next` build also reports `2.3.2`**, so the assertion cannot tell the two
+apart. Consequences for the release sequence:
+
+- The migration must not be committed to Scalable before a `modelable` whose
+  reported version differs from `2.3.2` exists — that is, not before 3.0.0 is
+  released and the pin is bumped in the same commit.
+- Any rehearsal on a copy must set `MODELABLE_BIN` explicitly, as this one did.
+
 ## Not yet done
 
-- **A return against Scalable's own gate.** `bash scripts/local-ci.sh` could not
-  run from the machine this was rehearsed on: it requires `cargo-nextest` and a
-  JDK (both absent), and `cargo build --workspace --locked` in WSL fails in the
-  `libc`/`serde_core` build scripts with
-  `could not exec the linker 'cc': Permission denied` — before any Scalable code
-  or `modelable` is reached. Q03 release acceptance still requires that return.
+- **The complete `scripts/local-ci.sh` gate**, which needs a Linux host (above).
 - **The migration itself is not applied** to the consumer repository. Only the
   version bump was committed there; every migration figure above comes from a
-  copy.
+  worktree copy. Applying it requires 3.0.0 and the pin bump together, per the
+  version-skew hazard above.
