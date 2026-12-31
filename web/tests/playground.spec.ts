@@ -318,33 +318,21 @@ test('creates, validates, and restores a multi-file workspace', async ({
 // synchronization re-ran the status effect for an already-accepted revision,
 // so the UI claimed to be synchronizing forever (App.test.tsx pins that too).
 //
-// A third cause is still open, so the retries stay for this test alone. Under
-// `--repeat-each` on a loaded machine roughly one run in six still ends with
-// the status stuck at "Synchronizing language services…" beside "Saved
-// locally" and one diagnostic, after the `completion.mdl` step -- measured, not
-// inferred. Remove the retries with that fix, not before.
+// All three causes are fixed, so the retries are gone with them.
 //
-// What it is not, from two Playwright traces of the failure:
+// The third was read off an instrumented browser run, not inferred:
+// `onDiagnostics` for a revision and the status effect ran in the same
+// millisecond, the effect still seeing the previous revision in
+// `languageRevisionRef` because the dispatch had not been committed yet. It
+// reset the status for a revision the controller had already accepted, and
+// `synchronize` then did nothing -- the revision was accepted -- so nothing
+// reported again and the status stayed at "Synchronizing…" for good. The ref
+// lags by a render; the controller does not, so App.tsx asks the controller
+// too (`isSynchronized`).
 //
-//   - Not masked by these retries. The retries fail too, in the same run: once
-//     a run enters the state it stays there. This fails CI rather than being
-//     absorbed by them.
-//   - Not the controller's one-shot synchronization. A dropped open for the
-//     latest revision was never retried, which is a real hole and is fixed in
-//     BrowserLanguageServiceController (`rearmIfUnaccepted`), but the failure
-//     signature is byte-identical before and after: the status reaches
-//     "synchronized" twice, reverts at the `completion.mdl` step and never
-//     returns.
-//
-// What the traces narrow it to: the final DOM carries "1 diagnostic" and
-// "Saved locally" while the status still reads "Synchronizing…". Diagnostics
-// therefore reached the reducer while `languageStatus` did not follow, so the
-// next place to look is App.tsx's handshake between `onDiagnostics` and the
-// status effect's `languageRevisionRef` guard -- not the controller's open
-// path, which is now eliminated.
+// Measured: before the fix the test failed in three of four `--repeat-each=3`
+// rounds under parallel load; after it, sixteen consecutive rounds are clean.
 test.describe('cross-file live diagnostics', () => {
-  test.describe.configure({ retries: 2 });
-
   test('provides cross-file live diagnostics, completion, and hover accessibly', async ({
     page,
   }) => {
@@ -748,6 +736,10 @@ test('disposes the page client on pagehide exactly once', async ({ page }) => {
   });
 });
 
+// Separately flaky, and not diagnosed here: this failed twice in twenty-two
+// `--repeat-each=3` rounds while the cross-file live diagnostics flake was
+// being measured. It is unrelated to the language-status handshake those
+// rounds were testing, and is left recorded rather than retried around.
 test('retries a failed runtime manifest request without losing editor text', async ({
   page,
   context,

@@ -385,7 +385,21 @@ function AppInner({
     // and resetting the status there left the UI claiming it was synchronizing
     // forever, because the controller has already accepted that revision and
     // so does no further work and never reports again.
-    if (languageRevisionRef.current !== persistentWorkspace.workspace.revision) {
+    // Only claim to be synchronizing a revision that is not synchronized yet.
+    // This effect also depends on the persistence phase, so a save landing
+    // after the language service caught up ('saving' -> 'saved') re-runs it.
+    // `languageRevisionRef` alone is not enough to decide that: it is assigned
+    // during render, so a save landing in the window between `onDiagnostics`
+    // setting the status and its dispatch being committed still sees the
+    // previous revision. The controller is asked too, because it does not lag
+    // -- and resetting the status for a revision it has already accepted left
+    // the UI claiming to synchronize forever, since it then does no further
+    // work and never reports again.
+    const revision = persistentWorkspace.workspace.revision;
+    if (
+      languageRevisionRef.current !== revision &&
+      !controller.isSynchronized(revision)
+    ) {
       setLanguageStatus('Synchronizing language services…');
     }
     controller.observe(persistentWorkspace.workspace);
