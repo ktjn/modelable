@@ -128,17 +128,17 @@ def _normalise(rendered: str) -> str:
     return re.sub(r"0x[0-9a-f]{2},", "", without_metadata)
 
 
-def test_rust_ignores_a_string_encoded_plain_int(tmp_path: Path) -> None:
-    """Recorded, not fixed here: `rust` renders a plain `int` the same way
-    whether or not a string encoding is requested, while json-schema,
-    typescript, csharp, python and go all honour it. The same cross-target
-    inconsistency T06a fixed for a declaration-level `fieldCase`. Fixing it
-    changes output for workspaces carrying the annotation today, so it needs its
-    own slice; what matters here is that the mapping is no worse than the
-    annotation it replaces."""
+def test_rust_honours_a_string_encoded_plain_int(tmp_path: Path) -> None:
+    """C22 recorded rust as honouring neither form on a plain `int` while
+    json-schema, typescript, csharp, python and go honoured both — the same
+    cross-target inconsistency T06a fixed for a declaration-level `fieldCase`.
+    Both forms are honoured now, and still identically to each other, which is
+    what keeps the conversion byte-faithful."""
     plain = _emit(tmp_path / "plain", _PLAIN, "rust")
     annotated = _emit(tmp_path / "annotated", _ANNOTATION, "rust")
     mapped = _emit(tmp_path / "mapped", _MAPPED, "rust")
 
-    assert _normalise(plain) == _normalise(annotated)
-    assert _normalise(plain) == _normalise(mapped)
+    assert _normalise(annotated) == _normalise(mapped)
+    assert 'with = "modelable_json_str"' in annotated
+    assert 'with = "modelable_json_str"' in mapped
+    assert "modelable_json_str" not in plain

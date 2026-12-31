@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./schema.json
+# Rust honours a string JSON representation on a plain `int` (T11b, D1).
+# Closes the first of the two findings C22 recorded and deliberately did
+# not fix. Targets `next`.
+#
+# C22 widened `using` to accept a plain `int`, matching the kinds
+# `@wire(json: "string")` has always accepted, and measured which
+# emitters honoured it: json-schema, typescript, csharp, python and go
+# all did, from both the annotation and the mapping. Rust honoured
+# neither. That is the same cross-target inconsistency T06a fixed for a
+# declaration-level `fieldCase`, and the Observable consumer check showed
+# what leaving one in place costs: the consumer wrote a workaround into
+# its own tests to compensate for a schema that disagreed with the
+# TypeScript generated beside it.
+#
+# The defect is one gate. `_primitive_to_rust` maps a plain `int` to
+# `i64`, the same Rust type a declared `i64` uses, and the serde gate
+# tested `shape.ref in {"i64", "u64", "i128", "u128"}` -- the MDL kind,
+# where `int` is absent. So a field declared to serialize as a JSON
+# string was silently serialized as a number, against five other targets
+# emitting a string from the same declaration.
+#
+# The default is deliberately not touched. `string` is the default for
+# the wide kinds because they exceed JavaScript's safe-integer range; a
+# plain `int` has no such problem and stays a number unless a
+# representation says otherwise. The fix therefore applies only to an
+# explicit `string`, and a test pins the unannotated case, because
+# flipping that default would rewrite every plain-`int` field in every
+# rust-emitting workspace.
+#
+# A second inconsistency, found while fixing this and NOT fixed: a
+# `semantic` declaration over a plain `int` renders as
+# `Millis(#[serde(with = "modelable_json_str")] pub i64)` -- a JSON
+# string by default -- while a plain `int` field is a number. That path
+# sees only the Rust type, so it cannot tell `int` from `i64` at all.
+# Changing it would alter output for every workspace with a semantic int
+# and the intended default there is not obvious, so it is recorded
+# rather than guessed at.
+system: {id: modelable-3.0-t11b-slice, version: "0.1", status: draft}
+capabilities:
+  - id: rust-plain-int-representation
+    version: "0.1"
+    status: specified
+    description: >-
+      Rust's generated serde honours an explicit `string` JSON
+      representation on a plain `int` field, from a mapping's `using` and
+      from the legacy annotation alike, and leaves the unannotated
+      default a number.
+    preconditions:
+      - a plain `int` field carrying a `string` JSON representation
+    postconditions:
+      - The field carries the `modelable_json_str` serde codec.
+      - An unannotated plain `int` field carries no codec.
+    invariants:
+      - The annotation and the mapping produce identical output.
+    failure_modes: []
+components:
+  - id: rust-plain-int-representation-unit
+    version: "0.1"
+    status: specified
+    description: One serde gate in the rust field renderer.
+    provides: [rust-plain-int-representation]
+    source_paths:
+      - cli/src/modelable/emitters/rust.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_emit_rust_mapping.py
+      - cli/tests/test_mapping_int_representation.py
+    formal_assessment:
+      applies: false
+      rationale: "One predicate in an emitter's attribute selection; no concurrency, protocol or persisted schema."
+requirements:
+  - id: MOD-30-T11B-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rust-plain-int-representation
+    category: functional
+    criteria:
+      - "A plain `int` field with a mapping's `json { f using string }` carries `#[serde(with = \"modelable_json_str\")]`, and an optional one carries the `::option` variant."
+      - "The legacy `@wire(json: \"string\")` form produces identical output to the mapping, which is what keeps `modelable migrate` byte-faithful for such a field."
+      - "A sibling plain `int` field with no representation carries no codec, so the override stays scoped to the field it names."
+  - id: MOD-30-T11B-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: rust-plain-int-representation
+    category: semantic
+    criteria:
+      - "An unannotated plain `int` field is still a JSON number: `string` remains the default only for the wide kinds, which exceed JavaScript's safe-integer range."
+      - "`samples/mvp` is the only workspace in the repository whose rust output changes, and it changes to agree with the five targets that already honoured the representation."
+      - "Neither known consumer is affected: neither Scalable nor Observable declares a `string` JSON representation anywhere."
+  - id: MOD-30-T11B-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-t11b-slice
+    category: functional
+    criteria:
+      - "C22's test pinning the unfixed behaviour is updated to pin the fix, not deleted, and still asserts the annotation and the mapping agree."
+      - "The semantic-declaration inconsistency found alongside is recorded in the roadmap and this spec rather than silently left."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: t11b-flipping-the-plain-int-default
+    target: rust-plain-int-representation
+    treatment: mitigation
+    mitigated_by: [MOD-30-T11B-02]
+  - id: t11b-verification-category-gap
+    target: modelable-3.0-t11b-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-T11B-03]
+    waives: verification-category
+    expires: verification
+evidence: []

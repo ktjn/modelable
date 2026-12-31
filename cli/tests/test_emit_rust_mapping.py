@@ -162,3 +162,58 @@ domain types {
     b_block = content.split("pub a:")[1].split("pub b:")[0]
     assert "modelable_json_str" not in a_block
     assert 'with = "modelable_json_str"' in b_block
+
+
+def test_a_plain_int_honours_an_explicit_string_representation(tmp_path: Path) -> None:
+    """C22 recorded this as rust's own cross-target inconsistency: json-schema,
+    typescript, csharp, python and go all honour a `string` representation on a
+    plain `int`, and rust honoured neither the mapping nor the annotation. A
+    plain `int` renders as `i64`, the same Rust type a declared `i64` uses, so
+    the field was silently serialized as a JSON number against five other
+    targets emitting a string from the same declaration.
+    """
+    content = _emit(
+        tmp_path,
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a: int
+    b: int
+  }
+  mapping Legacy for Counters @ 1 {
+    json { a using string }
+  }
+}
+""",
+    )
+
+    a_block = content.split("pub a:")[0].rsplit("pub struct", 1)[-1]
+    b_block = content.split("pub a:")[1].split("pub b:")[0]
+    assert 'with = "modelable_json_str"' in a_block
+    assert "modelable_json_str" not in b_block
+
+
+def test_a_plain_int_still_defaults_to_a_json_number(tmp_path: Path) -> None:
+    """The half that must not change. `string` is the default for the wide
+    kinds, because they exceed JavaScript's safe-integer range; a plain `int`
+    has no such problem and stays a number unless a representation says
+    otherwise. Flipping that default would rewrite every plain-`int` field in
+    every rust-emitting workspace.
+    """
+    content = _emit(
+        tmp_path,
+        """
+domain types {
+  owner: "test-team"
+  entity Counters @ 1 (additive) {
+    @key id: uuid
+    a: int
+  }
+}
+""",
+    )
+
+    assert "pub a: i64" in content
+    assert "modelable_json_str" not in content
