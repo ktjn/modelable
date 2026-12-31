@@ -573,4 +573,86 @@ describe('BrowserLanguageServiceController', () => {
     expect(onDiagnostics).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
   });
+
+  // The third cause of the cross-file live diagnostics e2e flake, measured
+  // from a Playwright trace: after the last edit the status stayed at
+  // "Synchronizing language services…" and never recovered. A single
+  // synchronization attempt is all `synchronize` makes -- its loop body ends
+  // in `return` -- and it clears the debounce timer that would have retried.
+  // So a stale rejection or a mismatched revision echo for the *latest*
+  // revision is dropped silently and nothing is left to ask again. Earlier
+  // revisions self-heal, because the next edit schedules a new timer; the last
+  // one has no next edit.
+  test('retries a stale rejection of the latest observed revision', async () => {
+    const client = new FakeClient();
+    client.openWorkspace.mockImplementationOnce(() =>
+      Promise.reject(
+        new BrowserCompilerError('STALE_WORKSPACE', 'superseded'),
+      ),
+    );
+    const onDiagnostics = vi.fn();
+    const onError = vi.fn();
+    const controller = new BrowserLanguageServiceController(client, {
+      onDiagnostics,
+      onError,
+    });
+
+    controller.observe(workspaceAt(4));
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+    expect(onDiagnostics).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+    expect(onDiagnostics).toHaveBeenCalledWith(4, []);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  test('retries a mismatched revision echo for the latest observed revision', async () => {
+    const client = new FakeClient();
+    client.openWorkspace.mockImplementationOnce((revision: number) =>
+      Promise.resolve({
+        ...opened(revision),
+        workspace_revision: revision - 1,
+      }),
+    );
+    const onDiagnostics = vi.fn();
+    const controller = new BrowserLanguageServiceController(client, {
+      onDiagnostics,
+    });
+
+    controller.observe(workspaceAt(6));
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+    expect(onDiagnostics).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+    expect(onDiagnostics).toHaveBeenCalledWith(6, []);
+  });
+
+  test('does not retry after a reported failure, which the retry button owns', async () => {
+    const client = new FakeClient();
+    client.openWorkspace.mockImplementation(() =>
+      Promise.reject(
+        new BrowserCompilerError(
+          'LANGUAGE_UNAVAILABLE',
+          'Language services unavailable',
+        ),
+      ),
+    );
+    const onError = vi.fn();
+    const controller = new BrowserLanguageServiceController(client, {
+      onError,
+    });
+
+    controller.observe(workspaceAt(7));
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await Promise.resolve();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
 });
