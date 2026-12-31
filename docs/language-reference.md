@@ -477,7 +477,7 @@ Aggregation functions (`count`, `sum`, `min`, `max`, `avg`) are a closed set —
 projection BillingCustomer @ 1
   from customer.Customer @ >=2 <3 as c
 {
-  ...
+  customerId <- c.customerId
 }
 ```
 
