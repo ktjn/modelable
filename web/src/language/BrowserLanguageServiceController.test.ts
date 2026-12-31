@@ -583,6 +583,28 @@ describe('BrowserLanguageServiceController', () => {
   // revision is dropped silently and nothing is left to ask again. Earlier
   // revisions self-heal, because the next edit schedules a new timer; the last
   // one has no next edit.
+  // The third cause of the cross-file live diagnostics flake. An instrumented
+  // browser run showed `onDiagnostics` for revision 176 and the status effect
+  // running in the same millisecond, the effect still seeing the previous
+  // revision in its React ref because the dispatch had not been committed yet.
+  // It reset the status for a revision already accepted here, and `synchronize`
+  // then did nothing because the revision was accepted -- so nothing reported
+  // again and the UI claimed to synchronize forever. App.tsx asks this instead
+  // of trusting the ref, which lags by a render.
+  test('reports a revision as synchronized once its open was accepted', async () => {
+    const client = new FakeClient();
+    const controller = new BrowserLanguageServiceController(client);
+
+    expect(controller.isSynchronized(2)).toBe(false);
+
+    controller.observe(workspaceAt(2));
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.resolve();
+
+    expect(controller.isSynchronized(2)).toBe(true);
+    expect(controller.isSynchronized(3)).toBe(false);
+  });
+
   test('retries a stale rejection of the latest observed revision', async () => {
     const client = new FakeClient();
     client.openWorkspace.mockImplementationOnce(() =>

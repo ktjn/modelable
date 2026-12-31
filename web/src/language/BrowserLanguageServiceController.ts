@@ -178,6 +178,21 @@ export class BrowserLanguageServiceController {
     );
   }
 
+  /**
+   * Whether this revision has already been synchronized.
+   *
+   * The controller is the authority on that, and a React ref holding the last
+   * published revision is not: the ref is assigned during render, so between
+   * `onDiagnostics` setting the status and its dispatch being committed it
+   * still holds the previous revision. An effect running in that window would
+   * otherwise reset the status for a revision already accepted here -- after
+   * which `synchronize` does nothing, because the revision is accepted, and
+   * nothing ever reports again.
+   */
+  isSynchronized(workspaceRevision: number): boolean {
+    return this.acceptedRevision === workspaceRevision;
+  }
+
   async retry(): Promise<void> {
     if (
       this.disposed ||
