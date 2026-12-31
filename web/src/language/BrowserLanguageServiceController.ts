@@ -81,8 +81,39 @@ export class BrowserLanguageServiceController {
           this.inFlight = undefined;
         }
       }
+      this.rearmIfUnaccepted(workspaceRevision);
       return;
     }
+  }
+
+  /**
+   * Schedules another attempt when an attempt ended without accepting the
+   * revision still being observed.
+   *
+   * `synchronize` makes exactly one attempt -- its loop body ends in `return`
+   * -- and clearing the debounce timer leaves nothing to ask again. A stale
+   * rejection or a mismatched revision echo is therefore dropped silently, and
+   * for every revision but the last that is invisible, because the next edit
+   * schedules its own timer. For the last one it left the UI claiming to
+   * synchronize forever.
+   *
+   * A reported failure is excluded: the status then names the error and the
+   * retry button owns the next attempt.
+   */
+  private rearmIfUnaccepted(workspaceRevision: number): void {
+    if (
+      this.disposed ||
+      this.lastFailure !== undefined ||
+      this.observed?.revision !== workspaceRevision ||
+      this.acceptedRevision === workspaceRevision
+    ) {
+      return;
+    }
+    this.clearTimer();
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.synchronize(workspaceRevision);
+    }, 300);
   }
 
   async completion(

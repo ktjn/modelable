@@ -323,6 +323,25 @@ test('creates, validates, and restores a multi-file workspace', async ({
 // the status stuck at "Synchronizing language services…" beside "Saved
 // locally" and one diagnostic, after the `completion.mdl` step -- measured, not
 // inferred. Remove the retries with that fix, not before.
+//
+// What it is not, from two Playwright traces of the failure:
+//
+//   - Not masked by these retries. The retries fail too, in the same run: once
+//     a run enters the state it stays there. This fails CI rather than being
+//     absorbed by them.
+//   - Not the controller's one-shot synchronization. A dropped open for the
+//     latest revision was never retried, which is a real hole and is fixed in
+//     BrowserLanguageServiceController (`rearmIfUnaccepted`), but the failure
+//     signature is byte-identical before and after: the status reaches
+//     "synchronized" twice, reverts at the `completion.mdl` step and never
+//     returns.
+//
+// What the traces narrow it to: the final DOM carries "1 diagnostic" and
+// "Saved locally" while the status still reads "Synchronizing…". Diagnostics
+// therefore reached the reducer while `languageStatus` did not follow, so the
+// next place to look is App.tsx's handshake between `onDiagnostics` and the
+// status effect's `languageRevisionRef` guard -- not the controller's open
+// path, which is now eliminated.
 test.describe('cross-file live diagnostics', () => {
   test.describe.configure({ retries: 2 });
 
