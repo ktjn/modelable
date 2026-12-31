@@ -1867,9 +1867,11 @@ def _serde_attrs_for_field(
     if (
         not clickhouse
         and not has_type_override
-        and json_encoding != "number"
         and shape.kind == "primitive"
-        and shape.ref in {"i64", "u64", "i128", "u128"}
+        and (
+            (json_encoding != "number" and shape.ref in {"i64", "u64", "i128", "u128"})
+            or (json_encoding == "string" and shape.ref == "int")
+        )
     ):
         return [f'#[serde(with = "modelable_json_str{suffix}")]']
     return []

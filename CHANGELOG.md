@@ -6,6 +6,10 @@ releases could contain breaking changes when called out explicitly.
 
 ## [Unreleased]
 
+### Fixed
+
+- `rust` now honours an explicit `string` JSON representation on a plain `int` field, from a mapping's `using` and from `@wire(json: "string")` alike. C22 recorded rust as honouring neither while json-schema, typescript, csharp, python and go honoured both: `int` maps to the Rust type `i64`, but the serde gate tested the MDL kind, where `int` was absent from `{i64, u64, i128, u128}`. A field declared to serialize as a JSON string was silently serialized as a number against five other targets emitting a string from the same declaration. The unannotated default is unchanged — `string` is the default only for the wide kinds, which exceed JavaScript's safe-integer range — and a test pins that. `samples/mvp` is the only workspace in the repository whose output changes; neither known consumer declares a `string` representation anywhere.
+
 ### Added
 
 - `modelable migrate --preview`/`--apply` move an inline `reserved protobuf {}` block into the field-number ledger, writing the ledger before the sources so no state loses the evidence. The generated Protobuf and gRPC bytes must be identical across the move — the renderer merges inline and ledger evidence into the same `reserved` statements, so nothing else would be acceptable — and a name reserved this way still blocks reintroducing that field once the ledger is its only record. One shape is refused by name instead: inline evidence is version-scoped by where the block sits, while the ledger's is declaration-wide, so a block on `Order @ 2` reserving a name `Order @ 1` still declares cannot move without turning the earlier version's own field into a reintroduction. `reserved protobuf {}` therefore still warns rather than being rejected; rejecting it while that shape cannot convert would strand such a workspace.
