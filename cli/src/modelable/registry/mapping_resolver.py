@@ -111,6 +111,21 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
                     continue
                 fields = _declaration_fields(candidate.declaration)
                 for target_block in mapping.targets:
+                    if target_block.naming is not None:
+                        diagnostics.append(
+                            Diagnostic(
+                                code="MAP-006",
+                                message=(
+                                    f"mapping {mapping.name!r} target {target_block.target!r} declares naming "
+                                    f"{target_block.naming!r} for "
+                                    f"{target_domain}.{target_name}@{candidate.version_number}, but naming resolves "
+                                    "at domain scope only; declare it on a mapping without a `for` clause, or give "
+                                    "each field its own `as` name here"
+                                ),
+                                severity="error",
+                                path=path,
+                            )
+                        )
                     for field_option in target_block.fields:
                         if not _field_path_exists(fields, field_option.field_path.split(".")):
                             diagnostics.append(

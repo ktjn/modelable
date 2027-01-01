@@ -1040,10 +1040,15 @@ domain customer {
 ```
 
 **`naming <case>`** applies a case convention to every field's name for that
-target. It resolves at **domain scope only**, so it belongs on an unnamed
-mapping; a declaration-scoped mapping that needs a convention spells out one
+target. It resolves at **domain scope only**, so it belongs on a mapping with no
+`for` clause; a declaration-scoped mapping that needs a convention spells out one
 `as` per field instead. Accepted: `snake_case`, `camelCase`, `PascalCase`,
 `SCREAMING_SNAKE_CASE`, `kebab-case`.
+
+`naming` on a mapping that *does* carry a `for` clause is **rejected**
+(`MAP-006`), naming both forms that work. It was previously accepted and
+silently changed nothing, which is the construct-without-behaviour the
+truthful-capabilities gate forbids.
 
 **`using <representation>`** selects from a closed vocabulary, decided by the
 field's value family:
@@ -1110,7 +1115,7 @@ Rejected when the workspace loads, each with its own diagnostic code:
 | `MAP-002` | a `using` value unsupported for the field's value family, or two domain-level naming conventions disagreeing for one target |
 | `MAP-003` | two mappings target one declaration and target with overlapping version ranges and neither is more specific |
 | `MAP-005` | no declared version matches the `for ... @ version_spec` |
-| `MAP-006` | a block or option that means nothing for the declaration it is on, such as a field entry on a `semantic` declaration |
+| `MAP-006` | a block or option that means nothing for the declaration it is on, such as a field entry on a `semantic` declaration, or `naming` on a declaration-scoped mapping |
 
 ### 4.6 Compatibility
 

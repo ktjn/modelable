@@ -12,6 +12,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- A `naming <case>` option on a declaration-scoped mapping is rejected with `MAP-006` instead of being silently ignored. `naming` resolves at domain scope only — the resolver builds that layer from mappings with no `for` clause — so `mapping OrderJson for Order @ 1 { json { naming snake_case } }` validated clean and changed no output at all. That is the construct-without-behaviour the truthful-capabilities gate forbids, and the same shape as the json-schema `fieldCase` gap a consumer wrote a workaround for. The message names both forms that do work: a mapping without a `for` clause, or one `as` per field. No workspace in the repository or either known consumer uses the rejected form.
+
 ## [3.0.0] - 2027-01-01
 
 ### Added
