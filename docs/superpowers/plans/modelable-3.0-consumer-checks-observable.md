@@ -16,12 +16,12 @@ Scalable needs the same run, recorded separately.
 | 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete and clean on 2.3.2; drifts under 3.0 (see [step 3](#step-3-results)) |
 | 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | complete, 0 blocked |
 | 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | yes | **rehearsed on a copy**, clean |
-| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh` | partly | Rust half **complete**, repeated against the 3.0.0 candidate; frontend not run |
+| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh`, `npm` | yes | **complete** — Rust half against the 3.0.0 candidate, frontend half at `9a42feee` |
 
 Every step has now been executed at least once against a copy of the real
 workspace, including a return against Observable's own Rust build and tests —
-see [step 3 results](#step-3-results). The frontend half is outstanding, and
-generated TypeScript does not drift. Scalable's run is recorded in
+see [step 3 results](#step-3-results). The frontend half is returned too, so
+nothing in this entry is outstanding. Scalable's run is recorded in
 [its own file](modelable-3.0-consumer-checks-scalable.md).
 
 Observable's result is recorded in that repository at
@@ -333,12 +333,28 @@ re-running the whole suite. Attribution of the difference:
   binary hashes identically across the migration, so it does not link any
   regenerated file. These targets are container-backed and run in parallel.
 
-### Not yet done
+### The frontend half, returned
 
-- The non-Rust half of Observable's gate: the frontend build and tests were not
-  run, since the worktree has no `node_modules`. Generated TypeScript does not
-  drift, so no generated input to the frontend changed; that is an argument, not
-  a return.
+Run on 2027-01-01 against Observable's `main` at `9a42feee`, which carries both
+the 3.0 migration and the workspace-scope collapse. The earlier runs skipped it
+only because a fresh `git worktree` has no `node_modules`; the repository itself
+has them, so `scripts/local-ci.sh`'s `lane_frontend` steps run directly.
+
+| step | result |
+|---|---|
+| `npm run typecheck` (`tsc --noEmit`) | pass |
+| `npm run lint` | pass — 407 files, 33 warnings, 0 errors |
+| `npm run build` | pass |
+| `npm run test -- --run` | **144 files, 1285 passed**, 11 skipped |
+
+Nothing was wrong with it; it was unverified, which is not the same thing. The
+argument recorded earlier -- generated TypeScript does not drift, so no
+generated input to the frontend changed -- held, but it is now a return rather
+than an argument.
+
+**Both consumers' gates are therefore complete**, closing the two environmental
+gaps the 3.0.0 release acceptance deferred. Scalable's full `local-ci.sh` passed
+in WSL, recorded in [its own file](modelable-3.0-consumer-checks-scalable.md).
 
 ## Blockers
 

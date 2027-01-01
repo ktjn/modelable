@@ -183,10 +183,41 @@ apart. Consequences for the release sequence:
   released and the pin is bumped in the same commit.
 - Any rehearsal on a copy must set `MODELABLE_BIN` explicitly, as this one did.
 
-## Not yet done
+## The complete gate, returned
 
-- **The complete `scripts/local-ci.sh` gate**, which needs a Linux host (above).
-- **The migration itself is not applied** to the consumer repository. Only the
-  version bump was committed there; every migration figure above comes from a
-  worktree copy. Applying it requires 3.0.0 and the pin bump together, per the
-  version-skew hazard above.
+Run on 2027-01-01 in WSL against `chore/modelable-3.1`, onboarding the repository
+to 3.1.0: **exit 0, zero failure markers across 5,952 log lines.** 3339 tests
+passed and 35 skipped, plus clippy in both feature configurations with
+`-D warnings`, the recorded-history checker, doctests, module and spike crates,
+TLC evidence, the release build, `cargo deny` (advisories, bans, licenses,
+sources), `cargo machete`, `cargo vet` (290 audited), the ADR-029 unsafe
+allowlist, the ADR-056 layering check and the tooling self-tests.
+
+The blocker recorded above was diagnosed wrongly: WSL had **no C toolchain at
+all** -- no `gcc`, no `build-essential` -- which is the actual cause of
+`could not exec the linker 'cc'`, not a `/mnt/c` permission problem. Two further
+conditions, both pre-existing:
+
+- About 23,000 files under `target/` are root-owned from an earlier root-run
+  build, and `/mnt/c` is mounted without the `metadata` option, so `chown`
+  cannot fix them and a normal-user build cannot write there.
+- Six stale root-owned `target-v*`/`target-rival`/`target-runaway` directories
+  under the spike and module crates blocked the module-artifact step; all are
+  gitignored build output and were removed.
+
+The gate therefore ran from a clean 48 MB clone of the branch into WSL's own
+filesystem, which also avoids 9p's I/O penalty. Nothing in the working tree was
+modified.
+
+`cargo-machete 0.9.2` matches that repository's pin; `cargo-deny 0.22.3` and
+`cargo-vet 0.10.5` are newer than its pinned 0.20.2 and 0.10.2, so the run is
+not strictly the pinned tool configuration -- a newer `cargo-deny` carries a
+newer advisory database. Both passed.
+
+## Applied to the consumer repository
+
+`ktjn/scalable#1448` bumps the pin to 3.1.0 and applies the migration in one
+commit -- 22 conversions in `examples/marketplace-models` and 4 in
+`models/runtime`. The pairing is deliberate, per the version-skew hazard above:
+splitting them would leave a commit where the build succeeds and the wire format
+is wrong.
