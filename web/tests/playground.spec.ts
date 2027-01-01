@@ -736,10 +736,23 @@ test('disposes the page client on pagehide exactly once', async ({ page }) => {
   });
 });
 
-// Separately flaky, and not diagnosed here: this failed twice in twenty-two
+// Separately flaky, and not diagnosed: this failed twice in twenty-two
 // `--repeat-each=3` rounds while the cross-file live diagnostics flake was
-// being measured. It is unrelated to the language-status handshake those
-// rounds were testing, and is left recorded rather than retried around.
+// being measured, each time by reaching the 45s budget with no error badge.
+//
+// Fourteen further rounds did not reproduce it -- ten at the usual worker
+// count and four at `--workers=100%`, roughly 1,400 test runs, instrumented to
+// report whether the abort had fired and what the status read. The difference
+// from the rounds that did fail is external load: two large Rust workspaces
+// were building at the time. `readWheelUrls` runs only after Pyodide boots and
+// loads four packages, about five seconds unloaded, so the budget is plausibly
+// what gives way under that saturation.
+//
+// Plausible is not measured, so nothing is changed here. Widening the budget
+// on this reasoning is exactly the wrong move: an earlier timeout-widening
+// diagnosis for the cross-file test was wrong, and the real causes were a
+// transient-status assertion and two status-reset defects. Reproduce it under
+// comparable load before treating it as a timing problem.
 test('retries a failed runtime manifest request without losing editor text', async ({
   page,
   context,
