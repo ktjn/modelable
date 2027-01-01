@@ -8,9 +8,15 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
-- A `workspace` block may declare a mapping, which is the broadest scope a `naming` convention can take: it applies to every domain, and a domain's own convention overrides it for that domain alone. D1 approved overriding conventions "at workspace and declaration level" and the resolver's docstring recorded the gap; semantic-type scope is now the only one of D1's scopes still unresolved. The `workspace { }` block already existed, so this adds a mapping to its item set rather than a new top-level construct. A workspace mapping carries conventions only — one with a `for` clause is rejected with `MAP-006`, since resolution reads only an unbound one — and its case value is checked against the same closed vocabulary a domain's is.
-
 ### Changed
+
+### Fixed
+
+## [3.1.0] - 2027-01-01
+
+### Added
+
+- A `workspace` block may declare a mapping, which is the broadest scope a `naming` convention can take: it applies to every domain, and a domain's own convention overrides it for that domain alone. D1 approved overriding conventions "at workspace and declaration level" and the resolver's docstring recorded the gap; semantic-type scope is now the only one of D1's scopes still unresolved. The `workspace { }` block already existed, so this adds a mapping to its item set rather than a new top-level construct. A workspace mapping carries conventions only — one with a `for` clause is rejected with `MAP-006`, since resolution reads only an unbound one — and its case value is checked against the same closed vocabulary a domain's is.
 
 ### Fixed
 
