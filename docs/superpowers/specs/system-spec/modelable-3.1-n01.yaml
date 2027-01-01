@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=./schema.json
+# Resolve a mapping's `naming <case>` at declaration scope (N01).
+#
+# PROPOSED -- not approved, not implemented. This file is the approval
+# artifact; implementation follows a requester decision on the three
+# scope questions in `risks` below.
+#
+# This is a specification-conformance gap, not a new language feature.
+# D1 already says: "Override conventions at workspace and declaration
+# level." The grammar accepts `naming` in any target block, but
+# `resolve_field_mapping` builds its naming layer only from mappings with
+# no `for` clause, and its own docstring records the omission: "Semantic-
+# type and workspace scope have no grammar yet, so only the scopes that
+# exist today are resolved."
+#
+# Until #1036 a declaration-scoped `naming` was therefore accepted and
+# silently changed nothing. #1036 rejects it with MAP-006 rather than
+# leave the silent loss in place, and this slice replaces that rejection
+# with the behaviour D1 asked for. Rejecting a form the approved
+# specification supports was the right interim trade -- a construct
+# without behaviour is worse than a clear refusal -- but it is interim.
+#
+# Why it matters in practice: Observable's migration expanded one
+# declaration-level `@wire(json.fieldCase: "snake_case")` into roughly
+# 300 per-field `as` entries across 30 mappings, because no declaration-
+# scoped convention existed to convert it into.
+system: {id: modelable-3.1-n01-slice, version: "0.1", status: draft}
+capabilities:
+  - id: declaration-scoped-naming
+    version: "0.1"
+    status: draft
+    description: >-
+      A mapping bound to one declaration may carry a `naming <case>`
+      convention for a target, overriding the domain's convention for
+      that declaration's fields and overridden in turn by any per-field
+      `as`.
+    preconditions:
+      - a declaration-scoped mapping declaring `naming` for a target
+    postconditions:
+      - Every field of that declaration resolves through the case convention for that target.
+      - A field carrying its own `as` keeps that name.
+      - The MAP-006 rejection of this form is removed.
+    invariants:
+      - A workspace that declares no declaration-scoped naming generates byte-identical output.
+      - Identifier collisions produced by a convention are rejected at compile time, as at domain scope.
+    failure_modes: [MappingOptionConflictError]
+components:
+  - id: declaration-scoped-naming-unit
+    version: "0.1"
+    status: draft
+    description: One resolution layer, plus the removal of an interim rejection.
+    provides: [declaration-scoped-naming]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/refactor/convert_wire.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_naming_scope.py
+      - cli/tests/test_mapping_property_names.py
+      - cli/tests/test_convert_wire.py
+    formal_assessment:
+      applies: false
+      rationale: "One additional layer in an existing precedence chain; no concurrency, protocol or persisted schema."
+requirements:
+  - id: MOD-31-N01-01
+    version: "0.1"
+    priority: must
+    status: draft
+    target: declaration-scoped-naming
+    category: functional
+    criteria:
+      - "A declaration-scoped `naming` applies the convention to every field of that declaration for that target, across every emitter that reads a resolved property name."
+      - "A per-field `as` in the same block overrides the convention for that field only, which is the existing broadest-to-narrowest order and the reason the layer sits where it does."
+      - "A declaration-scoped `naming` overrides a domain-scoped one for that declaration, and leaves every other declaration on the domain's convention."
+      - "The MAP-006 rejection added for this form is removed, and the tests that pinned it become tests of the resolved behaviour rather than being deleted."
+  - id: MOD-31-N01-02
+    version: "0.1"
+    priority: must
+    status: draft
+    target: declaration-scoped-naming
+    category: semantic
+    criteria:
+      - "A workspace declaring no declaration-scoped `naming` produces byte-identical output for every target, which is what makes this additive."
+      - "A convention that maps two field names onto one target identifier is rejected at compile time, as a domain-scoped convention's collisions already are."
+      - "Two declaration-scoped mappings disagreeing on a convention for one declaration and target are rejected with both locations, matching MAP-002's existing treatment at domain scope."
+  - id: MOD-31-N01-03
+    version: "0.1"
+    priority: should
+    status: draft
+    target: declaration-scoped-naming
+    category: functional
+    criteria:
+      - "`modelable migrate` converts a declaration-level `@wire(json.fieldCase: ...)` into a single `naming` entry rather than one `as` per field, and the conversion gate proves the two forms generate identical bytes for every target before the shorter form is written."
+      - "A field whose converted name does not match the convention -- an explicit rename, or an acronym the convention normalises differently -- still gets its own `as`, so the shorter form is used only where it is exactly equivalent."
+# The first three risks carry `acceptance` because the schema's treatment
+# vocabulary has no value for an open question. Each is a requester decision
+# this slice is blocked on, not an accepted residual; the recommendation is
+# stated so a decision can be a yes or a correction.
+risks:
+  - id: n01-scope-workspace-level
+    target: declaration-scoped-naming
+    treatment: acceptance
+    description: >-
+      D1 approves overriding conventions at workspace level too, and no
+      grammar exists for it. Requester decision: in scope for this slice,
+      or recorded as a separate one? Recommended separate -- workspace
+      scope needs grammar and a file-independence story, while
+      declaration scope needs one resolver layer.
+  - id: n01-scope-preserve-case
+    target: declaration-scoped-naming
+    treatment: acceptance
+    description: >-
+      D1 lists `preserve` among the conventions; `apply_case_style`
+      implements the other five and silently returns the input for any
+      unknown value. Requester decision: add `preserve` here, or record
+      it? Recommended here, since an unknown value already behaves as
+      `preserve` and naming it closes another construct-without-contract.
+  - id: n01-migration-output-shape
+    target: declaration-scoped-naming
+    treatment: acceptance
+    description: >-
+      Whether MOD-31-N01-03 is in this slice or a follow-up. It changes
+      the shape of what `migrate` writes, so it needs the equivalence
+      gate to compare the two forms rather than just before and after.
+      Recommended this slice -- the conversion is the reason the gap was
+      noticed.
+  - id: n01-interim-rejection-churn
+    target: declaration-scoped-naming
+    treatment: mitigation
+    mitigated_by: [MOD-31-N01-01]
+    description: >-
+      An author meets a rejection on 3.0.x and acceptance later.
+      Rejection to support is not a breaking direction, and the
+      alternative was leaving a silently ignored option, but the
+      changelog should say plainly that the rejection was interim.
+evidence: []

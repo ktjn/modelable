@@ -8,7 +8,7 @@ mapping's options at the correct scope is C06's job.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from modelable.diagnostics.model import Diagnostic
@@ -111,6 +111,21 @@ def validate_mapping_references(mdl: MdlFile, *, path: str = "<workspace>") -> l
                     continue
                 fields = _declaration_fields(candidate.declaration)
                 for target_block in mapping.targets:
+                    if target_block.naming is not None:
+                        diagnostics.append(
+                            Diagnostic(
+                                code="MAP-006",
+                                message=(
+                                    f"mapping {mapping.name!r} target {target_block.target!r} declares naming "
+                                    f"{target_block.naming!r} for "
+                                    f"{target_domain}.{target_name}@{candidate.version_number}, but naming resolves "
+                                    "at domain scope only; declare it on a mapping without a `for` clause, or give "
+                                    "each field its own `as` name here"
+                                ),
+                                severity="error",
+                                path=path,
+                            )
+                        )
                     for field_option in target_block.fields:
                         if not _field_path_exists(fields, field_option.field_path.split(".")):
                             diagnostics.append(
@@ -363,10 +378,10 @@ def resolve_field_representation(
     """Resolve one field's effective name/using for one target (C06/C07, D1/D8).
 
     Scope order, broadest to narrowest: built-in default name, then a
-    domain-level unnamed mapping's naming convention, then the selected
-    declaration-scoped named mapping's explicit per-field ``as``/``using``.
-    Semantic-type and workspace scope have no grammar yet, so only the scopes
-    that exist today are resolved. Raises :class:`MappingOptionConflictError`
+    ``workspace`` block's naming convention, then a domain-level unnamed
+    mapping's, then the selected declaration-scoped named mapping's explicit
+    per-field ``as``/``using``. Semantic-type scope has no grammar yet, so it is
+    the only scope D1 names that is still unresolved here. Raises :class:`MappingOptionConflictError`
     when two mappings at the same scope disagree, :class:`MappingSelectionError`
     when ``mapping_selection`` is unknown or required but missing/ambiguous,
     and :class:`MappingRepresentationError` when the resolved ``using`` is
@@ -375,6 +390,18 @@ def resolve_field_representation(
     fields = _declaration_fields(candidate.declaration)
     source_name = field_path.rsplit(".", 1)[-1]
     built_in_layer: list[tuple[Mapping[str, Any], str]] = [({"name": source_name}, "built-in")]
+
+    # Workspace scope is broader than any domain's, so a domain's own convention
+    # overrides it (N02, D1). A workspace mapping carries conventions only: one
+    # bound to a declaration is rejected when the workspace loads, because
+    # nothing here would resolve it.
+    workspace_layer: list[tuple[Mapping[str, Any], str]] = [
+        ({"name": apply_case_style(source_name, target_block.naming)}, mapping.name)
+        for mapping in (mdl.workspace.mappings if mdl.workspace is not None else [])
+        if mapping.for_declaration is None
+        for target_block in mapping.targets
+        if target_block.target == target and target_block.naming is not None
+    ]
 
     domain_layer: list[tuple[Mapping[str, Any], str]] = [
         ({"name": apply_case_style(source_name, target_block.naming)}, mapping.name)
@@ -405,7 +432,7 @@ def resolve_field_representation(
 
     values, provenance = merge_scope_layers(
         {},
-        [built_in_layer, domain_layer, field_layer],
+        [built_in_layer, workspace_layer, domain_layer, field_layer],
         conflict_error=MappingOptionConflictError,
         label="mapping",
     )
@@ -682,8 +709,9 @@ def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list
     unsupported representations (C06, D1). Runs after :func:`validate_mapping_references`
     has already confirmed every target and field path exists.
     """
-    diagnostics: list[Diagnostic] = []
+    diagnostics: list[Diagnostic] = _validate_workspace_mappings(mdl, path)
     for domain in mdl.domains:
+        diagnostics.extend(_validate_naming_vocabulary(domain.mappings, path))
         diagnostics.extend(_validate_domain_naming_conflicts(domain, path))
         for mapping in domain.mappings:
             if mapping.for_declaration is None or mapping.for_version is None:
@@ -712,6 +740,71 @@ def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list
                             diagnostics.append(
                                 Diagnostic(code="MAP-002", message=str(error), severity="error", path=path)
                             )
+    return diagnostics
+
+
+MAPPING_NAMING_CASES = (
+    "snake_case",
+    "camelCase",
+    "PascalCase",
+    "SCREAMING_SNAKE_CASE",
+    "kebab-case",
+    "preserve",
+)
+"""Every case convention a mapping's `naming` accepts.
+
+`apply_case_style` returns its input unchanged for anything it does not
+recognise, and the grammar is `"naming" IDENT`, so without this an author's
+typo was accepted and silently converted nothing. `preserve` is a member rather
+than the unnamed default so that asking for no conversion is expressible and a
+typo cannot be mistaken for it.
+"""
+
+
+def _validate_naming_vocabulary(mappings: Sequence[MappingDecl], path: str) -> list[Diagnostic]:
+    """Reject a `naming` value outside the closed vocabulary, at any scope."""
+    return [
+        Diagnostic(
+            code="MAP-002",
+            message=(
+                f"mapping {mapping.name!r} target {target_block.target!r} declares naming "
+                f"{target_block.naming!r}, which is not a case convention; accepted: "
+                f"{', '.join(MAPPING_NAMING_CASES)}"
+            ),
+            severity="error",
+            path=path,
+        )
+        for mapping in mappings
+        for target_block in mapping.targets
+        if target_block.naming is not None and target_block.naming not in MAPPING_NAMING_CASES
+    ]
+
+
+def _validate_workspace_mappings(mdl: MdlFile, path: str) -> list[Diagnostic]:
+    """A `workspace` block's mappings carry conventions and nothing narrower.
+
+    Resolution reads only an unbound workspace mapping's `naming`, so a `for`
+    clause there would be accepted and never applied -- the silent loss the
+    gates forbid. The declaration it names belongs in its own domain, where
+    every scope below workspace can reach it.
+    """
+    if mdl.workspace is None:
+        return []
+    diagnostics = _validate_naming_vocabulary(mdl.workspace.mappings, path)
+    diagnostics.extend(
+        Diagnostic(
+            code="MAP-006",
+            message=(
+                f"mapping {mapping.name!r} in the workspace block binds "
+                f"{mapping.for_declaration!r}; a workspace mapping carries conventions for every domain, so "
+                "declare a declaration-bound mapping in that declaration's domain instead"
+            ),
+            severity="error",
+            path=path,
+        )
+        for mapping in mdl.workspace.mappings
+        if mapping.for_declaration is not None
+    )
     return diagnostics
 
 

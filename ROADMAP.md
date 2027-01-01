@@ -142,8 +142,9 @@ record D1–D9. The `3.0-draft.3` baseline is G0-approved (requester ktjn,
 [3.0 implementation plan](docs/superpowers/plans/modelable-3.0-roadmap.md) for
 verification cases, PR order and release gates. Maintain 2.2.x. Ship migration
 diagnostics and `modelable migrate --prepare` in 2.3.0, then freeze 2.x features.
-Prepare every workspace before upgrading. Use local builds from `next` to
-migrate and verify all known consumers under [§14.5](docs/architecture.md#145-wire-migration).
+Prepare every workspace before upgrading. 3.0.0 is released, so consumers
+migrate and verify against the published release under
+[§14.5](docs/architecture.md#145-wire-migration).
 Release 3.0.0 through a reviewed PR to protected `main` and the existing stable
 pipeline. Retire 2.x after verified migration.
 
@@ -187,8 +188,8 @@ These are invariants, not finishable programme phases.
 
 These 2.x forms remain accepted for language compatibility through the
 transition. D4 retires them in 3.0 with migration diagnostics. The retirement
-is approved and lands on `next` (M07), one removal surface per PR; `main`
-keeps accepting them until the 3.0.0 release PR.
+was approved and shipped in 3.0.0 (M07), one removal surface per PR. 2.x
+accepted them up to that release.
 
 - `subscription` — explicit `DEFERRED`; no subscription runtime;
 - projection `materialisation` — explicit `DEFERRED`; no materializer;

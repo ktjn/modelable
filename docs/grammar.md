@@ -336,6 +336,7 @@ workspace_item: workspace_name_attr
               | peers_block
               | generate_block
               | package_block
+              | mapping_decl
 workspace_name_attr: "name" ":" ESCAPED_STRING
 workspace_description_attr: "description" ":" ESCAPED_STRING
 registry_block: "registry" "{" ignored_block_item* "}"
@@ -650,7 +651,7 @@ Alphabetical listing of every named rule and its production.
 | `wire_value` | `ESCAPED_STRING        -> wire_string \| wire_map` |
 | `workspace_decl` | `"workspace" workspace_label? "{" workspace_item* "}"` |
 | `workspace_description_attr` | `"description" ":" ESCAPED_STRING` |
-| `workspace_item` | `workspace_name_attr \| workspace_description_attr \| registry_block \| peers_block \| generate_block \| package_block` |
+| `workspace_item` | `workspace_name_attr \| workspace_description_attr \| registry_block \| peers_block \| generate_block \| package_block \| mapping_decl` |
 | `workspace_label` | `IDENT \| ESCAPED_STRING` |
 | `workspace_name_attr` | `"name" ":" ESCAPED_STRING` |
 
