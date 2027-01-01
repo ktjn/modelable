@@ -269,6 +269,20 @@ reserved number, source field name, or generated Protobuf field name. The
 Protobuf and gRPC targets use these reservations to render `reserved`
 declarations and to validate target compatibility.
 
+**This form is retired in 3.0 and warns**, the only retired form that still
+does. Reservations belong in the Protobuf field-number ledger, where the same
+evidence renders the same `reserved` statements and still blocks reintroducing a
+reserved name. `modelable migrate --preview`/`--apply` moves a block there and
+requires the generated Protobuf and gRPC bytes to be identical across the move.
+
+It warns rather than being rejected because one shape cannot move. Inline
+evidence is version-scoped by where the block sits, while the ledger's is
+declaration-wide, so a block on `Order @ 2` reserving a name that `Order @ 1`
+still declares cannot be transferred without turning the earlier version's own
+field into a reintroduction. The conversion refuses such a block by name and
+leaves it in place; expressing it needs per-version unpaired evidence in the
+ledger.
+
 ### 2.7 Model version evolution (`evolves`)
 
 A new model version can be authored as a delta against an exact prior
