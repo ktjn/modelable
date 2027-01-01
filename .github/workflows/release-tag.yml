@@ -48,13 +48,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The title reaches the script through `env`, never interpolated into its
+      # body. `${{ ... }}` is substituted before bash parses the script, so a
+      # title containing backticks or `$(...)` became command substitution
+      # inside the double quotes: PR #1036, whose title carried `naming` in
+      # backticks, failed this step with `naming: command not found` and exit
+      # 127. A PR title is author-controlled, so that is a shell injection and
+      # not only a quoting bug.
       - name: Derive version from pull request title
         id: version
         shell: bash
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
-          TITLE="${{ github.event.pull_request.title }}"
-          if ! VERSION=$(echo "$TITLE" | sed -n 's/^Release \([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p'); then
+          if ! VERSION=$(printf '%s' "$TITLE" | sed -n 's/^Release \([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p'); then
             :
           fi
           if [ -z "${VERSION:-}" ]; then
