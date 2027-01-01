@@ -12,6 +12,8 @@ releases could contain breaking changes when called out explicitly.
 
 ### Fixed
 
+- The release-tag workflow no longer interpolates a pull request title into its shell script. `${{ github.event.pull_request.title }}` was substituted before bash parsed the script, so a title containing backticks or `$(...)` became command substitution: PR #1036, whose title carried `naming` in backticks, failed the step with `naming: command not found` and exit 127 instead of skipping as a non-release PR. A title is author-controlled, so this was a shell injection rather than only a quoting bug; the title now reaches the script through `env`. Verified against the title that broke it, a real `Release X.Y.Z` title, a release-prefixed title that must not match, and an injection attempt that now executes nothing.
+
 - A `naming <case>` option on a declaration-scoped mapping is rejected with `MAP-006` instead of being silently ignored. `naming` resolves at domain scope only — the resolver builds that layer from mappings with no `for` clause — so `mapping OrderJson for Order @ 1 { json { naming snake_case } }` validated clean and changed no output at all. That is the construct-without-behaviour the truthful-capabilities gate forbids, and the same shape as the json-schema `fieldCase` gap a consumer wrote a workaround for. The message names both forms that do work: a mapping without a `for` clause, or one `as` per field. No workspace in the repository or either known consumer uses the rejected form.
 
 ## [3.0.0] - 2027-01-01
