@@ -12,6 +12,7 @@ from modelable.emitters.diagnostics import enum_member_collision, type_loss
 from modelable.emitters.naming import find_identifier_collisions
 from modelable.emitters.naming import pascalize_titlecase as _pascalize
 from modelable.emitters.naming import snake_case as _snake_case
+from modelable.emitters.plan_representation import plan_representation
 from modelable.emitters.rust_temporal import crates_in, requires_header, temporal_rust_type
 from modelable.planner.protocol import PlanDocument, validate_plan
 
@@ -63,7 +64,7 @@ def emit_rust_projection_plan(
             attrs.insert(1, '#[serde(skip_serializing_if = "Option::is_none")]')
         elif optional:
             attrs.insert(0, "#[serde(default)]")
-        if isinstance(field_type, dict) and _plan_field_needs_json_str(field_type, field):
+        if isinstance(field_type, dict) and _plan_field_needs_json_str(field_type, field, _using(document, name)):
             suffix = "::option" if optional else ""
             attrs.append(f'#[serde(with = "modelable_json_str{suffix}")]')
         specs.append(
@@ -372,7 +373,12 @@ def _header_lines(
     return lines
 
 
-def _plan_field_needs_json_str(field_type: dict[str, Any], field: dict[str, Any]) -> bool:
+def _plan_field_needs_json_str(field_type: dict[str, Any], field: dict[str, Any], using: str | None = None) -> bool:
+    # A mapping's resolved `using` wins over the legacy hint (C24).
+    if using == "number":
+        return False
+    if using == "string":
+        return True
     for ann in _mappings(field.get("annotations")):
         if ann.get("kind") == "wire":
             targets = ann.get("targets")
@@ -718,3 +724,8 @@ _PRIMITIVE_KINDS = {
     "i64",
     "i128",
 }
+
+
+def _using(plan: PlanDocument, field_name: str) -> str | None:
+    """This target's resolved `using` for one field, from the plan sidecar (C24)."""
+    return plan_representation(plan).get(field_name, {}).get("using")

@@ -1,0 +1,112 @@
+# yaml-language-server: $schema=./schema.json
+# M07's third removal surface (M07c): stop advertising overlay
+# configuration. Bound to the requester-approved D2 direction and to the
+# G0/M07 approval in ../../plans/modelable-3.0-roadmap.md. Targets `next`.
+#
+# This slice was announced as "delete the now-unreachable overlay
+# resolution in emitters/sql.py and the overlay kwarg in
+# emitters/targets.py". Investigation found that premise wrong, and the
+# record is corrected here rather than the deletion forced:
+#
+#   - `operations/compilation.py` still derives an overlay from
+#     `CompilationRequest.overlay_path` and passes it through
+#     `emit_target` to `emit_sql`. That path is how
+#     `modelable migrate --prepare` fingerprints a 2.x workspace.
+#   - `refactor/convert_overlay.py` calls `emit_sql` twice, once *with*
+#     the overlay document and once without, and requires the two to
+#     match. Applying an overlay is its equivalence gate.
+#
+# So `emit_sql`'s overlay parameter and `emit_target`'s overlay kwarg are
+# live migration machinery, not dead code. Deleting them would remove the
+# only evidence the conversion is equivalent.
+#
+# What M07b genuinely left unreachable is the *advertisement*: the SQL
+# targets published an `overlay_schema`, surfaced as a descriptor's
+# `configuration_schema`, in the `codegen` target listing and as an
+# "Overlay" column in the documented capability matrix -- telling a
+# consumer it may configure something the compiler now rejects, which is
+# exactly what the truthful-capabilities gate forbids. The schema files
+# themselves stay, because `overlays.load_overlay` validates a 2.x
+# overlay against them for the converter.
+system: {id: modelable-3.0-m07c-slice, version: "0.1", status: draft}
+capabilities:
+  - id: no-advertised-overlay-configuration
+    version: "0.1"
+    status: specified
+    description: >-
+      No built-in target advertises overlay configuration, through any
+      surface: extension descriptor, `codegen` target listing, or the
+      documented capability matrix.
+    preconditions:
+      - the compiler rejects every overlay entry point (M07b)
+    postconditions:
+      - Every codegen target's extension descriptor reports a null configuration_schema.
+      - The codegen target listing carries no overlay_schema field.
+      - The documented target capability matrix has no Overlay column.
+    invariants:
+      - The overlay schema files remain and still validate a 2.x overlay read by the converter.
+      - emit_sql's overlay parameter and emit_target's overlay kwarg remain, since migration supplies an overlay through them.
+    failure_modes: [AttributeError]
+components:
+  - id: overlay-advertisement-removal-unit
+    version: "0.1"
+    status: specified
+    description: M07's third removal surface; depends on M07b having removed every caller that configures an overlay.
+    provides: [no-advertised-overlay-configuration]
+    source_paths:
+      - cli/src/modelable/emitters/targets.py
+      - cli/src/modelable/commands/codegen.py
+      - cli/src/modelable/browser/api.py
+      - docs/compiler-reference.md
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_overlay_descriptor_removal.py
+      - cli/tests/test_targets.py
+      - cli/tests/test_codegen_targets.py
+      - cli/tests/test_capabilities.py
+    formal_assessment:
+      applies: false
+      rationale: "Removal of a descriptor field and its documentation surface; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M07C-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: no-advertised-overlay-configuration
+    category: functional
+    criteria:
+      - "`CodegenTarget` carries no `overlay_schema` field and every built-in target's `extension_descriptor()` reports `configuration_schema is None`."
+      - "The `codegen` target listing no longer includes an `overlay_schema` key."
+      - "`docs/compiler-reference.md`'s target capability matrix drops its Overlay column, and the docs-as-tests parser is updated to the four-column shape."
+      - "`browser/api.py` no longer constructs an overlay document that can only ever be None."
+  - id: MOD-30-M07C-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: no-advertised-overlay-configuration
+    category: contract
+    criteria:
+      - "The overlay schema files remain on disk, stay valid JSON Schema 2020-12, and still validate an overlay loaded through `overlays.load_overlay`."
+      - "`emit_sql`'s overlay parameter and `emit_target`'s overlay kwarg are retained, with the reason recorded: `modelable migrate --prepare` fingerprints through them and `refactor.convert_overlay` applies an overlay to prove its conversion equivalent."
+  - id: MOD-30-M07C-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07c-slice
+    category: functional
+    criteria:
+      - "The slice's announced premise -- that `emitters/sql.py`'s overlay resolution was dead after M07b -- is recorded as incorrect, with the two live migration callers named, rather than the deletion being forced."
+      - "M07's remaining surfaces (unsupported `binding {}` properties, superseded-test cleanup) are not implemented here."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07c-deleting-live-migration-machinery
+    target: no-advertised-overlay-configuration
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07C-02, MOD-30-M07C-03]
+  - id: m07c-verification-category-gap
+    target: modelable-3.0-m07c-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07C-03]
+    waives: verification-category
+    expires: verification
+evidence: []

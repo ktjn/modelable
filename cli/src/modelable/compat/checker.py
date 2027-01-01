@@ -15,6 +15,7 @@ from modelable.compat.diff import (
     is_field_change_breaking,
 )
 from modelable.compat.enums import compare_enum_projections, compare_semantic_enum_versions, describe_enum_change
+from modelable.compat.mapping_diff import compare_projection_version_representations
 from modelable.dependency_graph import build_projection_dependencies, resolve_projection_aliases
 from modelable.parser.ir import (
     ApiDecl,
@@ -221,6 +222,9 @@ def check_projection_version_compatibility(
 
     changes = compare_projection_versions(mdl, old_version, new_version)
     changes.extend(_compare_source_version(mdl, old_version, new_version))
+    changes.extend(
+        compare_projection_version_representations(mdl, domain_name, projection_name, from_version, to_version)
+    )
 
     findings = [_format_projection_finding(change) for change in changes]
     status = "breaking" if any(change.breaking for change in changes) else "compatible"

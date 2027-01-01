@@ -6,6 +6,7 @@ import sys
 
 import pytest
 from click.testing import CliRunner
+from helpers import legacy_intake_errors
 
 import modelable.emitters.rust as rust_emitter
 from modelable.cli import cli
@@ -3124,7 +3125,7 @@ domain orders {
             )
         ]
     )
-    assert workspace.errors == []
+    assert not legacy_intake_errors(workspace)
     derived = workspace.mdl.domains[0].projections["OrderDerived"][0]
     amount_field = next(f for f in derived.fields if f.name == "amount")
 

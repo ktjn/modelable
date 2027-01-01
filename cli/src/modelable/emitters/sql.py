@@ -117,7 +117,14 @@ def _emit_projection_ddl(
         for field in version.fields
     }
     wire_by_field = {field.name: _resolve_merged_wire(field, version, mdl) for field in version.fields}
-    columns, checks, warnings = render_sql_projection_columns(plan, dialect, column_names, wire_by_field)
+    physical_by_field = {
+        field.name: physical
+        for field in version.fields
+        if (physical := _resolve_physical_type(field, version, domain.name, projection_name, mdl, dialect)) is not None
+    }
+    columns, checks, warnings = render_sql_projection_columns(
+        plan, dialect, column_names, wire_by_field, physical_by_field
+    )
     constraints: list[str] = []
 
     if not columns:
@@ -245,6 +252,44 @@ def _resolve_column_name(
         return default
     column = overlay.resolve(identity, path).values.get("column")
     return column if isinstance(column, str) else default
+
+
+def _resolve_physical_type(
+    field: Any,
+    version: ProjectionVersion,
+    domain_name: str,
+    projection_name: str,
+    mdl: MdlFile,
+    dialect: str,
+) -> str | None:
+    """Return a storage `mapping`'s resolved physical type for this column (D7).
+
+    Looked up the same way as the column name (T13): a direct-mapped field
+    carries its source model's identity, since a `db` projection's
+    representation is declared against the entity it was generated from.
+    """
+    target = f"sql-{dialect}"
+    source = _resolve_source_model(version, mdl)
+    # The projection's own identity first, then -- for a direct-mapped field --
+    # the source model's. A mapping declared for this projection is the more
+    # specific statement; the source-model lookup is what lets one entity-level
+    # storage mapping cover the `db` projections generated from it (T13). C17
+    # consulted only the latter, so a mapping declared for a projection never
+    # reached its columns.
+    candidates: list[tuple[str, str, int, str]] = [(domain_name, projection_name, version.version, field.name)]
+    if isinstance(field.mapping, DirectMapping) and source is not None:
+        source_domain, source_model = version.source.model.rsplit(".", 1)
+        candidates.append((source_domain, source_model, source.version, field.mapping.source_field))
+    for identity in candidates:
+        try:
+            options, origin = explain_target_mapping(mdl, identity[0], identity[1], identity[2], target).get(
+                identity[3], ({}, {})
+            )
+        except LookupError:
+            continue
+        if origin.get("type") not in (None, "built-in"):
+            return str(options["type"])
+    return None
 
 
 def _validate_sql_overlay(overlay: OverlayDocument, dialect: str) -> None:

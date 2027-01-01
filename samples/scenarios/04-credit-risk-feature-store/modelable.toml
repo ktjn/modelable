@@ -1,0 +1,8 @@
+[generate]
+targets = ["avro", "json-schema", "markdown", "typescript"]
+
+[generate.out]
+avro = "./generated/avro/"
+json-schema = "./generated/jsonschema/"
+markdown = "./generated/docs/"
+typescript = "./generated/types/"

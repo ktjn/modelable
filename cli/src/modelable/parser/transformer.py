@@ -569,15 +569,28 @@ class MdlTransformer(Transformer[list[object], Any]):
         target = str(items[0])
         naming: str | None = None
         as_name: str | None = None
+        physical_type: str | None = None
+        using: str | None = None
         fields: list[MappingFieldOption] = []
         for item in items[1:]:
             if isinstance(item, tuple) and item[0] == "naming":
                 naming = cast(str, item[1])
             elif isinstance(item, tuple) and item[0] == "decl_as":
                 as_name = cast(str, item[1])
+            elif isinstance(item, tuple) and item[0] == "decl_type":
+                physical_type = cast(str, item[1])
+            elif isinstance(item, tuple) and item[0] == "decl_using":
+                using = cast(str, item[1])
             elif isinstance(item, MappingFieldOption):
                 fields.append(item)
-        return MappingTargetBlock(target=target, naming=naming, as_name=as_name, fields=fields)
+        return MappingTargetBlock(
+            target=target,
+            naming=naming,
+            as_name=as_name,
+            physical_type=physical_type,
+            using=using,
+            fields=fields,
+        )
 
     def mapping_item(self, items: list[object]) -> object:
         return items[0]
@@ -588,22 +601,34 @@ class MdlTransformer(Transformer[list[object], Any]):
     def mapping_decl_as_item(self, items: list[object]) -> tuple[str, str]:
         return ("decl_as", _str(items[0]))
 
+    def mapping_decl_type_item(self, items: list[object]) -> tuple[str, str]:
+        return ("decl_type", _str(items[0]))
+
+    def mapping_decl_using_item(self, items: list[object]) -> tuple[str, str]:
+        return ("decl_using", str(items[0]))
+
     def mapping_field_item(self, items: list[object]) -> MappingFieldOption:
         field_path = str(items[0])
         as_name: str | None = None
         using: str | None = None
+        physical_type: str | None = None
         for item in items[1:]:
             if isinstance(item, tuple) and item[0] == "mapping_as":
                 as_name = cast(str, item[1])
             elif isinstance(item, tuple) and item[0] == "mapping_using":
                 using = cast(str, item[1])
-        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using)
+            elif isinstance(item, tuple) and item[0] == "mapping_type":
+                physical_type = cast(str, item[1])
+        return MappingFieldOption(field_path=field_path, as_name=as_name, using=using, physical_type=physical_type)
 
     def mapping_as_clause(self, items: list[object]) -> tuple[str, str]:
         return ("mapping_as", _str(items[0]))
 
     def mapping_using_clause(self, items: list[object]) -> tuple[str, str]:
         return ("mapping_using", str(items[0]))
+
+    def mapping_type_clause(self, items: list[object]) -> tuple[str, str]:
+        return ("mapping_type", _str(items[0]))
 
     def fi_ident(self, items: list[object]) -> Token:
         return items[0]  # type: ignore[return-value]

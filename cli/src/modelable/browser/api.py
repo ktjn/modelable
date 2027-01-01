@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import tomllib
 from collections.abc import Mapping
 from dataclasses import replace
 from types import MappingProxyType
@@ -60,7 +59,6 @@ from modelable.language.rename import InvalidRenameError
 from modelable.language.rename import prepare_rename as language_prepare_rename
 from modelable.language.rename import rename as language_rename
 from modelable.language.workspace import LanguageDocument, LanguageWorkspace
-from modelable.overlays import OverlayDocument, OverlayError, parse_overlay
 from modelable.parser.ir import ParseError
 from modelable.parser.parse import parse_text_to_ir
 from modelable.planner.plans import build_plan_documents
@@ -514,36 +512,28 @@ class BrowserCompiler:
                 artifacts=(),
             )
 
-        overlay_document: OverlayDocument | None = None
         if overlay is not None:
-            if target_name not in ("sql-postgres", "sql-clickhouse"):
-                return BrowserCompileResult(
-                    diagnostics=(
-                        _overlay_diagnostic("Overlays are currently supported only for SQL targets.", sources[0].uri),
-                    ),
-                    artifacts=(),
-                )
-            try:
-                overlay_document = parse_overlay(tomllib.loads(overlay))
-            except tomllib.TOMLDecodeError as error:
-                return BrowserCompileResult(
-                    diagnostics=(_overlay_diagnostic(f"cannot parse overlay: {error}", sources[0].uri),),
-                    artifacts=(),
-                )
-            except OverlayError as error:
-                return BrowserCompileResult(
-                    diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
-                    artifacts=(),
-                )
-
-        media_type = media_type_for_target(target_name)
-        try:
-            emitted = emit_target(target_name, workspace, out, overlay=overlay_document)
-        except OverlayError as error:
+            # Removed in 3.0 (M07, D2). The playground has no migration surface
+            # of its own, so it reports the rejection rather than attempting a
+            # conversion: representation rules belong to an MDL `mapping`, which
+            # the SQL targets resolve natively (T13/T14).
             return BrowserCompileResult(
-                diagnostics=(_overlay_diagnostic(str(error), sources[0].uri),),
+                diagnostics=(
+                    _overlay_diagnostic(
+                        "TOML overlays are removed in Modelable 3.0; declare representation rules in an MDL "
+                        "`mapping` declaration instead. Run `modelable migrate --preview` on a local workspace "
+                        "to convert an existing overlay.",
+                        sources[0].uri,
+                    ),
+                ),
                 artifacts=(),
             )
+
+        media_type = media_type_for_target(target_name)
+        # No `except OverlayError` here: `emit_sql` validates an overlay only
+        # when it is given one, and since 3.0 (M07) this host rejects an overlay
+        # argument before reaching emission, so nothing can raise it.
+        emitted = emit_target(target_name, workspace, out)
 
         emitted = sorted(
             emitted,

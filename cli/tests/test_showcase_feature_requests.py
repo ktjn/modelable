@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from helpers import legacy_intake_errors
+
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.registry_manifest import emit_registry_manifest
 from modelable.emitters.sql import emit_sql
@@ -136,7 +138,7 @@ domain customer {{
     ]:
         (tmp_path / f"{label}.mdl").write_text(build(wired=wired, with_mapping=with_mapping), encoding="utf-8")
         workspace = load_workspace(tmp_path / f"{label}.mdl")
-        assert workspace.errors == [], workspace.errors
+        assert not legacy_intake_errors(workspace), workspace.errors
         artifact = emit_registry_manifest(workspace, tmp_path / "out", registry_ids=None)[0]
         payload = json.loads(artifact.content)
         entry = next(item for item in payload["contracts"] if item["ref"] == "customer.Customer@1")

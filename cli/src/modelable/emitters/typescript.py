@@ -43,7 +43,7 @@ from modelable.parser.ir import (
     VersionSpec,
 )
 from modelable.planner.plans import build_plan_documents
-from modelable.planner.protocol import PLAN_V1_SCHEMA
+from modelable.planner.protocol import PLAN_V1_SCHEMA, PlanDocument
 from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import (
     ResolvedDeclaration,
@@ -437,7 +437,56 @@ def _emit_projection(
             field.name: resolve_projection_field_wire(field, version, mdl).get("json") for field in version.fields
         },
         legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
+        using_by_field=_plan_using_by_field(plan),
+        # A mapping's resolved per-field `as`, which this path never consulted:
+        # the model path has passed it since T07a, so a projection honoured the
+        # declaration's `@wire(json.fieldCase: ...)` but ignored the equivalent
+        # mapping (C28).
+        mapped_names=_mapped_property_names(mdl, domain, projection_name, version.version),
     )
+
+
+def _mapped_property_names(
+    mdl: MdlFile,
+    domain: DomainDef,
+    declaration: str,
+    version: int,
+) -> dict[str, str]:
+    """A declaration's explicitly mapped property names for the `json` target.
+
+    The built-in default name every resolution carries is excluded, so a
+    declaration without a mapping renames nothing.
+    """
+    resolved = explain_target_mapping(mdl, domain.name, declaration, version, "json")
+    return {
+        name: options["name"]
+        for name, (options, origin) in resolved.items()
+        if options.get("name") is not None and origin.get("name") != "built-in"
+    }
+
+
+def _plan_using_by_field(plan: PlanDocument) -> dict[str, str]:
+    """Read this target's resolved per-field `using` from the plan (C23).
+
+    The plan is shared by every target, so the representation lives in the
+    per-target `target_representations` sidecar rather than the generic field
+    entries; `json` is the mapping target block covering JSON-shaped languages.
+    """
+    entries = plan.get("target_representations")
+    if not isinstance(entries, list):
+        return {}
+    entry = next(
+        (item for item in entries if isinstance(item, dict) and item.get("target") == "json"),
+        None,
+    )
+    fields = entry.get("fields") if entry is not None else None
+    if not isinstance(fields, list):
+        return {}
+    return {
+        str(field["field"]): str(field["using"])
+        for field in fields
+        if isinstance(field, dict) and isinstance(field.get("using"), str)
+    }
 
 
 def _typescript_plan_ref_key(key: tuple[object, ...]) -> str:
@@ -567,7 +616,9 @@ def _type_to_ts(
     json_encoding = getattr(json_wire, "encoding", None) if json_wire is not None else None
     legacy_numeric = _LEGACY_NUMERIC_JSON.get()
     if isinstance(field_type, PrimitiveType):
-        if using is not None and field_type.kind in {"u64", "u128", "i64", "i128"}:
+        if using is not None and field_type.kind in {"int", "u64", "u128", "i64", "i128"}:
+            # Plain `int` included (C22): the annotation accepts it and renders
+            # `string`, so a mapping has to be able to say the same thing.
             return "number" if using == "number" else "string"
         if json_encoding == "string" and field_type.kind in {"int", "float"}:
             return "string"

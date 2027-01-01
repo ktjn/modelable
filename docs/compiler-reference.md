@@ -315,7 +315,7 @@ Emitter diagnostics are warnings unless the artifact cannot be generated correct
 | `EMIT004` | Generated artifact failed validation |
 | `EMIT005` | Deferred or unavailable target requested |
 | `EMIT006` | Rust enum member collision: distinct canonical members generate the same identifier |
-| `EMIT007` | Storage-bound Rust projection has no explicit `@wire(json.fieldCase: ...)` override, so the wire name may not match the physical column casing |
+| `EMIT007` | Storage-bound Rust projection has no explicit property-name override (a `mapping`'s `json` block), so the wire name may not match the physical column casing |
 | `EMIT008` | Target does not represent value constraints: the declaration compiles but its `constraint { ... }` metadata is dropped from this target's output |
 
 ## 12. Open Decisions
@@ -363,29 +363,29 @@ not replace Modelable's source definitions or compiler validation.
 
 ## Target capability matrix
 
-| Target | Kind | Capabilities | validate-compat | Overlay |
-|---|---|---|---|---|
-| `json-schema` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes | no |
-| `markdown` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `typescript` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `csharp` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `java` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `python` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `rust` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | no | no |
-| `go` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `sql-postgres` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
-| `sql-clickhouse` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | yes |
-| `dbt-yaml` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `openmetadata` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `openlineage` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `odcs` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
-| `protobuf` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
-| `grpc` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes | no |
-| `openapi` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes | no |
-| `avro` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | yes | no |
-| `registry` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
-| `event-sink` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no | no |
+| Target | Kind | Capabilities | validate-compat |
+|---|---|---|---|
+| `json-schema` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes |
+| `markdown` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `typescript` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `csharp` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `java` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `python` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `rust` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | no |
+| `go` | `language` | `enum-projections`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `sql-postgres` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes |
+| `sql-clickhouse` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes |
+| `dbt-yaml` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no |
+| `openmetadata` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | no |
+| `openlineage` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no |
+| `odcs` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes |
+| `protobuf` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes |
+| `grpc` | `artifact` | `composite-keys`, `enums`, `maps`, `records`, `semantic-types` | yes |
+| `openapi` | `artifact` | `composite-keys`, `constraints`, `enum-projections`, `enums`, `maps`, `records`, `semantic-types`, `unions` | yes |
+| `avro` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | yes |
+| `registry` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no |
+| `event-sink` | `artifact` | `enums`, `maps`, `records`, `semantic-types` | no |
 
 - `constraints` are enforced only on schema targets (`json-schema`, `openapi`). Other targets drop them and report `EMIT008` per declaration; admission is not refused, because a dropped constraint leaves the emitted declaration correct, unlike a missing structural capability. `ADVISORY_CAPABILITIES` in `extensions.py` is the authoritative list.
 - Capability requirements are attributed per declaration, not per workspace: admission names the model, projection, or semantic type that requires a capability the target lacks, and a requirement carried by one declaration does not gate a target for the rest of the workspace.
-- ClickHouse `MergeTree()` DDL defaults to `ORDER BY tuple();` unless customized via overlay or migration.
+- ClickHouse `MergeTree()` DDL defaults to `ORDER BY tuple();` unless customized via a storage `mapping` or migration.

@@ -13,12 +13,16 @@ Scalable needs the same run, recorded separately.
 | Step | Command exists | Runnable now | Observable |
 |---|---|---|---|
 | 1 · Capture baseline manifest | `modelable migrate --prepare` | yes | complete |
-| 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete, clean |
-| 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | no — needs a `next` build | not run |
-| 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | not run |
+| 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete and clean on 2.3.2; drifts under 3.0 (see [step 3](#step-3-results)) |
+| 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | complete, 0 blocked |
+| 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | yes | **rehearsed on a copy**, clean |
+| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh` | partly | Rust half **complete**, repeated against the 3.0.0 candidate; frontend not run |
 
-Steps 1 and 2 are executable today and produce the evidence M07 requires. Step 3
-is blocked only on the absent `next` branch; see [Blockers](#blockers).
+Every step has now been executed at least once against a copy of the real
+workspace, including a return against Observable's own Rust build and tests —
+see [step 3 results](#step-3-results). The frontend half is outstanding, and
+generated TypeScript does not drift. Scalable's run is recorded in
+[its own file](modelable-3.0-consumer-checks-scalable.md).
 
 Observable's result is recorded in that repository at
 `docs/modelable-3.0-consumer-checks.md`, against revision `593784e9`:
@@ -161,17 +165,20 @@ candidate build. Reopen affected entries rather than reusing an earlier pass.
 
 ## Step 3 — Apply and verify against a local 3.0 build
 
-**Still blocked, on the `next` branch only.** The conversion and apply commands
-now exist; what is missing is a pinned local 3.0 build to verify against.
+**No longer blocked.** It has been run against a `next` build and again against
+the 3.0.0 candidate wheel; see [step 3 results](#step-3-results). What it
+requires: apply the migration, run Observable's own build and tests against the
+candidate, and record Q01 recovery and Q02 compatibility results per entry. On
+failed qualification, stop promotion, preserve the failed revision and its
+evidence, and keep the last stable artifacts available.
 
-When unblocked the step is: apply the migration, run Observable's own build and
-tests against a pinned local 3.0 build, and record Q01 recovery and Q02
-compatibility results per entry. On failed qualification, stop promotion,
-preserve the failed revision and its evidence, and keep the last stable
-artifacts available.
+Point `MODELABLE_BIN` at the candidate explicitly rather than relying on
+`models/pyproject.toml` — the scripts resolve `uv run --project models
+modelable`, which is the pinned 2.3.2 until that pin moves with the migration
+commit.
 
-The apply itself is runnable today against 2.3.x to size the work and surface
-blocked entries:
+The apply itself is runnable against 2.3.x to size the work and surface blocked
+entries:
 
 ```bash
 modelable migrate . --preview
@@ -180,6 +187,158 @@ modelable migrate . --apply --accept <key> [--accept <key> ...]
 
 Review each printed diff before passing its key. `--apply` writes nothing until
 every discovered entry is both ready and accepted.
+
+## Step 3 results
+
+Rehearsed against a local `next` build carrying the full retirement (M07f), from
+a copy of each workspace under a temporary directory. Neither consumer
+repository was written to.
+
+| | Observable |
+|---|---|
+| revision | `79421003` |
+| workspace | `models/` (11 `.mdl`) |
+| inline `@wire` annotations | 52 |
+| rejected before migrating | 52 `MIGRATE` errors |
+| `--preview` | 29 ready, 0 blocked, 0 needing review |
+| `--apply` | 29 conversions written |
+| `validate` afterwards | `OK 11 files valid` |
+
+### Four defects this found
+
+None was reachable from the in-repo samples, which carry none of these shapes.
+Each was fixed before M07f shipped:
+
+1. The clickhouse-rs codec was dropped when converting
+   `@wire(clickhouse: "string")` on a `map<string, json>` field, silently
+   changing three of Observable's storage-bound projections from `String` to
+   `HashMap<String, serde_json::Value>` against an unchanged ClickHouse
+   `String` column (C29).
+2. An annotation on a declaration written without a version header was never
+   discovered — six of Observable's, reported by nothing (M02f).
+3. An annotation whose options already match the 3.0 default was refused rather
+   than removed — four of Observable's (M02f).
+4. `migrate --preview` aborted with `UnicodeEncodeError` when its output was
+   redirected on Windows and the source contained a non-cp1252 character, which
+   is exactly how preview evidence gets captured.
+
+### The one intentional difference, recorded
+
+Observable's `migrate --compare` reports drift in `resolved_semantics` and
+`artifact_fingerprints` under a 3.0 build. Attributing each generated file to
+its cause — 2.3.2's own build of the pristine workspace, a 3.0 build of the same
+source, and a 3.0 build of the migrated source:
+
+| target | changed by the 2.3.2 → 3.0 compiler | changed by the migration |
+|---|---|---|
+| rust | 0 | 0 |
+| typescript | 0 | 0 |
+| json-schema | 22 files | 0 |
+
+**The migration is byte-faithful on every target.** The json-schema change is
+T06a (`#986`), which fixed a cross-target inconsistency: 2.3.2's json-schema
+ignored a declaration-level `@wire(json.fieldCase: "snake_case")` that
+typescript, csharp and rust all honoured. For `admin.Member@1`, 2.3.2 emitted
+
+```
+typescript   user_id, joined_at
+json-schema  userId,  joinedAt
+```
+
+from one declaration — a JSON Schema contradicting the TypeScript types
+generated beside it, for 22 of Observable's declarations. The 3.0 output is the
+corrected one. Recorded here as an intentional difference against that exact
+comparison, per the roadmap's consumer-check step 2; the consumer's own return
+should confirm no runtime consumer depended on the camelCase spelling the
+schema previously published.
+
+### Return against Observable's own build and tests
+
+Run on 2026-12-30 natively on Windows, against a `git worktree` of `79421003`
+with the migration applied (30 conversions) and `MODELABLE_BIN` pointed at a
+`next` build (`b32d9d87`, M04b). `scripts/check-generated-drift.sh` and
+`scripts/regenerate-models.sh` were invoked through `MODELABLE_BIN` instead of
+their `uv run --project models modelable` line, which would have resolved 2.3.2.
+
+| Command | Result |
+|---|---|
+| `check-generated-drift.sh` | 10 files drift: 6 rust, 4 json-schema, **0 typescript** |
+| `regenerate-models.sh` | rewrites exactly those 10, nothing else |
+| `cargo build -p observable-storage-contracts` | passes |
+| `cargo test -p observable-storage-contracts` | passes |
+| `cargo build --workspace --locked` | **passes**, whole workspace |
+| `cargo test --workspace --locked --no-fail-fast` | 4 model-coupled failures, below; 6 pre-existing; 1 flake |
+
+All six rust drifts are the embedded `SCHEMA_CONTENT_SIGNATURE` and nothing
+else — 6 changed lines each, 0 outside the signature bytes. Struct fields, serde
+attributes and clickhouse codecs are untouched.
+
+The four json-schema drifts are the whole committed set under
+`contracts/schemas/`, all of them the snake_case correction. The "22 files"
+above counts affected declarations in a full compile; Observable commits only
+four schemas, and each is affected.
+
+### Repeated against the 3.0.0 candidate
+
+Q03 requires the return against the release candidate, not a `next` build. Run
+on 2027-01-01 against the wheel `run_release_preflight.py` produced at
+`ac2c7f69` (`modelable, version 3.0.0`), installed into a clean venv, on a fresh
+worktree of `79421003`.
+
+Every figure is identical: 30 conversions, the same 10 drifted files, 6 rust
+drifts still signature-only (0 non-signature changed lines), the 4 json-schema
+drifts still the snake_case correction, regeneration touching exactly those 10,
+`cargo build --workspace --locked` passing, and the 4 contract-schema tests
+passing once the camelize workaround below is dropped.
+
+### The camelCase question, answered by the consumer's own code
+
+The open question above — whether any runtime consumer depended on the camelCase
+property names 2.3.2 published — is answered in Observable's repository, and the
+answer is no. `libs/domain/src/contract_schema_test.rs` carries a workaround with
+this header:
+
+> Field names are converted to camelCase before validation because the
+> json-schema emitter does not honor `@wire(json.fieldCase: "snake_case")` …
+> declare camelCase property names; our real wire JSON is snake_case.
+
+So Observable's real wire JSON was already snake_case, the published schema
+contradicted it, and the consumer compensated in its test rather than in its
+runtime. Confirmed by the generated TypeScript, which declares `tenant_id` where
+the committed schema declared `tenantId`.
+
+The consequence is a **required consumer follow-up, not a modelable defect**:
+those four tests fail after migration because they camelize instances to match a
+schema that is now correctly snake_case. Dropping the four
+`camelize_top_level(&value)` calls makes all four pass against the 3.0 schemas,
+verified in the worktree. That is the only source change the migration requires
+of Observable.
+
+### Pre-existing failures, not attributable here
+
+`cargo test --workspace` fails 7 integration targets on the migrated worktree
+and **6 on pristine `79421003`**, verified by restoring the worktree and
+re-running the whole suite. Attribution of the difference:
+
+- The 6 common to both (`admin-service postgres_tenants_integration`,
+  `auth-service`/`catalog-service`/`health-service` `tenant_purge_integration`,
+  `catalog-service catalog_asset_sync_integration`, `query-api it`) are
+  pre-existing. `health-service`'s `every_tenant_table_is_purged_or_retained`
+  asserts a tenant-table list missing four tables that exist in the schema
+  (`dependency_contribution_rules`, `evidence_qualifications`,
+  `segment_assessments`, `shared_infrastructure_health`) — a purge-coverage gap
+  in that repository, reached without any generated model code.
+- The seventh, `admin-service shared_views_integration`, is a **flake**: run on
+  its own it passes on both the pristine and the migrated worktree, and its test
+  binary hashes identically across the migration, so it does not link any
+  regenerated file. These targets are container-backed and run in parallel.
+
+### Not yet done
+
+- The non-Rust half of Observable's gate: the frontend build and tests were not
+  run, since the worktree has no `node_modules`. Generated TypeScript does not
+  drift, so no generated input to the frontend changed; that is an argument, not
+  a return.
 
 ## Blockers
 
@@ -218,16 +377,16 @@ Ordered by what they block.
    The `document` primitive type this was previously said to depend on now
    exists (C16), and the `as`/`using` conversion turned out not to need it.
 
-3. **No `next` branch.** The release sequence requires 3.0 work on `next` with
-   no public prereleases. It does not exist yet, so no pinned local 3.0 build
-   can be produced for step 3. **This is now the one blocker left on step 3.**
+3. **`next` exists and step 3 has been rehearsed.** Both workspaces were
+   migrated against a local build of `next` from a copy; see
+   [Step 3 results](#step-3-results). Nothing was written to either consumer
+   repository.
 
 4. **Manifest comparison now has a CLI surface**: `modelable migrate --compare`
    (M06a). The Python invocation above still works and remains useful for
    reading `drifted_fields` programmatically.
 
-Steps 1 and 2 are unaffected by all four. Run them now; they are the evidence
-M07 is waiting on.
+Steps 1 and 2 are unaffected by all four.
 
 ## Known limitations
 

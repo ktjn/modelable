@@ -119,8 +119,15 @@ def render_sql_projection_columns(
     dialect: str,
     column_names: dict[str, str],
     wire_by_field: dict[str, dict[str, Any]] | None = None,
+    physical_by_field: dict[str, str] | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
-    """Render column, check, and diagnostic fragments from plan facts."""
+    """Render column, check, and diagnostic fragments from plan facts.
+
+    `physical_by_field` carries a storage `mapping`'s resolved `type` per field
+    (D7). It replaces the derived base type, and therefore also the legacy
+    `@wire(postgres.type: ...)` hint, while nullability stays the emitter's to
+    decide: a mapping declares the type, not whether the column is optional.
+    """
     document = validate_plan(plan)
     domain = _string(document, "domain")
     projection = _string(document, "projection")
@@ -137,13 +144,24 @@ def render_sql_projection_columns(
             warnings.append(type_loss(f"{domain}.{projection}.{name}"))
             col_type = "TEXT" if dialect == "postgres" else "String"
         elif dialect == "postgres":
-            col_type = _pg_col_type(field_type, wire, optional)
+            physical = (physical_by_field or {}).get(name)
+            col_type = (
+                (physical if optional else f"{physical} NOT NULL")
+                if physical is not None
+                else _pg_col_type(field_type, wire, optional)
+            )
             if field_type.get("kind") in _PG_UNSIGNED:
                 checks.append(f"    CHECK ({column} >= 0)")
             if field_type.get("kind") == "fixed_binary":
                 checks.append(f"    CHECK (octet_length({column}) = {field_type.get('length')})")
         else:
-            col_type = _ch_col_type(field_type, wire, optional)
+            physical = (physical_by_field or {}).get(name)
+            if physical is None:
+                col_type = _ch_col_type(field_type, wire, optional)
+            elif optional and field_type.get("kind") != "array":
+                col_type = f"Nullable({physical})"
+            else:
+                col_type = physical
         columns.append(f"    {column} {col_type}")
     return columns, checks, warnings
 

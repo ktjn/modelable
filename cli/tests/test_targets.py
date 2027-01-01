@@ -46,14 +46,11 @@ def test_list_compat_checkable_targets_returns_supported_target_evaluators():
     }
 
 
-def test_sql_targets_publish_local_overlay_schema_paths():
-    assert get_codegen_target("sql-postgres").overlay_schema == (
-        "modelable/schemas/overlays/sql-postgres-v1.schema.json"
-    )
-    assert get_codegen_target("sql-clickhouse").overlay_schema == (
-        "modelable/schemas/overlays/sql-clickhouse-v1.schema.json"
-    )
-    assert all(target.overlay_schema is None for target in CODEGEN_TARGETS if not target.name.startswith("sql-"))
+def test_no_target_publishes_an_overlay_schema():
+    """The SQL targets used to advertise one. Overlays are removed in 3.0
+    (M07, D2), so advertising configuration the compiler rejects would break the
+    truthful-capabilities gate."""
+    assert all(not hasattr(target, "overlay_schema") for target in CODEGEN_TARGETS)
 
 
 def test_builtin_targets_expose_extension_descriptors():
@@ -64,4 +61,4 @@ def test_builtin_targets_expose_extension_descriptors():
     assert descriptor.version
     assert descriptor.accepted_plan_versions == ("modelable.plan/v0", "modelable.plan/v1")
     assert descriptor.output_kinds == ("artifact",)
-    assert descriptor.configuration_schema == "modelable/schemas/overlays/sql-postgres-v1.schema.json"
+    assert descriptor.configuration_schema is None

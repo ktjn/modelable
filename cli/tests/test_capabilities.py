@@ -78,8 +78,19 @@ def test_manifest_deferred_features_include_deferred_syntax_constructs():
         "consumer-declarations",
         "subscriptions",
         "materialisation",
-        "binding-opaque-content",
     }
+
+
+def test_manifest_reports_removed_constructs_separately():
+    """A removed construct is rejected with a located error, unlike a deferred
+    one, which still parses and is merely not acted on (M07, D4)."""
+    manifest = build_capability_manifest()
+
+    removed = {capability.name: capability for capability in manifest.removed_features}
+    assert "binding-opaque-content" in removed
+    assert removed["binding-opaque-content"].status is CapabilityStatus.removed
+    assert removed["binding-opaque-content"].test_refs
+    assert "binding-opaque-content" not in {capability.name for capability in manifest.deferred_features}
 
 
 def test_manifest_all_returns_every_capability_across_categories():
@@ -94,6 +105,7 @@ def test_manifest_all_returns_every_capability_across_categories():
         + len(manifest.language_capabilities)
         + len(manifest.registry_capabilities)
         + len(manifest.deferred_features)
+        + len(manifest.removed_features)
     )
     assert total == expected
     assert total > 0
@@ -188,26 +200,24 @@ def test_compiler_reference_target_capability_matrix_matches_codegen_targets():
 
     doc = (Path(__file__).resolve().parents[2] / "docs" / "compiler-reference.md").read_text(encoding="utf-8")
     section = doc.split("## Target capability matrix", 1)[1]
-    rows: dict[str, tuple[str, tuple[str, ...], bool, bool]] = {}
+    rows: dict[str, tuple[str, tuple[str, ...], bool]] = {}
     for line in section.splitlines():
         stripped = line.strip()
         if not stripped.startswith("| `"):
             continue
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
-        assert len(cells) == 5, f"Unexpected matrix row format: {line}"
+        assert len(cells) == 4, f"Unexpected matrix row format: {line}"
         name = cells[0].strip("`")
         kind = cells[1].strip("`")
         caps = tuple(sorted(part.strip().strip("`") for part in cells[2].split(",") if part.strip()))
         compat = cells[3] == "yes"
-        overlay = cells[4] == "yes"
-        rows[name] = (kind, caps, compat, overlay)
+        rows[name] = (kind, caps, compat)
 
     expected = {
         target.name: (
             target.kind,
             tuple(sorted(target.capabilities)),
             target.supports_compat_check,
-            target.overlay_schema is not None,
         )
         for target in CODEGEN_TARGETS
     }

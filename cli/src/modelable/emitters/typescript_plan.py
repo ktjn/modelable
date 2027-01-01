@@ -23,8 +23,15 @@ def emit_typescript_projection_plan(
     named_enum_imports: dict[str, str] | None = None,
     wire_by_field: dict[str, object] | None = None,
     legacy_numeric_json: bool = False,
+    using_by_field: dict[str, str] | None = None,
+    mapped_names: dict[str, str] | None = None,
 ) -> EmittedArtifact:
-    """Emit a TypeScript projection from plan facts and optional import context."""
+    """Emit a TypeScript projection from plan facts and optional import context.
+
+    A mapping's explicit per-field `as` (`mapped_names`, C28) names the property
+    outright and so wins over a declaration-level `field_case` convention, the
+    precedence the model path already applies.
+    """
     document = validate_plan(plan)
     domain = _string(document, "domain")
     projection = _string(document, "projection")
@@ -45,7 +52,7 @@ def emit_typescript_projection_plan(
             and field_type.get("resolved_underlying_type") is None
         ):
             warnings.append(missing_metadata(f"{domain}.{projection}.{name}"))
-        field_name = apply_case_style(name, field_case) if field_case else name
+        field_name = (mapped_names or {}).get(name) or (apply_case_style(name, field_case) if field_case else name)
         type_name = _type_to_ts(
             field_type,
             (wire_by_field or {}).get(name, field.get("annotations", [])),
@@ -53,6 +60,7 @@ def emit_typescript_projection_plan(
             named_imports or {},
             named_enum_imports or {},
             legacy_numeric_json=legacy_numeric_json,
+            using=(using_by_field or {}).get(name),
         )
         if field.get("nullable") is True:
             type_name = f"{type_name} | null"
@@ -98,11 +106,15 @@ def _type_to_ts(
     named_enum_imports: dict[str, str],
     *,
     legacy_numeric_json: bool = False,
+    using: str | None = None,
 ) -> str:
     if field_type is None:
         return "unknown"
     kind = field_type.get("kind")
-    encoding = _hint(wire, "encoding")
+    # A mapping's resolved `using` takes priority over the legacy hint, the same
+    # precedence the direct model path applies (T07, C22). Carried per target in
+    # the plan's `target_representations` sidecar (C23).
+    encoding = using if using is not None else _hint(wire, "encoding")
     if kind in {
         "string",
         "int",

@@ -377,7 +377,14 @@ def _emit_rust_single_crate(
             allocated_id = (registry_ids or {}).get(qualified_name) if decl.registry else None
             allocation = (enum_numbers or {}).get(qualified_name)
             artifacts.append(
-                _emit_semantic_type(domain, decl, out_dir, allocated_id=allocated_id, enum_allocation=allocation)
+                _emit_semantic_type(
+                    domain,
+                    decl,
+                    out_dir,
+                    allocated_id=allocated_id,
+                    enum_allocation=allocation,
+                    mapped=_semantic_representation(workspace.mdl, domain.name, decl),
+                )
             )
         for projection in latest_enum_projection_declarations(domain):
             resolved = resolve_named_declaration(
@@ -472,6 +479,7 @@ def _emit_rust_packages(
                     current_pkg=pkg.name,
                     package_for_domain=package_for_domain,
                     enum_allocation=allocation,
+                    mapped=_semantic_representation(mdl, domain.name, decl),
                 )
                 artifacts.append(artifact)
                 modules.append(artifact.path.stem)
@@ -969,6 +977,21 @@ def _semantic_temporal_serde_attr(underlying: FieldType) -> str | None:
     return None
 
 
+def _semantic_representation(mdl: MdlFile, domain_name: str, decl: SemanticTypeDecl) -> dict[str, dict[str, str]]:
+    """A semantic declaration's mapped `type`/`using` per target (C27).
+
+    The destination of `@wire(rust.type: ...)` and `@wire(json: "number")` on a
+    `semantic` declaration, which have no per-field form to resolve: the options
+    attach to the mapping's target block itself.
+    """
+    from modelable.registry.mapping_resolver import resolve_declaration_representation
+
+    return {
+        target: resolve_declaration_representation(mdl, domain_name, decl.name, decl.version, target)
+        for target in ("rust", "json")
+    }
+
+
 def _emit_semantic_type(
     domain: DomainDef,
     decl: SemanticTypeDecl,
@@ -979,6 +1002,7 @@ def _emit_semantic_type(
     current_pkg: str | None = None,
     package_for_domain: dict[str, str] | None = None,
     enum_allocation: EnumNumberAllocation | None = None,
+    mapped: dict[str, dict[str, str]] | None = None,
 ) -> EmittedArtifact:
     artifact_id = f"{domain.name}.{decl.name}"
     struct_name = decl.name
@@ -992,7 +1016,10 @@ def _emit_semantic_type(
             enum_allocation=enum_allocation,
         )
     rust_hint = decl.wire_targets().get("rust")
-    rust_type_override = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
+    legacy_rust_type = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
+    # A mapping wins over the legacy hint, the precedence every other
+    # representation option already applies (C17/C18).
+    rust_type_override = (mapped or {}).get("rust", {}).get("type") or legacy_rust_type
     if rust_type_override is not None:
         from modelable.validation.semantic import is_safe_rust_wire_type
 
@@ -1012,7 +1039,8 @@ def _emit_semantic_type(
     needs_serde_json = rust_type == "serde_json::Value"
     field_attr = None if rust_type_override is not None else _semantic_temporal_serde_attr(decl.underlying)
     json_hint = decl.wire_targets().get("json")
-    json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    legacy_json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
+    json_encoding = (mapped or {}).get("json", {}).get("using") or legacy_json_encoding
     needs_json_str = (
         field_attr is None
         and rust_type_override is None
@@ -1246,6 +1274,11 @@ def _emit_model(
     effective_options = (
         explain_target_mapping(mdl, domain.name, model_name, version.version, "json") if mdl is not None else {}
     )
+    # The `rust` target block carries the native type (C18), separate from
+    # `json`'s representation options above.
+    rust_options = (
+        explain_target_mapping(mdl, domain.name, model_name, version.version, "rust") if mdl is not None else {}
+    )
 
     field_specs = _field_specs_from_model_fields(
         version.fields,
@@ -1256,6 +1289,7 @@ def _emit_model(
         declaration_wire=version.wire_targets(),
         suppress_skip_serializing=suppress_skip_serializing,
         effective_options=effective_options,
+        rust_options=rust_options,
     )
 
     warnings: list[str] = []
@@ -1357,6 +1391,15 @@ def _emit_projection(
 
     field_specs: list[_FieldSpec] = []
     warnings: list[str] = []
+    # A mapping's `rust` block for this projection: the native type (C18) and
+    # the clickhouse-rs codec (C19). The projection path resolved no mapping
+    # options at all before, so C18's `type` silently did not apply here.
+    projection_json_options = (
+        explain_target_mapping(mdl, domain.name, projection_name, version.version, "json") if mdl is not None else {}
+    )
+    projection_rust_options = (
+        explain_target_mapping(mdl, domain.name, projection_name, version.version, "rust") if mdl is not None else {}
+    )
     storage_gated = sqlx_fromrow or clickhouse_row
     default_cased_fields: list[str] = []
     for index, field in enumerate(version.fields):
@@ -1365,7 +1408,10 @@ def _emit_projection(
             warnings.append(type_loss(f"{domain.name}.{projection_name}.{field.name}"))
             field_specs.append(_FieldSpec(index=index, name=field.name, annotation="String", optional=False))
             continue
-        wire = resolve_projection_field_wire(field, version, mdl)
+        wire = _effective_rust_wire(
+            resolve_projection_field_wire(field, version, mdl),
+            projection_rust_options.get(field.name, ({}, {}))[0],
+        )
         _append_enum_collision_warnings(
             field_shape,
             owner=f"{type_name}.{field.name}",
@@ -1394,11 +1440,28 @@ def _emit_projection(
             )
         optional = field_shape.optional or field_shape.nullable
         serde_attrs = _serde_attrs_for_field(
-            wire, field_shape, clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing
+            wire,
+            field_shape,
+            clickhouse=clickhouse_row or sqlx_fromrow or suppress_skip_serializing,
+            # A mapping's resolved `json` representation, which this path never
+            # consulted: C19 resolved only the `rust` target block here, and
+            # T11a wired the json one into the model path alone (C24).
+            using=projection_json_options.get(field.name, ({}, {}))[0].get("using"),
         )
         merged_json_wire = _merge_declaration_wire(version.wire_targets(), wire)
-        json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire)
-        if storage_gated and json_name_attrs and getattr(merged_json_wire.get("json"), "field_case", None) is None:
+        # A mapping's resolved per-field `as`, which this path never consulted:
+        # the model path has passed it since T11a, so a projection honoured the
+        # declaration's `@wire(json.fieldCase: ...)` but ignored the equivalent
+        # mapping -- the asymmetry C21 closed for inherited options (C28).
+        mapped_name = projection_json_options.get(field.name, ({}, {}))[0].get("name")
+        json_name_attrs = _serde_json_name_attrs(field.name, merged_json_wire, mapped_name=mapped_name)
+        explicit_name = mapped_name is not None and mapped_name != field.name
+        if (
+            storage_gated
+            and json_name_attrs
+            and not explicit_name
+            and getattr(merged_json_wire.get("json"), "field_case", None) is None
+        ):
             default_cased_fields.append(field.name)
         serde_attrs = [
             *json_name_attrs,
@@ -1418,7 +1481,10 @@ def _emit_projection(
     needs_serde_with = _any_needs_serde_with(field_specs)
     needs_uuid = _any_needs_uuid(field_specs)
     needs_serde_json = _any_needs_serde_json(field_specs) or any(
-        _projection_field_is_json_passthrough_to_string(f, version, mdl) for f in version.fields
+        _projection_field_is_json_passthrough_to_string(
+            f, version, mdl, domain_name=domain.name, projection_name=projection_name
+        )
+        for f in version.fields
     )
     needs_hashmap = _any_needs_hashmap(field_specs, nested_definitions)
     temporal_crates = _temporal_crates(field_specs, nested_definitions)
@@ -1460,6 +1526,7 @@ def _emit_projection(
             clickhouse_row=clickhouse_row,
             current_pkg=current_pkg,
             package_for_domain=package_for_domain,
+            projection_name=projection_name,
         )
     )
     lines.extend(
@@ -1574,7 +1641,12 @@ def _rust_plan_type_is_plain(field_type: dict[str, object]) -> bool:
 
 
 def _projection_field_is_json_passthrough_to_string(
-    proj_field: ProjectionField, version: ProjectionVersion, mdl: MdlFile
+    proj_field: ProjectionField,
+    version: ProjectionVersion,
+    mdl: MdlFile,
+    *,
+    domain_name: str | None = None,
+    projection_name: str | None = None,
 ) -> bool:
     """True if this projection field maps a map<K, json> (or bare json) source
     field to a @wire(clickhouse: "string") String target — i.e. needs a
@@ -1595,7 +1667,19 @@ def _projection_field_is_json_passthrough_to_string(
     )
     if not is_json_value:
         return False
-    wire = resolve_projection_field_wire(proj_field, version, mdl)
+    # Through the same fold point as the annotation and serde attributes, so a
+    # mapping's `using clickhouse_string` reaches the generated `From` impl too
+    # (C20). Without it the mapping produced `.into()` where the annotation
+    # produced a `serde_json::to_string` conversion.
+    resolved: Mapping[str, Any] = {}
+    if domain_name is not None and projection_name is not None:
+        try:
+            resolved = explain_target_mapping(mdl, domain_name, projection_name, version.version, "rust").get(
+                proj_field.name, ({}, {})
+            )[0]
+        except LookupError:
+            resolved = {}
+    wire = _effective_rust_wire(resolve_projection_field_wire(proj_field, version, mdl), resolved)
     ch_hint = wire.get("clickhouse")
     return ch_hint is not None and getattr(ch_hint, "encoding", None) == "string"
 
@@ -1610,6 +1694,7 @@ def _emit_from_impl(
     clickhouse_row: bool = False,
     current_pkg: str | None = None,
     package_for_domain: dict[str, str] | None = None,
+    projection_name: str | None = None,
 ) -> list[str]:
     """Emit impl From<SourceModel> for Projection.
 
@@ -1700,7 +1785,9 @@ def _emit_from_impl(
                     member = _enum_member_name(raw_v)
                     lines.append(f'                {src_enum_type}::{member} => "{raw_v}".to_string(),')
                 lines.append("            },")
-            elif _projection_field_is_json_passthrough_to_string(proj_field, version, mdl):
+            elif _projection_field_is_json_passthrough_to_string(
+                proj_field, version, mdl, domain_name=proj_domain, projection_name=projection_name
+            ):
                 lines.append(
                     f"            {rust_name}: serde_json::to_string(&src.{src_rust_name}).unwrap_or_default(),"
                 )
@@ -1780,9 +1867,11 @@ def _serde_attrs_for_field(
     if (
         not clickhouse
         and not has_type_override
-        and json_encoding != "number"
         and shape.kind == "primitive"
-        and shape.ref in {"i64", "u64", "i128", "u128"}
+        and (
+            (json_encoding != "number" and shape.ref in {"i64", "u64", "i128", "u128"})
+            or (json_encoding == "string" and shape.ref == "int")
+        )
     ):
         return [f'#[serde(with = "modelable_json_str{suffix}")]']
     return []
@@ -2657,6 +2746,7 @@ def _field_specs_from_model_fields(
     declaration_wire: dict[str, WireTargetHint] | None = None,
     suppress_skip_serializing: bool = False,
     effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
+    rust_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
 ) -> list[_FieldSpec]:
     specs: list[_FieldSpec] = []
     for index, field in enumerate(fields):
@@ -2664,7 +2754,7 @@ def _field_specs_from_model_fields(
         shape = TypeShape.from_field_type(
             field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
         )
-        wire = field.wire_targets()
+        wire = _effective_rust_wire(field.wire_targets(), (rust_options or {}).get(field.name, ({}, {}))[0])
         annotation = _shape_annotation(
             shape,
             owner_type=owner_type,
@@ -2747,6 +2837,47 @@ def _field_specs_from_object_fields(
             )
         )
     return specs
+
+
+_CLICKHOUSE_CODECS: dict[str, str] = {"clickhouse_uuid": "uuid", "clickhouse_string": "string"}
+"""A rust-target `using` codec value mapped to the encoding its consumer reads."""
+
+
+def _effective_rust_wire(
+    wire: dict[str, WireTargetHint],
+    resolved_options: Mapping[str, Any],
+) -> dict[str, WireTargetHint]:
+    """Fold a mapping's resolved native `type` into the field's wire view (C18).
+
+    Replacing the `rust` hint in one place makes the mapping win wherever the
+    hint is consumed -- the struct field's annotation and the serde attributes
+    that must agree with it -- instead of each consumer learning about mappings
+    separately. Precedence mirrors T11a and C17: a mapping beats the legacy
+    `@wire(rust.type: ...)`.
+    """
+    mapped = resolved_options.get("type")
+    codec = resolved_options.get("using")
+    if mapped is None and codec not in _CLICKHOUSE_CODECS:
+        return wire
+    out = dict(wire)
+    if mapped is not None:
+        existing = out.get("rust")
+        out["rust"] = (
+            WireTargetHint(type=str(mapped)) if existing is None else existing.model_copy(update={"type": str(mapped)})
+        )
+    if codec in _CLICKHOUSE_CODECS:
+        # The clickhouse-rs codec is expressed as a `using` value on the rust
+        # target (C19) and consumed through the same `clickhouse` hint the
+        # retired annotation populated, so every reader follows the mapping
+        # without learning about mappings separately.
+        existing_ch = out.get("clickhouse")
+        encoding = _CLICKHOUSE_CODECS[str(codec)]
+        out["clickhouse"] = (
+            WireTargetHint(encoding=encoding)
+            if existing_ch is None
+            else existing_ch.model_copy(update={"encoding": encoding})
+        )
+    return out
 
 
 def _shape_annotation(

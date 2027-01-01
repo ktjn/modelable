@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=./schema.json
+# A mapping can select a plain `int` field's JSON representation (C22).
+# Bound to the requester-approved D1 direction. Targets `next`.
+#
+# The prerequisite C21 recorded. `@wire(json: "string")` is accepted on
+# `int` as well as the 64/128-bit kinds (`_JSON_ENCODABLE_INT_KINDS`),
+# and five targets honour it, while a mapping's `using` was accepted only
+# for the wide kinds -- so that annotation had no equivalent and
+# `samples/mvp/customer.mdl` could not convert.
+#
+# Both halves widen together, deliberately: accepting the option without
+# emitter support would accept a representation no target honours, which
+# is the silent loss the gates forbid. C21 reverted exactly that and left
+# a comment saying so.
+#
+# What the widening actually needed, measured rather than assumed:
+# csharp, python, go and json-schema already fold `using` into the legacy
+# `encoding` their plain-`int` branches read, so the vocabulary alone
+# fixed them. Only typescript had a wide-kind-scoped gate on the `using`
+# path.
+#
+# Two findings recorded, not fixed:
+#
+#   1. `rust` honours neither form on a plain `int` -- the annotation is
+#      accepted and has no effect, while five other targets render
+#      `string`. The same cross-target inconsistency T06a fixed for a
+#      declaration-level `fieldCase`. Fixing it changes output for
+#      workspaces carrying the annotation today, so it needs its own
+#      slice; what matters here is that the mapping is no worse than the
+#      annotation it replaces.
+#   2. The `@wire` rejection is still blocked, by a third prerequisite:
+#      the plan-based projection emitters (`*_plan.py`) consult no
+#      mapping at all. C21 made resolution inherit correctly -- verified
+#      directly, `CustomerDb` resolves `using: string` from the model's
+#      mapping -- but nothing asks for it when emitting a projection, so
+#      a converted annotation still changes every auto-projection's
+#      artifacts. That is the gap T06 first recorded and every target
+#      slice since has repeated.
+system: {id: modelable-3.0-c22-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-int-representation
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping's `using` option selects a plain `int` field's JSON
+      representation, matching the annotation's own accepted kinds.
+    preconditions:
+      - a model with a plain `int` field and a mapping for the json target
+    postconditions:
+      - Every target that honours the annotation produces the same output from the mapping.
+      - A target that honours neither form is unchanged by either.
+      - An unsupported representation value is still rejected.
+    invariants:
+      - The accepted kinds match the annotation's own rule, so no annotation is left without an equivalent.
+      - No `using` value is accepted that some target silently ignores relative to the annotation.
+    failure_modes: [MappingRepresentationError]
+components:
+  - id: mapping-int-representation-unit
+    version: "0.1"
+    status: specified
+    description: Second `@wire`-rejection prerequisite; vocabulary and emitter paths widened together.
+    provides: [mapping-int-representation]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/emitters/typescript.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_int_representation.py
+    formal_assessment:
+      applies: false
+      rationale: "A vocabulary widening plus one emitter gate, verified by per-target output comparison; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C22-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-int-representation
+    category: functional
+    criteria:
+      - "`using string` and `using number` are accepted on a plain `int` field, matching `_JSON_ENCODABLE_INT_KINDS`."
+      - "For json-schema, typescript, csharp, python and go, a mapping on a plain `int` produces the same output as the equivalent annotation, modulo the echoed `x-modelable-wire` metadata and the embedded schema signature."
+      - "Each of those targets renders a string-encoded `int` differently from a plain one, so the equivalence above cannot pass vacuously."
+      - "An unsupported representation value (`using iso8601` on an integer) is still rejected."
+  - id: MOD-30-C22-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-int-representation
+    category: contract
+    criteria:
+      - "The vocabulary and the emitter paths widened in the same change; C21 had reverted a vocabulary-only widening precisely because it would accept an option no emitter honours."
+      - "Only typescript needed an emitter change: csharp, python, go and json-schema already fold `using` into the legacy encoding their plain-`int` branches read, measured rather than assumed."
+      - "`samples/mvp/customer.mdl`'s annotation -- an optional plain `int` with `@wire(json: \"string\")` -- now converts, pinned by a test of that shape."
+  - id: MOD-30-C22-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c22-slice
+    category: functional
+    criteria:
+      - "Recorded, not fixed: `rust` honours neither the annotation nor the mapping on a plain `int`, while five other targets honour both; a test pins that the mapping is no worse than the annotation it replaces."
+      - "Recorded, not fixed: the plan-based projection emitters consult no mapping, so a model's mapping does not reach its auto-projections' artifacts even though resolution now inherits it correctly (verified directly). This is the third `@wire`-rejection prerequisite and the gap T06 first recorded."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c22-accepting-an-unhonoured-representation
+    target: mapping-int-representation
+    treatment: mitigation
+    mitigated_by: [MOD-30-C22-01, MOD-30-C22-02]
+  - id: c22-verification-category-gap
+    target: modelable-3.0-c22-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C22-03]
+    waives: verification-category
+    expires: verification
+evidence: []

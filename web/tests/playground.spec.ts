@@ -306,14 +306,33 @@ test('creates, validates, and restores a multi-file workspace', async ({
   await expect(sourceOutput(page)).toContainText(/domain\s*orders/);
 });
 
-// Confirmed flaky: the "Language services synchronized" status transition
-// occasionally doesn't land within the 10s window under CI load, unrelated
-// to the assertions themselves. Scoped to this one test (via its own
-// describe block) rather than the whole file, so a genuine regression
-// elsewhere still fails on the first try.
+// The "Language services synchronized" transition is genuinely slow under load
+// -- the worker has to boot a Python runtime -- so its waits allow 30s rather
+// than 10s.
+//
+// Two causes of its flakiness are fixed rather than retried around. It asserted
+// that the *transient* "Synchronizing language services…" status was visible,
+// which a browser cannot hold open and which synchronization usually wins --
+// App.test.tsx covers that transient status with the debounce held open
+// instead. And the status really did stick: a save landing after
+// synchronization re-ran the status effect for an already-accepted revision,
+// so the UI claimed to be synchronizing forever (App.test.tsx pins that too).
+//
+// All three causes are fixed, so the retries are gone with them.
+//
+// The third was read off an instrumented browser run, not inferred:
+// `onDiagnostics` for a revision and the status effect ran in the same
+// millisecond, the effect still seeing the previous revision in
+// `languageRevisionRef` because the dispatch had not been committed yet. It
+// reset the status for a revision the controller had already accepted, and
+// `synchronize` then did nothing -- the revision was accepted -- so nothing
+// reported again and the status stayed at "Synchronizing…" for good. The ref
+// lags by a render; the controller does not, so App.tsx asks the controller
+// too (`isSynchronized`).
+//
+// Measured: before the fix the test failed in three of four `--repeat-each=3`
+// rounds under parallel load; after it, sixteen consecutive rounds are clean.
 test.describe('cross-file live diagnostics', () => {
-  test.describe.configure({ retries: 2 });
-
   test('provides cross-file live diagnostics, completion, and hover accessibly', async ({
     page,
   }) => {
@@ -355,19 +374,13 @@ test.describe('cross-file live diagnostics', () => {
       { timeout: 10_000 },
     );
     await expect(
-      page.getByText('Synchronizing language services…'),
-    ).toBeVisible();
-    await expect(
       page.getByText('Language services synchronized'),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible({ timeout: 30_000 });
 
     await createWorkspaceFile(page, 'completion.mdl', 'dom');
     await expect(
-      page.getByText('Synchronizing language services…'),
-    ).toBeVisible();
-    await expect(
       page.getByText('Language services synchronized'),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => {
       const target = globalThis as typeof globalThis & {
         __modelableBrowserCompiler?: {
@@ -723,6 +736,23 @@ test('disposes the page client on pagehide exactly once', async ({ page }) => {
   });
 });
 
+// Separately flaky, and not diagnosed: this failed twice in twenty-two
+// `--repeat-each=3` rounds while the cross-file live diagnostics flake was
+// being measured, each time by reaching the 45s budget with no error badge.
+//
+// Fourteen further rounds did not reproduce it -- ten at the usual worker
+// count and four at `--workers=100%`, roughly 1,400 test runs, instrumented to
+// report whether the abort had fired and what the status read. The difference
+// from the rounds that did fail is external load: two large Rust workspaces
+// were building at the time. `readWheelUrls` runs only after Pyodide boots and
+// loads four packages, about five seconds unloaded, so the budget is plausibly
+// what gives way under that saturation.
+//
+// Plausible is not measured, so nothing is changed here. Widening the budget
+// on this reasoning is exactly the wrong move: an earlier timeout-widening
+// diagnosis for the cross-file test was wrong, and the real causes were a
+// transient-status assertion and two status-reset defects. Reproduce it under
+// comparable load before treating it as a timing problem.
 test('retries a failed runtime manifest request without losing editor text', async ({
   page,
   context,

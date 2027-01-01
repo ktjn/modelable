@@ -49,13 +49,27 @@ _DECLARATION_FIELD_CASE = """domain orders {
 }
 """
 
-_UNTRANSLATABLE = """domain orders {
+_NATIVE_TYPE = """domain orders {
   owner: "orders-team"
   entity Order @ 1 (additive) {
     @key
     orderId: uuid
     @wire(rust.type: "u32")
     amount: int constraint { min: 0, max: 100 }
+  }
+}
+"""
+
+# Every clickhouse encoding converts since C20, so the untranslatable example is
+# a json modifier with no mapping equivalent: `json.overrides` renames individual
+# enum members, which no `as`/`using`/`type` option expresses.
+_UNTRANSLATABLE = """domain orders {
+  owner: "orders-team"
+  entity Order @ 1 (additive) {
+    @key
+    orderId: uuid
+    @wire(json.overrides: { Active: "active", Closed: "closed" })
+    status: enum(Active, Closed)
   }
 }
 """
@@ -70,13 +84,15 @@ def test_discovery_finds_every_declaration_carrying_a_json_wire_hint(tmp_path: P
     assert discover_wire_annotations(sources) == [("orders", "Order", 1)]
 
 
-def test_discovery_ignores_a_declaration_with_no_json_hint(tmp_path: Path) -> None:
-    _write(tmp_path, _UNTRANSLATABLE)
+def test_discovery_finds_a_declaration_carrying_only_a_native_type_hint(tmp_path: Path) -> None:
+    """Discovery covered only `json` hints until M02b gave a native type a
+    mapping destination; such a declaration is now eligible for conversion."""
+    _write(tmp_path, _NATIVE_TYPE)
 
     workspace = load_workspace(tmp_path)
     sources = {source.path: source.text for source in workspace.sources if source.path is not None}
 
-    assert discover_wire_annotations(sources) == []
+    assert discover_wire_annotations(sources) == [("orders", "Order", 1)]
 
 
 def test_converting_a_field_encoding_hint_produces_an_equivalent_mapping(tmp_path: Path) -> None:
@@ -171,8 +187,8 @@ def test_a_mixed_annotation_is_refused_and_never_half_removed(tmp_path: Path) ->
   entity Order @ 1 (additive) {
     @key
     orderId: uuid
-    @wire(json: "number", clickhouse: "uuid")
-    amount: u64
+    @wire(json: "string", json.overrides: { Active: "active" })
+    status: enum(Active, Closed)
   }
 }
 """,

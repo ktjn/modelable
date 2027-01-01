@@ -45,7 +45,13 @@ class ModelableConfig:
     values: dict[str, ConfigValue]
 
     def overlay_for_target(self, target: str) -> Path | None:
-        """Return the workspace-relative overlay selected for a target."""
+        """Return the workspace-relative overlay configured for a target.
+
+        Legacy intake, confined to migration (M07, D2): the compile path
+        rejects a configured overlay, and `refactor.convert_overlay` is the only
+        caller that still reads one -- it has to, to translate it into the
+        equivalent `mapping` declaration.
+        """
         configured = self.values.get(f"targets.{target}.overlay")
         if configured is None:
             return None

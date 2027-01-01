@@ -807,11 +807,17 @@ class BindingDef(BaseModel):
 
 
 class MappingFieldOption(BaseModel):
-    """One `as`/`using` override for a dotted field path inside a mapping target block (D1)."""
+    """One `as`/`using`/`type` override for a dotted field path inside a mapping target block (D1, D7)."""
 
     field_path: str
     as_name: str | None = None
     using: str | None = None
+    physical_type: str | None = None
+    """The target's own physical type for this field (`type "NUMERIC(12, 2)"`).
+
+    Open-ended, unlike `using`'s closed vocabulary, so the consuming emitter
+    validates it before it reaches generated output.
+    """
 
 
 class MappingTargetBlock(BaseModel):
@@ -822,6 +828,11 @@ class MappingTargetBlock(BaseModel):
     # Whole-declaration rename for this target (e.g. a SQL table name), distinct
     # from a per-field rename in `fields`.
     as_name: str | None = None
+    # Whole-declaration physical type and representation (C27), the counterpart
+    # of `as_name`: a `semantic` declaration has no fields of its own, so its
+    # Rust type and JSON encoding attach to the target block itself.
+    physical_type: str | None = None
+    using: str | None = None
     fields: list[MappingFieldOption] = Field(default_factory=list)
 
 

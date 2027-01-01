@@ -52,29 +52,6 @@ def test_compile_renders_parse_failure_as_rich_error_line(tmp_path, monkeypatch)
     fake_console.print.assert_called_once_with(expected, emoji=False)
 
 
-def test_compile_passes_overlay_path_to_compilation_request(tmp_path, monkeypatch):
-    mdl = tmp_path / "workspace.mdl"
-    mdl.write_text('domain customer { owner: "team" entity Customer @ 1 { @key id: uuid } }', encoding="utf-8")
-    overlay = tmp_path / "postgres.toml"
-    overlay.write_text('target = "sql-postgres"\nversion = 1\n', encoding="utf-8")
-    captured = {}
-
-    class FakeService:
-        def execute_direct(self, request):
-            captured["request"] = request
-            return type("Result", (), {"events": ()})()
-
-    monkeypatch.setattr("modelable.commands.compile.CompilationService", FakeService)
-
-    result = CliRunner().invoke(
-        cli,
-        ["compile", str(mdl), "--target", "sql-postgres", "--overlay", str(overlay)],
-    )
-
-    assert result.exit_code == 0, result.output
-    assert captured["request"].overlay_path == overlay
-
-
 def test_compile_renders_each_semantic_diagnostic_as_unwrapped_rich_error_line():
     mdl = Path(__file__).parent / "fixtures" / "cel_error_cases.mdl"
     workspace = load_workspace(mdl)
@@ -1375,12 +1352,13 @@ def test_runtime_command_is_not_registered():
     assert "No such command 'runtime'" in result.output
 
 
-def test_validate_prints_migrate_warnings_with_literal_brackets_intact(tmp_path):
+def test_validate_prints_migrate_diagnostics_with_literal_brackets_intact(tmp_path):
     """A diagnostic message containing literal `[...]` text (the generate_block
     MIGRATE message points at `[generate]` in modelable.toml) must survive Rich
     console rendering unescaped -- Rich's markup parser otherwise silently
     consumes unrecognized `[...]` tags, corrupting the message (Modelable 3.0
-    migration plan M12)."""
+    migration plan M12). M07 turned this diagnostic into a rejection, so the
+    same escaping has to hold on the error path."""
     mdl = tmp_path / "workspace.mdl"
     mdl.write_text(
         """
@@ -1400,7 +1378,7 @@ domain customer {
 
     result = CliRunner().invoke(cli, ["validate", str(mdl)])
 
-    assert result.exit_code == 0
+    assert result.exit_code != 0
     assert "[generate]" in result.output
 
 
@@ -1420,7 +1398,9 @@ def test_validate_prints_diagnostic_location_without_emoji_substitution(tmp_path
   owner: "test-team"
   entity Customer @ 1 (additive) {{
     @key customerId: uuid
-    @wire(json: "number") amount: int
+    reserved protobuf {{
+      numbers: [7]
+    }}
   }}
 }}
 """,
@@ -1445,9 +1425,24 @@ domain customer {
   owner: "test-team"
   entity Customer @ 1 (additive) {
     @key customerId: uuid
-    @wire(json: "number") amount: int
-    @wire(json: "number") discount: int
-    @wire(json: "number") refund: int
+  }
+  entity Invoice @ 1 (additive) {
+    @key invoiceId: uuid
+    reserved protobuf {
+      numbers: [7]
+    }
+  }
+  entity Shipment @ 1 (additive) {
+    @key shipmentId: uuid
+    reserved protobuf {
+      numbers: [8]
+    }
+  }
+  entity Refund @ 1 (additive) {
+    @key refundId: uuid
+    reserved protobuf {
+      numbers: [9]
+    }
   }
 }
 """,
@@ -1459,5 +1454,5 @@ domain customer {
     warning_lines = [line for line in result.output.splitlines() if "MIGRATE" in line]
     assert len(warning_lines) == 1
     assert "+2 more" in warning_lines[0]
-    assert "workspace.mdl:7:5" in warning_lines[0]
-    assert "workspace.mdl:8:5" in warning_lines[0]
+    assert "workspace.mdl:15:5" in warning_lines[0]
+    assert "workspace.mdl:21:5" in warning_lines[0]

@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=./schema.json
+# A mapping carries a semantic declaration's representation (C27).
+# Bound to the requester-approved D1/D7 direction. Targets `next`.
+#
+# `@wire` attaches to four declaration scopes. Three have a mapping
+# destination: a field's options (C17-C20) and a model's or projection's
+# `json.fieldCase` (the mapping's `naming`, T06a-T08a). The fourth did
+# not. A `semantic` declaration accepts exactly two options --
+# `@wire(rust.type: "jiff::Timestamp")` and `@wire(json: "number")` --
+# documented in the language reference, validated in
+# `validation/semantic.py` and honoured in `emitters/rust.py`, with
+# nowhere to move them. Rejecting the annotation (M07f) would strand a
+# workspace using the documented form, which is the opposite of a
+# migration and exactly what M07a refused to do.
+#
+# Both options are declaration-scope rather than per-field, which is new:
+# a target block has carried a whole-declaration `as` since C03a and now
+# carries a whole-declaration `type` and `using` the same way. A
+# `semantic` declaration has no fields of its own, so a `naming`, an `as`
+# or a field entry on one is rejected rather than ignored.
+#
+# The `json` option needed more than the rust emitter. Only the Rust
+# newtype reads the declaration's own representation; every other target
+# reads the encoding from the field that uses the type, which the loader
+# lowers onto it. The mapped form reaches that same lowering, so all
+# twenty targets emit byte-identically from either form.
+system: {id: modelable-3.0-c27-slice, version: "0.1", status: draft}
+capabilities:
+  - id: semantic-declaration-mapping
+    version: "0.1"
+    status: specified
+    description: >-
+      A `mapping` carries a semantic declaration's native Rust type and
+      JSON representation at declaration scope, equivalently to the
+      inline annotation it replaces.
+    preconditions:
+      - a semantic declaration over an unsized int or temporal primitive
+    postconditions:
+      - The mapped Rust type reaches the generated newtype.
+      - The mapped JSON representation reaches every target, through the field that uses the type.
+      - A mapping takes priority over a legacy annotation on the same declaration.
+    invariants:
+      - The annotation's own validation rules apply unchanged to the mapped form.
+      - A workspace declaring no mapping emits exactly what it did before.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError]
+components:
+  - id: semantic-declaration-mapping-unit
+    version: "0.1"
+    status: specified
+    description: The fourth and last `@wire` scope's mapping destination.
+    provides: [semantic-declaration-mapping]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/compiler/render.py
+      - cli/src/modelable/compiler/workspace.py
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/validation/semantic.py
+      - cli/src/modelable/emitters/rust.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_semantic_type.py
+      - cli/tests/test_grammar_doc_sync.py
+      - cli/tests/test_editor_grammar_sync.py
+    formal_assessment:
+      applies: false
+      rationale: "Two declaration-scope grammar items, one resolver query and a preference in one emitter; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C27-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-declaration-mapping
+    category: functional
+    criteria:
+      - "A mapping's `rust { type \"...\" }` for a semantic declaration replaces the Rust type inside the generated newtype."
+      - "A mapping's `json { using number }` keeps a wide-integer semantic declaration a JSON number, as the annotation does."
+      - "Output matches the equivalently annotated workspace's for every target, apart from the embedded schema signature, which counts a wire annotation as identity by design."
+      - "A mapping takes priority over a legacy annotation on the same declaration."
+      - "A workspace declaring no mapping emits identical output across repeated loads."
+  - id: MOD-30-C27-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-declaration-mapping
+    category: contract
+    criteria:
+      - "A mapping target block carries declaration-scope `type` and `using` alongside the `as` it already had; a field entry's own clauses bind tighter, so `amount type \"u64\"` stays the field's physical type."
+      - "`mapping ... for <semantic>` resolves against semantic declarations; an unversioned declaration is version 0, which the `for` clause names."
+      - "Only `rust` and `json` blocks are accepted for a semantic declaration; any other target, or a `naming`/`as`/field entry on one, is rejected rather than ignored."
+      - "The declaration-scope options round-trip through `render_mdl`, and the grammar page and editor grammars are regenerated from the grammar."
+  - id: MOD-30-C27-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: semantic-declaration-mapping
+    category: semantic
+    criteria:
+      - "A mapped Rust type is accepted only on an unsized int or temporal underlying type and must pass the same safety check the annotation's does -- reported at workspace load, where the author sees it."
+      - "A mapped JSON representation accepts only `number`, and only directly on an int/i64/u64/i128/u128 underlying type."
+      - "Only the Rust newtype reads the declaration's own representation, so the mapped `json` option reaches the loader's lowering onto each field that uses the type; otherwise nineteen targets would silently keep the unmapped form."
+  - id: MOD-30-C27-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c27-slice
+    category: functional
+    criteria:
+      - "The slice exists because the retirement needs it: this is the last `@wire` scope without a destination, and M07f cannot reject the annotation until a workspace using the documented semantic form has somewhere to move it."
+      - "The conversion itself is separate work (M02d); this slice provides the destination only."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c27-mapped-option-reaching-fewer-targets-than-the-annotation
+    target: semantic-declaration-mapping
+    treatment: mitigation
+    mitigated_by: [MOD-30-C27-01, MOD-30-C27-03]
+  - id: c27-mapping-bypassing-an-annotation-rule
+    target: semantic-declaration-mapping
+    treatment: mitigation
+    mitigated_by: [MOD-30-C27-03]
+  - id: c27-verification-category-gap
+    target: modelable-3.0-c27-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C27-04]
+    waives: verification-category
+    expires: verification
+evidence: []

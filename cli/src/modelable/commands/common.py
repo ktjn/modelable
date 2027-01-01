@@ -12,7 +12,48 @@ from modelable.diagnostics.model import Diagnostic, render_diagnostic, render_di
 from modelable.parser.ir import ParseError, VersionPinned
 from modelable.registry.sources import SourceAdapter
 
-console = Console()
+
+def _encoding_safe_stream(stream: Any) -> Any:
+    """Let a stream print characters its encoding cannot represent.
+
+    A workspace's own text reaches the console verbatim -- a conversion diff, a
+    `--dry-run` rewrite -- and on Windows a redirected stream defaults to
+    cp1252, so a single `->` arrow in a comment aborted the whole command with
+    `UnicodeEncodeError` after partial output. Found running
+    `modelable migrate --preview > preview.txt` against a real consumer
+    workspace, which is how migration evidence gets captured.
+
+    `backslashreplace` rather than `replace`: a silently dropped character in a
+    printed diff would misrepresent the source the diff claims to show.
+    """
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is None:
+        return stream
+    try:
+        reconfigure(errors="backslashreplace")
+    except ValueError, OSError:  # pragma: no cover - stream without a text layer
+        return stream
+    return stream
+
+
+class _EncodingSafeConsole(Console):
+    """A console whose stream tolerates characters it cannot encode.
+
+    The stream is resolved on every access rather than bound once, because
+    rich's own `file` is lazy -- tests and embedders replace `sys.stdout` after
+    this module is imported.
+    """
+
+    @property
+    def file(self) -> Any:
+        return _encoding_safe_stream(Console.file.fget(self))  # type: ignore[attr-defined]
+
+    @file.setter
+    def file(self, new_file: Any) -> None:
+        Console.file.fset(self, new_file)  # type: ignore[attr-defined]
+
+
+console = _EncodingSafeConsole()
 
 
 def _group_repeated_diagnostics(

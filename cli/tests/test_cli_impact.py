@@ -178,7 +178,7 @@ domain orders {
     assert validate_consequence_graph(payload["consequence_graph"]) == payload["consequence_graph"]
 
 
-def test_impact_json_reports_projection_wire_consequence(tmp_path: Path) -> None:
+def test_impact_json_reports_projection_representation_consequence(tmp_path: Path) -> None:
     source = tmp_path / "workspace.mdl"
     source.write_text(
         """
@@ -187,14 +187,23 @@ domain orders {
   entity Order @ 1 (additive) {
     @key
     orderId: int
+      constraint { min: 0, max: 2147483647 }
   }
   projection OrderView @ 1 from orders.Order @ 1 as o {
-    @wire(rust.type: "u32")
     orderId <- o.orderId
   }
   projection OrderView @ 2 from orders.Order @ 1 as o {
-    @wire(rust.type: "u64")
     orderId <- o.orderId
+  }
+  mapping First for orders.OrderView @ 1 {
+    rust {
+      orderId type "u32"
+    }
+  }
+  mapping Second for orders.OrderView @ 2 {
+    rust {
+      orderId type "u64"
+    }
   }
 }
 """.strip(),
@@ -225,7 +234,7 @@ domain orders {
             "orders.OrderView@2",
             "wire:orders.OrderView:wire_hint_changed",
         ],
-        "reason": "field 'orderId' @wire hint for 'rust' changed",
+        "reason": "field 'orderId' representation for 'rust' changed",
         "status": "breaking",
         "subject": "wire:orders.OrderView:wire_hint_changed",
     } in payload["consequences"]

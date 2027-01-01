@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=./schema.json
+# M07's final surface (M07e): the superseded-test and dead-code audit
+# that closes the retirement row. Bound to the G0/M07 approval in
+# ../../plans/modelable-3.0-roadmap.md. Targets `next`.
+#
+# The row asks to "remove obsolete writer branches, overlay loaders,
+# schemas and superseded tests after checking callers and migration
+# coverage". The audit was run and the result is mostly a negative one,
+# recorded as such rather than padded into deletions:
+#
+#   dead, removed here
+#     - browser/api.py's `except OverlayError` around emit_target, and
+#       its import: emit_sql validates an overlay only when given one,
+#       and M07b made this host reject an overlay before emission.
+#
+#   looked dead, is not -- each checked by caller, not by assumption
+#     - overlays.parse_overlay: called by overlays.load_overlay.
+#     - emit_sql's overlay parameter and emit_target's overlay kwarg:
+#       operations/compilation.py supplies an overlay from
+#       CompilationRequest.overlay_path for `modelable migrate --prepare`,
+#       and refactor/convert_overlay.py applies one as its equivalence
+#       gate. Recorded already in M07c.
+#     - the overlay schemas: overlays.load_overlay validates against them
+#       for the converter.
+#     - overlays.py, overlay_conversion.py, refactor/convert_overlay.py:
+#       the whole migration intake path.
+#
+#   superseded tests: none found.
+#     M07a-M07d each rewrote its own tests in the slice that changed the
+#     behaviour -- a DEFERRED-warning assertion became a rejection
+#     assertion, an overlay-applied assertion became a
+#     converted-mapping assertion -- which is why the suite stayed green
+#     throughout and why there is no backlog to clear. The explicit
+#     negative 2.x fixtures the row says to retain are retained,
+#     including cli/tests/fixtures/billing_projection.mdl's `generate {}`
+#     block, kept deliberately as legacy intake for the converter.
+system: {id: modelable-3.0-m07e-slice, version: "0.1", status: draft}
+capabilities:
+  - id: retirement-cleanup-audit
+    version: "0.1"
+    status: specified
+    description: >-
+      Every overlay- and retired-form-related module, function and test
+      is accounted for after M07a-M07d: removed, or retained with the
+      caller that keeps it live named.
+    preconditions:
+      - M07a-M07d merged
+    postconditions:
+      - No unreachable overlay error handling remains in the browser host.
+      - Every retained overlay symbol has a named live caller.
+      - The legacy-intake path for migration still functions end to end.
+    invariants:
+      - Nothing on the `modelable migrate` path is removed; legacy intake is confined to migration, not deleted.
+    failure_modes: [ImportError]
+components:
+  - id: retirement-cleanup-unit
+    version: "0.1"
+    status: specified
+    description: M07's closing audit; depends on M07a-M07d.
+    provides: [retirement-cleanup-audit]
+    source_paths:
+      - cli/src/modelable/browser/api.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_browser_api.py
+      - cli/tests/test_overlay_rejection.py
+      - cli/tests/test_retired_syntax_rejection.py
+      - cli/tests/test_binding_property_rejection.py
+    formal_assessment:
+      applies: false
+      rationale: "Removal of one unreachable exception branch; behaviour is already pinned by the existing host tests."
+requirements:
+  - id: MOD-30-M07E-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: retirement-cleanup-audit
+    category: functional
+    criteria:
+      - "`browser/api.py` no longer catches `OverlayError` around emission, and no longer imports it: `emit_sql` validates an overlay only when given one, and this host rejects an overlay before emission since M07b."
+      - "Existing host tests continue to pin the behaviour, so the removal needs no new test: an overlay argument is rejected with a diagnostic, and a SQL-target compile without one succeeds."
+  - id: MOD-30-M07E-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: retirement-cleanup-audit
+    category: contract
+    criteria:
+      - "Every overlay symbol that survives is justified by a named live caller: `parse_overlay` by `load_overlay`; `emit_sql`'s overlay parameter and `emit_target`'s kwarg by `operations/compilation.py` (for `modelable migrate --prepare`) and `refactor/convert_overlay.py` (as its equivalence gate); the overlay schemas by `load_overlay`'s validation."
+      - "No module on the `modelable migrate` path is removed. The row's instruction to confine legacy intake to migration is satisfied by confinement, not deletion."
+  - id: MOD-30-M07E-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07e-slice
+    category: functional
+    criteria:
+      - "The audit found no superseded tests, and that negative result is recorded rather than padded: M07a-M07d each rewrote its own tests in the slice that changed the behaviour, which is why the suite stayed green throughout."
+      - "The explicit negative 2.x fixtures the row requires are retained, including `cli/tests/fixtures/billing_projection.mdl`'s `generate {}` block as legacy intake for the converter."
+      - "M07 is closed by this slice (M07a-M07e). The row's broader wording -- obsolete writer branches, overlay loaders and schemas -- resolved to less deletion than written, for the reasons recorded per symbol above."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07e-deleting-live-migration-intake
+    target: retirement-cleanup-audit
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07E-02]
+  - id: m07e-verification-category-gap
+    target: modelable-3.0-m07e-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07E-03]
+    waives: verification-category
+    expires: verification
+evidence: []

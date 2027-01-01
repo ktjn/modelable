@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=./schema.json
+# A mapping selects the clickhouse-rs serde codec (C19). Bound to the
+# requester-approved D1 direction. Targets `next`, after C17/C18 built
+# the other two destinations and M02b taught the converter to use them.
+#
+# Third and last destination `@wire` needs before it can be rejected
+# rather than warned about. Unlike C17's SQL physical type and C18's
+# native Rust type, this one is `using`-shaped -- a closed vocabulary,
+# not an open string -- so it extends the per-target `using` vocabulary
+# instead of reusing `type`.
+#
+# `@wire(clickhouse: ...)` feeds two consumers. The `sql-clickhouse`
+# column type is already expressible with C17's `type`; what had no home
+# is `emitters/rust.py`'s clickhouse-rs codec selection. `clickhouse_uuid`
+# is that selection, scoped to the rust target, where it means something.
+#
+# Two pre-existing defects surfaced while building it, both fixed here
+# because this slice cannot work without them:
+#
+#   1. `resolve_field_representation` determined a field's value family
+#      from its own declared type, which a *projection* field does not
+#      have -- it resolves through its source. Every `using` on a
+#      projection field was therefore rejected as an unsupported
+#      representation, whatever the value. Resolved with the same walk
+#      T02/T11 use, not a second implementation.
+#   2. C18 wired its `rust` options into the model emission path only, so
+#      a mapping's `type` was silently ignored on a projection field.
+#      C18 did not state that limit; this slice closes it, since the
+#      clickhouse hint lives on projection fields in practice.
+system: {id: modelable-3.0-c19-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-clickhouse-codec
+    version: "0.1"
+    status: specified
+    description: >-
+      A mapping's `rust` block may select the clickhouse-rs serde codec
+      for a field (`using clickhouse_uuid`), replacing the codec half of
+      `@wire(clickhouse: ...)`.
+    preconditions:
+      - a ClickHouse-bound projection whose mapping names a field in its rust block
+    postconditions:
+      - The generated row struct carries the clickhouse-rs codec attribute for that field.
+      - An unmapped field keeps its default codec.
+      - A mapping's `type` reaches a projection field, not only a model field.
+    invariants:
+      - The codec vocabulary is scoped to the rust target; the same value in another target block is rejected.
+      - An unknown codec value is rejected at workspace load.
+      - Generated output matches the legacy hint's, modulo the embedded legacy schema signature.
+    failure_modes: [MappingRepresentationError]
+components:
+  - id: mapping-clickhouse-codec-unit
+    version: "0.1"
+    status: specified
+    description: Last `@wire` destination; fixes two pre-existing projection-path defects it depends on.
+    provides: [mapping-clickhouse-codec]
+    source_paths:
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/emitters/rust.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_clickhouse_codec.py
+      - cli/tests/test_emit_rust.py
+      - cli/tests/test_mapping_rust_type.py
+    formal_assessment:
+      applies: false
+      rationale: "A closed vocabulary value resolved through the existing scope-merge algorithm and consumed through an existing hint path; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-C19-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-clickhouse-codec
+    category: functional
+    criteria:
+      - "`using clickhouse_uuid` in a mapping's `rust` block emits the clickhouse-rs UUID codec attribute on that field of a ClickHouse-bound row struct."
+      - "Generated output equals the `@wire(clickhouse: \"uuid\")` form's, modulo the embedded `SCHEMA_CONTENT_SIGNATURE`."
+      - "A field the mapping does not name keeps its default codec."
+      - "The value round-trips through `render_mdl`."
+  - id: MOD-30-C19-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-clickhouse-codec
+    category: contract
+    criteria:
+      - "The codec value is accepted only in the `rust` target block; the same value in a `json` block is rejected, because it names a clickhouse-rs codec rather than a JSON representation."
+      - "An unknown codec value is rejected at workspace load, naming the offending value."
+      - "The mapped codec is folded into the field's wire view at the same single point as C18's native type, so every consumer follows the mapping without separately learning about mappings."
+  - id: MOD-30-C19-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-clickhouse-codec
+    category: semantic
+    criteria:
+      - "Pre-existing defect fixed: a projection field's value family is resolved through its source, so a `using` option on a projection field is no longer rejected outright regardless of value."
+      - "Pre-existing gap closed: a mapping's `type` now reaches a projection field; C18 wired the model path only and did not state that limit."
+      - "Both fixes reuse `compat.projection_fields.resolve_projection_field_type_and_optionality` and C18's fold point rather than adding parallel implementations."
+  - id: MOD-30-C19-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c19-slice
+    category: functional
+    criteria:
+      - "Converter support for `@wire(clickhouse: ...)` is not in this slice: the annotation must become *two* mapping entries -- a `sql-clickhouse` `type` and a `rust` `using` -- and only encodings with both halves mapped can convert losslessly. M02b's refusal and its recorded reason stand until that is built."
+      - "`@wire` therefore remains a warning rather than a rejection after this slice; the destination exists, the automated conversion does not."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c19-projection-using-was-always-rejected
+    target: mapping-clickhouse-codec
+    treatment: mitigation
+    mitigated_by: [MOD-30-C19-03]
+  - id: c19-verification-category-gap
+    target: modelable-3.0-c19-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C19-04]
+    waives: verification-category
+    expires: verification
+evidence: []

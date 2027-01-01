@@ -10,4 +10,11 @@ domain warehouse {
   auto projections StockItem @ 1 {
     db
   }
+
+  mapping sql-postgres-overlay for warehouse.StockItem @ 1 {
+    sql-postgres {
+      as "warehouse_stock"
+      quantityOnHand as "qty_on_hand"
+    }
+  }
 }

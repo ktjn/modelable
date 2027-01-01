@@ -24,12 +24,18 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from modelable.compiler.workspace import load_workspace
 from modelable.config import ModelableConfig, load_config
 from modelable.refactor._projection_source_block import discover_projection_source_blocks
+from modelable.refactor.convert_document_spelling import (
+    ConvertDocumentSpellingError,
+    convert_document_spelling,
+    discover_json_spellings,
+)
 from modelable.refactor.convert_generate import (
     ConvertGenerateError,
     convert_generate,
@@ -37,9 +43,20 @@ from modelable.refactor.convert_generate import (
 )
 from modelable.refactor.convert_overlay import ConvertOverlayError, convert_overlay
 from modelable.refactor.convert_projection_source import ConvertProjectionSourceError, convert_projection_source
+from modelable.refactor.convert_protobuf_reservations import (
+    ConvertProtobufReservationsError,
+    convert_protobuf_reservations,
+    discover_protobuf_reservations,
+)
+from modelable.refactor.convert_semantic_wire import (
+    convert_semantic_wire,
+    discover_semantic_wire_annotations,
+)
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
+    ConvertWireResult,
+    RepresentationDifferenceError,
     convert_wire,
     discover_wire_annotations,
 )
@@ -93,6 +110,60 @@ class WireConversionPreview:
     recorded acceptance stops matching.
     """
 
+    review_artifacts: tuple[str, ...] = ()
+    """Artifacts whose content this conversion changes, each needing a decision (M02e).
+
+    Empty for a conversion that preserves every verified target's bytes. A
+    non-empty list means the entry is appliable but only against an acceptance
+    key covering exactly these refs, so no difference is written on the strength
+    of nobody having looked at it.
+    """
+    scope: str = "declaration"
+    """Which converter this entry belongs to (M02d).
+
+    `"declaration"` is a model's or projection's own hints and its fields';
+    `"semantic"` is a `semantic` declaration's, whose options are
+    declaration-scope and whose conversion is `convert_semantic_wire`. Apply
+    dispatches on this rather than guessing from the identity.
+    """
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
+class DocumentSpellingConversionPreview:
+    """The workspace-wide `json` -> `document` respelling (M02g).
+
+    One entry for the whole workspace: the spelling is lexical and per
+    occurrence, so there is no declaration to convert one at a time, and a
+    half-respelled workspace would be a worse state than either end.
+    """
+
+    files: tuple[Path, ...]
+    occurrences: int
+    diff_text: str | None
+    error: str | None
+
+    @property
+    def ready(self) -> bool:
+        return self.error is None
+
+
+@dataclass(frozen=True)
+class ReservationConversionPreview:
+    """The `reserved protobuf {}` move into the field-number ledger (M04b).
+
+    One entry for the whole workspace: the ledger is a single file. A
+    version-scoped reservation is reported here as blocked with its own reason
+    rather than converted, which is why the form still only warns.
+    """
+
+    declarations: tuple[tuple[str, str, int], ...]
+    diff_text: str | None
+    error: str | None
+
     @property
     def ready(self) -> bool:
         return self.error is None
@@ -116,12 +187,19 @@ class MigrationPreview:
     overlay_conversions: tuple[OverlayConversionPreview, ...]
     wire_conversions: tuple[WireConversionPreview, ...] = ()
     generate_conversions: tuple[GenerateConversionPreview, ...] = ()
+    document_spelling_conversions: tuple[DocumentSpellingConversionPreview, ...] = ()
+    reservation_conversions: tuple[ReservationConversionPreview, ...] = ()
 
     @property
     def _entries(
         self,
     ) -> tuple[
-        ProjectionConversionPreview | OverlayConversionPreview | WireConversionPreview | GenerateConversionPreview,
+        ProjectionConversionPreview
+        | OverlayConversionPreview
+        | WireConversionPreview
+        | GenerateConversionPreview
+        | DocumentSpellingConversionPreview
+        | ReservationConversionPreview,
         ...,
     ]:
         return (
@@ -129,6 +207,8 @@ class MigrationPreview:
             *self.overlay_conversions,
             *self.wire_conversions,
             *self.generate_conversions,
+            *self.document_spelling_conversions,
+            *self.reservation_conversions,
         )
 
     @property
@@ -147,6 +227,59 @@ def _configured_overlay_targets(config: ModelableConfig) -> list[str]:
         if match is not None:
             targets.append(match.group("target"))
     return sorted(targets)
+
+
+def _wire_preview(
+    workspace_root: Path,
+    domain: str,
+    declaration: str,
+    version: int,
+    *,
+    convert: Callable[..., ConvertWireResult],
+    scope: str,
+) -> WireConversionPreview:
+    """Preview one wire conversion, reviewing a content difference rather than
+    reporting it as blocked (M02e).
+
+    A difference is re-converted with that exact artifact list accepted, so the
+    preview shows the same diff the apply will write, and the acceptance key
+    covers the artifacts as well as the diff and the signature pair: a decision
+    recorded against one difference set stops matching another.
+    """
+    accepted: tuple[str, ...] = ()
+    try:
+        result = convert(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
+    except RepresentationDifferenceError as exc:
+        accepted = exc.artifacts
+        try:
+            result = convert(
+                workspace_root,
+                domain,
+                declaration,
+                version,
+                targets=WIRE_CONTRACT_TARGETS,
+                accept_differences=accepted,
+            )
+        except ConvertWireError as inner:
+            return WireConversionPreview(domain, declaration, version, None, str(inner), scope=scope)
+    except ConvertWireError as exc:
+        return WireConversionPreview(domain, declaration, version, None, str(exc), scope=scope)
+    return WireConversionPreview(
+        domain,
+        declaration,
+        version,
+        result.diff_text,
+        None,
+        acceptance_key=acceptance_key(
+            f"{domain}.{declaration}@{version}",
+            result.diff_text,
+            result.legacy_signature_before,
+            result.legacy_signature_after,
+            *accepted,
+        ),
+        review_artifacts=accepted,
+        scope=scope,
+    )
 
 
 def preview_migration(workspace_root: Path) -> MigrationPreview:
@@ -180,25 +313,13 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
 
     wire_previews: list[WireConversionPreview] = []
     for domain, declaration, version in discover_wire_annotations(sources_by_path):
-        try:
-            wire_result = convert_wire(workspace_root, domain, declaration, version, targets=WIRE_CONTRACT_TARGETS)
-            wire_previews.append(
-                WireConversionPreview(
-                    domain,
-                    declaration,
-                    version,
-                    wire_result.diff_text,
-                    None,
-                    acceptance_key=acceptance_key(
-                        f"{domain}.{declaration}@{version}",
-                        wire_result.diff_text,
-                        wire_result.legacy_signature_before,
-                        wire_result.legacy_signature_after,
-                    ),
-                )
-            )
-        except ConvertWireError as exc:
-            wire_previews.append(WireConversionPreview(domain, declaration, version, None, str(exc)))
+        wire_previews.append(
+            _wire_preview(workspace_root, domain, declaration, version, convert=convert_wire, scope="declaration")
+        )
+    for domain, declaration, version in discover_semantic_wire_annotations(sources_by_path):
+        wire_previews.append(
+            _wire_preview(workspace_root, domain, declaration, version, convert=convert_semantic_wire, scope="semantic")
+        )
 
     generate_previews: list[GenerateConversionPreview] = []
     generate_sites = discover_generate_blocks(sources_by_path)
@@ -212,9 +333,34 @@ def preview_migration(workspace_root: Path) -> MigrationPreview:
         except ConvertGenerateError as exc:
             generate_previews.append(GenerateConversionPreview(scopes, (), None, str(exc)))
 
+    document_previews: list[DocumentSpellingConversionPreview] = []
+    spelling_sites = discover_json_spellings(sources_by_path)
+    if spelling_sites:
+        files = tuple(path for path, _ in spelling_sites)
+        occurrences = sum(count for _, count in spelling_sites)
+        try:
+            spelling_result = convert_document_spelling(workspace_root)
+            document_previews.append(
+                DocumentSpellingConversionPreview(files, occurrences, spelling_result.diff_text, None)
+            )
+        except ConvertDocumentSpellingError as exc:
+            document_previews.append(DocumentSpellingConversionPreview(files, occurrences, None, str(exc)))
+
+    reservation_previews: list[ReservationConversionPreview] = []
+    reservation_sites = discover_protobuf_reservations(sources_by_path)
+    if reservation_sites:
+        declarations = tuple(reservation_sites)
+        try:
+            reservation_result = convert_protobuf_reservations(workspace_root)
+            reservation_previews.append(ReservationConversionPreview(declarations, reservation_result.diff_text, None))
+        except ConvertProtobufReservationsError as exc:
+            reservation_previews.append(ReservationConversionPreview(declarations, None, str(exc)))
+
     return MigrationPreview(
         tuple(projection_previews),
         tuple(overlay_previews),
         tuple(wire_previews),
         tuple(generate_previews),
+        tuple(document_previews),
+        tuple(reservation_previews),
     )

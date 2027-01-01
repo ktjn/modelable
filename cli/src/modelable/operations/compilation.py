@@ -824,16 +824,30 @@ def _resolve_overlay_path(
 
 
 def _requested_overlay_path(request: CompilationRequest, workspace_root: Path) -> Path | None:
-    if request.overlay_path is not None:
-        return request.overlay_path
+    """Resolve the overlay for this compilation, if the caller supplied one.
+
+    A *configured* overlay (`[[target]].overlay`) and the conventional
+    `modelable.extensions/<target>.toml` are both removed in 3.0 (M07, D2):
+    representation rules belong to an MDL `mapping`, which every SQL target
+    resolves natively (T13/T14). A configured overlay is rejected rather than
+    ignored, so it cannot silently stop applying.
+
+    `request.overlay_path` survives for migration tooling only --
+    `modelable migrate --prepare` fingerprints a 2.x overlay to produce the
+    evidence a conversion is compared against. `modelable compile` no longer
+    exposes a flag that sets it.
+    """
     try:
         configured = load_config(workspace_root).overlay_for_target(request.target)
     except ValueError as exc:
         raise CompilationError(str(exc)) from exc
-    if configured is not None:
-        return configured
-    conventional = Path("modelable.extensions") / f"{request.target}.toml"
-    return conventional if (workspace_root / conventional).is_file() else None
+    if configured is not None and request.overlay_path is None:
+        raise CompilationError(
+            f"[[target]] '{request.target}' configures `overlay`, which is removed in Modelable 3.0; "
+            "representation rules belong in an MDL `mapping` declaration. Run `modelable migrate --preview` "
+            "to see the equivalent mapping, then `modelable migrate --apply` to write it and drop this key."
+        )
+    return request.overlay_path
 
 
 def _configured_rust_temporal(request: CompilationRequest, workspace_root: Path) -> str | None:

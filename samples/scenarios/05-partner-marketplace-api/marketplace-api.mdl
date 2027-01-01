@@ -29,11 +29,6 @@ domain "marketplace-api" {
     availability        <- pl.availabilityStatus
     updated_at          <- pl.updatedAt
 
-    generate {
-      openapi
-      typescript
-      protobuf
-    }
   }
 
   projection SellerInventoryView @ 1 {
@@ -50,10 +45,6 @@ domain "marketplace-api" {
     is_fulfilled_by_marketplace <- inv.isFulfilledByMarketplace
     last_updated_at     <- inv.updatedAt
 
-    generate {
-      openapi
-      typescript
-    }
   }
 
   projection SellerOrderStatusV1 @ 1 {
@@ -78,9 +69,6 @@ domain "marketplace-api" {
     shipped_at          <- so.shippedAt
     delivered_at        <- so.deliveredAt
 
-    generate {
-      openapi
-    }
   }
 
   // Previously filtered `where inv.quantityAvailable != inv.quantityAvailable_prev`
@@ -100,9 +88,5 @@ domain "marketplace-api" {
     quantity_inbound    <- inv.quantityInbound
     changed_at          <- inv.updatedAt
 
-    generate {
-      openapi
-      jsonschema
-    }
   }
 }

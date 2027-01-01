@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=./schema.json
+# A mapping's representation change is a compatibility consequence (C26).
+# Bound to the requester-approved D5 direction. Targets `next`.
+#
+# Two published versions of one projection that differ only in how a
+# field is represented for a target report a breaking `wire` consequence
+# through `modelable impact`, `modelable diff` and the registry snapshot
+# diff. That comparison (`compat.diff._compare_wire`) reads inline
+# `@wire` annotations only. Rejecting the annotation (M07f) would leave
+# the dimension with no authoring route: the same change expressed as a
+# `mapping` would report as no change at all.
+#
+# C13 built the representation comparison and deliberately deferred
+# wiring it into any report. This closes that deferral for the one
+# surface the retirement would otherwise orphan -- version over version,
+# at `check_projection_version_compatibility`, so every existing consumer
+# of it follows without its own change.
+#
+# One surface needed more than the comparison. The registry snapshot
+# diff rebuilds its candidate workspace from the persisted objects, not
+# from source, and no object recorded a mapping -- so the consequence
+# reached `impact` and `diff` but not the surface that gates a publish.
+# Domain-scope declarations the objects already carry
+# (`auto_projections`, `apis`, `index_decls`) set the pattern; mappings
+# join them, written only when the domain declares one.
+#
+# Scoped deliberately: the per-target thresholds in `compat/policy.py`
+# and `compat/targets.py`'s wider `TargetCompatibilityReport` wiring
+# remain deferred, since the wire report already derives from the
+# `ProjectionChange` list this feeds.
+system: {id: modelable-3.0-c26-slice, version: "0.1", status: draft}
+capabilities:
+  - id: mapping-representation-consequence
+    version: "0.1"
+    status: specified
+    description: >-
+      A projection version's mapping-carried representation differences
+      are reported in the same `wire` dimension, with the same breaking
+      classification, as the inline annotation's.
+    preconditions:
+      - two versions of one projection whose mappings declare different representations for a target
+    postconditions:
+      - A changed representation is reported as breaking.
+      - An added or removed representation is reported as compatible.
+    invariants:
+      - A workspace declaring no mapping reports nothing and resolves no target.
+      - The built-in default name, present in every resolution, is never a difference.
+    failure_modes: [MappingSelectionError, MappingOptionConflictError]
+components:
+  - id: mapping-representation-consequence-unit
+    version: "0.1"
+    status: specified
+    description: Closes C13's report deferral for the surface M07f would orphan.
+    provides: [mapping-representation-consequence]
+    source_paths:
+      - cli/src/modelable/compat/mapping_diff.py
+      - cli/src/modelable/compat/checker.py
+      - cli/src/modelable/registry/snapshot.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_representation_consequence.py
+    formal_assessment:
+      applies: false
+      rationale: "One comparison over an existing resolver, appended to an existing change list, plus one conditional key in snapshot object metadata that follows three existing domain-scope keys; no new concurrency or protocol."
+requirements:
+  - id: MOD-30-C26-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-representation-consequence
+    category: functional
+    criteria:
+      - "A changed mapped representation between two projection versions reports `wire_hint_changed` and a breaking status."
+      - "An added mapped representation reports `wire_hint_added` and a removed one `wire_hint_removed`, neither breaking -- matching the inline annotation's classification."
+      - "A mapped field rename is a representation change like a mapped encoding or physical type is."
+      - "`modelable impact --format json` carries the consequence, because the comparison is appended at `check_projection_version_compatibility` rather than at any one consumer."
+      - "The registry snapshot diff carries it too: the snapshot's objects record the domain's mappings, so the workspace rebuilt from them resolves the same representation."
+  - id: MOD-30-C26-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: mapping-representation-consequence
+    category: semantic
+    criteria:
+      - "Only targets a mapping in the domain declares are resolved; a workspace without mappings reports no change and performs no resolution."
+      - "The built-in default field name every resolution carries is excluded, so an added mapping is not reported as a changed one."
+      - "The message distinguishes a mapped representation from an inline `@wire` hint while keeping the consequence subject and kind identical, so an existing consumer's expectations do not shift."
+      - "A snapshot object records the `mappings` key only when its domain declares one: the metadata is part of every object's content hash, so an unconditional key would change the stored bytes of every snapshot ever written, including those a pin or a historical read resolves (C11)."
+  - id: MOD-30-C26-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-c26-slice
+    category: functional
+    criteria:
+      - "The retirement's effect on this dimension is the reason for the slice: without it, rejecting `@wire` removes the only authoring route to a representation consequence."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: c26-representation-consequence-lost-at-retirement
+    target: mapping-representation-consequence
+    treatment: mitigation
+    mitigated_by: [MOD-30-C26-01]
+  - id: c26-verification-category-gap
+    target: modelable-3.0-c26-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-C26-03]
+    waives: verification-category
+    expires: verification
+evidence: []

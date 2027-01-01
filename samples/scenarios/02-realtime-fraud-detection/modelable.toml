@@ -1,0 +1,7 @@
+[generate]
+targets = ["json-schema", "markdown", "typescript"]
+
+[generate.out]
+json-schema = "./generated/jsonschema/"
+markdown = "./generated/docs/"
+typescript = "./generated/types/"

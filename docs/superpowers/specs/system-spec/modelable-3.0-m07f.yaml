@@ -1,0 +1,131 @@
+# yaml-language-server: $schema=./schema.json
+# Reject the inline `@wire` annotation (M07f), the last and largest of
+# M07's removal surfaces. Bound to the requester's G0/M07 approval
+# (ktjn, 2026-12-27, revision 3.0-draft.3). Targets `next`.
+#
+# M07a rejected the forms whose replacement already existed and recorded
+# why `@wire` could not join them: an annotation carrying a non-`json`
+# target had no mapping destination, so rejecting it would strand a
+# workspace with nowhere to go. Closing that took eleven slices, each
+# measured rather than assumed, most of them surfaced by the previous
+# one's own equivalence gate:
+#
+#   destinations  C17 physical type, C18 native rust type,
+#                 C19/C20 clickhouse codecs, C27 semantic declaration,
+#                 C29 map-of-JSON codec
+#   consumers     C21 projection inheritance, C22 int vocabulary,
+#                 C23 plan sidecar, C24 five plan emitters,
+#                 C25 openapi/event-sink, C28 projection property names
+#   consequences  C26 representation change as a compatibility consequence
+#   conversions   M02a-M02c, M02d semantic scope, M02e reviewable
+#                 difference, M02f unversioned and inert hints
+#
+# The grammar is deliberately unchanged: `refactor/`'s converters read a
+# retired form through the raw parse tree, so legacy intake stays
+# confined to migration rather than removed from the parser. Every gate
+# under `refactor/` asks `_legacy_intake.blocking_errors` for blocking
+# errors only, so a converter is never stopped by the very form it
+# exists to convert -- which is also how a test may keep a legacy fixture
+# while asserting that nothing else is wrong with it.
+#
+# Both known consumers were migrated against this build before it
+# shipped: Observable's 52 annotations convert as 29 conversions and
+# Scalable's 35 as 24, each with 0 blocked and 0 needing review, each
+# workspace validating clean afterwards.
+system: {id: modelable-3.0-m07f-slice, version: "0.1", status: draft}
+capabilities:
+  - id: inline-wire-rejection
+    version: "0.1"
+    status: specified
+    description: >-
+      A workspace declaring an inline `@wire(...)` annotation is rejected
+      with its source location and guidance naming the mapping
+      declaration and the command that writes it.
+    preconditions:
+      - a workspace carrying an inline `@wire` annotation at any of its four declaration scopes
+    postconditions:
+      - Validation reports an error, not a warning, per occurrence.
+      - "`modelable migrate` still reads and converts the form."
+      - A converted workspace is accepted.
+    invariants:
+      - The grammar still parses the form, so legacy intake stays available to migration.
+      - No diagnostic advises a form the compiler now rejects.
+    failure_modes: [ConvertWireError]
+components:
+  - id: inline-wire-rejection-unit
+    version: "0.1"
+    status: specified
+    description: Flips the annotation from retired-with-warning to rejected.
+    provides: [inline-wire-rejection]
+    source_paths:
+      - cli/src/modelable/validation/deferred_syntax.py
+      - cli/src/modelable/emitters/diagnostics.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_retired_syntax_rejection.py
+      - cli/tests/test_workspace_warnings.py
+      - cli/tests/helpers.py
+    formal_assessment:
+      applies: false
+      rationale: "One diagnostic moves between two severity tables, with the test suite's legacy fixtures re-pointed at blocking errors; no new concurrency, protocol or persisted state."
+requirements:
+  - id: MOD-30-M07F-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-rejection
+    category: functional
+    criteria:
+      - "An inline `@wire(...)` on a field, on a model or projection declaration, and on a `semantic` declaration each fail validation with the annotation's own source location."
+      - "The message names the `mapping` declaration and both `modelable migrate --preview` and `--apply`."
+      - "The form no longer produces a warning: the two severities are mutually exclusive, so neither half can drift silently."
+      - "A workspace whose annotations have been converted is accepted, including a converted `semantic` declaration."
+  - id: MOD-30-M07F-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-rejection
+    category: contract
+    criteria:
+      - "The grammar is unchanged and `refactor/`'s converters still read the form, so `migrate --preview`/`--apply` work on a workspace the compiler rejects."
+      - "A test that deliberately exercises the retired annotation asserts through `helpers.legacy_intake_errors`, which tolerates only `MIGRATE`-coded errors: every other error still fails it, so the retirement does not weaken an existing assertion."
+      - "A test about current behaviour was rewritten to use mappings rather than tolerate the annotation, so coverage of the 3.0 form grows as the 2.x form retires."
+  - id: MOD-30-M07F-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: inline-wire-rejection
+    category: semantic
+    criteria:
+      - "No diagnostic advises the rejected form: EMIT007's storage-casing warning names a `mapping`'s `json` block instead of `@wire(json.fieldCase: ...)`, and the language, CLI and compiler references record the annotation as removed with its replacement."
+      - "`samples/mvp` carries the applied conversion, and every in-repo sample loads without a MIGRATE error; the only remaining migration diagnostic across the samples is the still-warning `reserved protobuf {}`."
+  - id: MOD-30-M07F-04
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.0-m07f-slice
+    category: functional
+    criteria:
+      - "Both known consumers were migrated against this build before it shipped, from a copy of each real workspace: Observable 52 annotations to 29 conversions, Scalable 35 to 24, each 0 blocked and 0 needing review, each validating clean afterwards."
+      - "`reserved protobuf {}` and the `json` value-type spelling still warn, each for its own recorded reason, and `test_still_warns_*` pins that distinction."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: m07f-stranding-a-workspace-with-no-conversion
+    target: inline-wire-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07F-02, MOD-30-M07F-04]
+  - id: m07f-weakening-an-assertion-while-converting-a-test
+    target: inline-wire-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07F-02]
+  - id: m07f-diagnostic-advising-a-rejected-form
+    target: inline-wire-rejection
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07F-03]
+  - id: m07f-verification-category-gap
+    target: modelable-3.0-m07f-slice
+    treatment: mitigation
+    mitigated_by: [MOD-30-M07F-04]
+    waives: verification-category
+    expires: verification
+evidence: []

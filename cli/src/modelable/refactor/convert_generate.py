@@ -36,9 +36,11 @@ from typing import Any
 from lark import Token, Tree
 
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
+from modelable.config import load_config
 from modelable.diagnostics.model import render_diagnostic
 from modelable.parser.ir import ParseError
 from modelable.parser.parse import parse_text
+from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._projection_source_block import _domain_name, _offset
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 from modelable.refactor.convert_wire import _strip_spans, restore_on_failure
@@ -233,7 +235,7 @@ def convert_generate(root: Path) -> ConvertGenerateResult:
         workspace = load_workspace(root)
     except ParseError as exc:
         raise ConvertGenerateError(str(exc)) from exc
-    errors = [item for item in workspace.errors if item.severity == "error"]
+    errors = blocking_errors(workspace.errors)
     if errors:
         raise ConvertGenerateError(
             "workspace has validation errors: " + "; ".join(render_diagnostic(item) for item in errors)
@@ -257,8 +259,12 @@ def convert_generate(root: Path) -> ConvertGenerateResult:
         WorkspaceDocumentSource(path=path, uri=path.resolve().as_uri(), text=changes.get(path, text))
         for path, text in sorted(sources_by_path.items())
     ]
-    candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = [item for item in candidate_workspace.errors if item.severity == "error"]
+    # With the workspace's own configuration: `[defaults] auto_projections`
+    # lowers into planner input at load time, so a candidate loaded without it
+    # loses every expanded projection and reports unresolved references that
+    # have nothing to do with the conversion.
+    candidate_workspace = load_workspace_from_sources(candidate_sources, config=load_config(root))
+    candidate_errors = blocking_errors(candidate_workspace.errors)
     if candidate_errors:
         raise ConvertGenerateError(
             "conversion would produce an invalid workspace: "
@@ -293,7 +299,7 @@ def apply_convert_generate(root: Path) -> ConvertGenerateResult:
         for path, candidate in result.changes.items():
             path.write_text(candidate, encoding="utf-8", newline="\n")
         reloaded = load_workspace(root)
-        reload_errors = [item for item in reloaded.errors if item.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             raise ConvertGenerateError(
                 "reloaded workspace has validation errors: "
@@ -304,8 +310,6 @@ def apply_convert_generate(root: Path) -> ConvertGenerateResult:
 
 
 def _assert_configuration_reproduces(root: Path, result: ConvertGenerateResult) -> None:
-    from modelable.config import load_config
-
     config = load_config(root)
     if config.generate_targets() != list(result.targets):
         raise ConvertGenerateError(

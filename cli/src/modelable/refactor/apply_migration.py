@@ -28,14 +28,22 @@ from pathlib import Path
 
 from modelable.compiler.workspace import load_workspace
 from modelable.diagnostics.model import render_diagnostic
+from modelable.refactor._legacy_intake import blocking_errors
+from modelable.refactor.convert_document_spelling import convert_document_spelling
 from modelable.refactor.convert_generate import convert_generate
+from modelable.refactor.convert_protobuf_reservations import (
+    apply_convert_protobuf_reservations,
+    convert_protobuf_reservations,
+)
+from modelable.refactor.convert_semantic_wire import convert_semantic_wire
 from modelable.refactor.convert_wire import (
     WIRE_CONTRACT_TARGETS,
     ConvertWireError,
+    ConvertWireResult,
     convert_wire,
     restore_on_failure,
 )
-from modelable.refactor.plan_migration import preview_migration
+from modelable.refactor.plan_migration import WireConversionPreview, preview_migration
 
 
 class MigrationApplyError(ValueError):
@@ -78,9 +86,58 @@ class AppliedGenerateConversion:
 
 
 @dataclass(frozen=True)
+class AppliedFileConversion:
+    """A whole-workspace conversion that has no per-declaration identity.
+
+    The `json` respelling (M02g) and the `reserved protobuf {}` move (M04b)
+    both rewrite files and, in the reservation case, the ledger. They were
+    applied without being reported, so `migrate --apply` could write files and
+    still print "applied 0 conversion(s)".
+    """
+
+    label: str
+    changed_paths: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
 class MigrationApplyResult:
     applied: tuple[AppliedConversion, ...]
     generate: AppliedGenerateConversion | None = None
+    file_conversions: tuple[AppliedFileConversion, ...] = ()
+
+
+def _convert(
+    workspace_root: Path,
+    entry: WireConversionPreview,
+    *,
+    targets: Sequence[str],
+    split_mappings: bool,
+) -> ConvertWireResult:
+    """Run the converter the preview entry's scope names (M02d).
+
+    A `semantic` declaration's options are declaration-scope and its conversion
+    is a separate function, so the scope is carried on the entry rather than
+    inferred from the identity. `--split-mappings` is a placement option for a
+    declaration's own mapping file and does not apply to the semantic scope.
+    """
+    if entry.scope == "semantic":
+        return convert_semantic_wire(
+            workspace_root,
+            entry.domain,
+            entry.declaration,
+            entry.version,
+            targets=targets,
+            accept_differences=entry.review_artifacts,
+        )
+    return convert_wire(
+        workspace_root,
+        entry.domain,
+        entry.declaration,
+        entry.version,
+        targets=targets,
+        split_mappings=split_mappings,
+        accept_differences=entry.review_artifacts,
+    )
 
 
 def apply_migration(
@@ -114,6 +171,9 @@ def apply_migration(
     ]
     blocked += [f"overlay '{entry.target}': {entry.error}" for entry in preview.overlay_conversions if not entry.ready]
     blocked += [f"generate block(s): {entry.error}" for entry in preview.generate_conversions if not entry.ready]
+    blocked += [
+        f"`json` value type: {entry.error}" for entry in preview.document_spelling_conversions if not entry.ready
+    ]
     if blocked:
         raise MigrationApplyError(
             "the workspace has blocked conversion(s); resolve them before applying any: " + "; ".join(blocked)
@@ -131,41 +191,36 @@ def apply_migration(
         )
 
     planned = [
-        convert_wire(
-            workspace_root,
-            entry.domain,
-            entry.declaration,
-            entry.version,
-            targets=selected_targets,
-            split_mappings=split_mappings,
-        )
+        _convert(workspace_root, entry, targets=selected_targets, split_mappings=split_mappings)
         for entry in preview.wire_conversions
     ]
     generate_entry = next(iter(preview.generate_conversions), None)
     planned_generate = convert_generate(workspace_root) if generate_entry is not None else None
+    reservation_entry = next(iter(preview.reservation_conversions), None)
+    planned_reservations = convert_protobuf_reservations(workspace_root) if reservation_entry is not None else None
+    spelling_entry = next(iter(preview.document_spelling_conversions), None)
+    planned_spelling = convert_document_spelling(workspace_root) if spelling_entry is not None else None
 
     all_changes = {path: text for result in planned for path, text in result.changes.items()}
     if planned_generate is not None:
         all_changes.update(planned_generate.changes)
+    if planned_spelling is not None:
+        all_changes.update(planned_spelling.changes)
+    if planned_reservations is not None:
+        all_changes.update(planned_reservations.changes)
     all_created = tuple(path for result in planned for path in result.created)
     if planned_generate is not None:
         all_created += planned_generate.created
 
     applied: list[AppliedConversion] = []
+    file_conversions: list[AppliedFileConversion] = []
     applied_generate: AppliedGenerateConversion | None = None
     with restore_on_failure(all_changes, all_created):
         for entry in preview.wire_conversions:
             # Recomputed against current disk state rather than reusing the
             # planned text: an earlier entry in this batch may share the file,
             # and each conversion's own gate must still hold after that write.
-            fresh = convert_wire(
-                workspace_root,
-                entry.domain,
-                entry.declaration,
-                entry.version,
-                targets=selected_targets,
-                split_mappings=split_mappings,
-            )
+            fresh = _convert(workspace_root, entry, targets=selected_targets, split_mappings=split_mappings)
             for changed, candidate in fresh.changes.items():
                 changed.write_text(candidate, encoding="utf-8", newline="\n")
             applied.append(
@@ -191,12 +246,40 @@ def apply_migration(
                 changed_paths=tuple(sorted(fresh_generate.changes)),
                 created_paths=fresh_generate.created,
             )
+        if reservation_entry is not None:
+            # Writes the ledger as well as the sources, and restores both: a
+            # workspace whose blocks are gone but whose ledger does not yet
+            # carry them is the one state that loses evidence (M04b).
+            fresh_reservations = apply_convert_protobuf_reservations(workspace_root)
+            file_conversions.append(
+                AppliedFileConversion(
+                    label="reserved protobuf {} -> field-number ledger",
+                    changed_paths=(*sorted(fresh_reservations.changes), fresh_reservations.ledger_path),
+                )
+            )
+        if spelling_entry is not None:
+            # Recomputed last, like the generate conversion and for the same
+            # reason: an earlier write in this batch moves the spans this one
+            # rewrites.
+            fresh_spelling = convert_document_spelling(workspace_root)
+            for changed, candidate in fresh_spelling.changes.items():
+                changed.write_text(candidate, encoding="utf-8", newline="\n")
+            file_conversions.append(
+                AppliedFileConversion(
+                    label="`json` value type -> `document`",
+                    changed_paths=tuple(sorted(fresh_spelling.changes)),
+                )
+            )
         reloaded = load_workspace(workspace_root)
-        reload_errors = [item for item in reloaded.errors if item.severity == "error"]
+        reload_errors = blocking_errors(reloaded.errors)
         if reload_errors:
             raise ConvertWireError(
                 "reloaded workspace has validation errors: "
                 + "; ".join(render_diagnostic(item) for item in reload_errors)
             )
 
-    return MigrationApplyResult(applied=tuple(applied), generate=applied_generate)
+    return MigrationApplyResult(
+        applied=tuple(applied),
+        generate=applied_generate,
+        file_conversions=tuple(file_conversions),
+    )

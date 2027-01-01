@@ -191,6 +191,27 @@ def _version_reservations(
     )
 
 
+def _version_unpaired_reservations(
+    allocation: ProtobufFieldAllocation | None, version_numbers: dict[str, int]
+) -> tuple[tuple[int, ...], tuple[str, ...]]:
+    """The ledger's unpaired reservations, filtered the same way the paired ones
+    are (M04a).
+
+    A field this version still declares must never also appear in that same
+    message's `reserved` statement, even after a later version retires it (T21).
+    Unfiltered, an inline block moved into the ledger would start reserving a
+    name an older still-emitted version is using.
+    """
+    if allocation is None:
+        return (), ()
+    live_numbers = set(version_numbers.values())
+    live_names = set(version_numbers)
+    return (
+        tuple(number for number in allocation.unpaired_reserved_numbers if number not in live_numbers),
+        tuple(name for name in allocation.unpaired_reserved_names if name not in live_names),
+    )
+
+
 def _emit_model_version(
     domain: DomainDef,
     model_name: str,
@@ -227,6 +248,8 @@ def _emit_model_version(
         reservations=version.protobuf_reservations,
         enum_imports=_referenced_enum_imports(proto_fields),
         allocator_reservations=_version_reservations(allocation, version_numbers),
+        unpaired_numbers=_version_unpaired_reservations(allocation, version_numbers)[0],
+        unpaired_names=_version_unpaired_reservations(allocation, version_numbers)[1],
     )
     indexes = _manifest_indexes(_index_decl_for(domain, model_name, version.version))
     manifest_content = _manifest_json(
@@ -237,7 +260,10 @@ def _emit_model_version(
         ref=f"{domain.name}.{model_name}@{version.version}",
         fields=proto_fields,
         indexes=indexes,
-        reservations=version.protobuf_reservations,
+        reservations=_effective_reservations(
+            version.protobuf_reservations,
+            *_version_unpaired_reservations(allocation, version_numbers),
+        ),
     )
     base_path = out_dir / domain.name / f"{model_name}.v{version.version}"
 
@@ -306,6 +332,8 @@ def _emit_projection_version(
         reservations=version.protobuf_reservations,
         enum_imports=_referenced_enum_imports(proto_fields),
         allocator_reservations=_version_reservations(allocation, version_numbers),
+        unpaired_numbers=_version_unpaired_reservations(allocation, version_numbers)[0],
+        unpaired_names=_version_unpaired_reservations(allocation, version_numbers)[1],
     )
     manifest_content = _manifest_json(
         domain=domain.name,
@@ -314,7 +342,10 @@ def _emit_projection_version(
         version=version,
         ref=f"{domain.name}.{projection_name}@{version.version}",
         fields=proto_fields,
-        reservations=version.protobuf_reservations,
+        reservations=_effective_reservations(
+            version.protobuf_reservations,
+            *_version_unpaired_reservations(allocation, version_numbers),
+        ),
     )
     base_path = out_dir / domain.name / f"{projection_name}.v{version.version}"
     proto_artifact = EmittedArtifact(
@@ -892,6 +923,8 @@ def _validate_reservations(
 def _reservation_lines(
     reservations: ProtobufReservations | None,
     allocator_reservations: tuple[tuple[str, int], ...] = (),
+    unpaired_numbers: tuple[int, ...] = (),
+    unpaired_names: tuple[str, ...] = (),
 ) -> list[str]:
     """Render an author's explicit `reserved protobuf {}` block merged with
     the allocator's own computed reservations already filtered to exclude
@@ -902,6 +935,10 @@ def _reservation_lines(
     names = set(reservations.names) if reservations is not None else set()
     numbers |= {number for _, number in allocator_reservations}
     names |= {name for name, _ in allocator_reservations}
+    # The ledger's unpaired evidence renders identically to an inline block's,
+    # which is what lets `modelable migrate` move one into the other (M04a).
+    numbers |= set(unpaired_numbers)
+    names |= set(unpaired_names)
     lines: list[str] = []
     if numbers:
         lines.append(f"  reserved {', '.join(str(number) for number in sorted(numbers))};")
@@ -928,6 +965,8 @@ def _render_proto(
     message_name: str,
     fields: list[_ProtoField],
     reservations: ProtobufReservations | None = None,
+    unpaired_numbers: tuple[int, ...] = (),
+    unpaired_names: tuple[str, ...] = (),
     enum_imports: set[str] | None = None,
     allocator_reservations: tuple[tuple[str, int], ...] = (),
 ) -> str:
@@ -943,7 +982,7 @@ def _render_proto(
         lines.append("")
 
     lines.append(f"message {message_name} {{")
-    lines.extend(_reservation_lines(reservations, allocator_reservations))
+    lines.extend(_reservation_lines(reservations, allocator_reservations, unpaired_numbers, unpaired_names))
     for field in fields:
         lines.append(f"  {field.type_name} {field.proto_name} = {field.number};")
     lines.append("}")
@@ -968,6 +1007,31 @@ def _render_proto(
         lines.append("}")
     lines.append("")
     return "\n".join(lines)
+
+
+def _effective_reservations(
+    reservations: ProtobufReservations | None,
+    unpaired_numbers: tuple[int, ...],
+    unpaired_names: tuple[str, ...],
+) -> ProtobufReservations | None:
+    """The reservations this version effectively declares: inline plus the
+    ledger's unpaired evidence (M04b).
+
+    The manifest documents what the schema reserves, and moving a block into the
+    ledger does not change that -- so the manifest must report the union, or the
+    move would alter it and its `schema_fingerprint` while the `.proto` stayed
+    byte-identical.
+
+    Deliberately only the *unpaired* ledger evidence: the paired allocator
+    reservations have never appeared in the manifest, and adding them now would
+    change the fingerprint of every workspace with a retired field, which is a
+    wider change than moving a block.
+    """
+    numbers = sorted(set(reservations.numbers if reservations is not None else ()) | set(unpaired_numbers))
+    names = sorted(set(reservations.names if reservations is not None else ()) | set(unpaired_names))
+    if not numbers and not names:
+        return None
+    return ProtobufReservations(numbers=numbers, names=names)
 
 
 def _manifest_json(

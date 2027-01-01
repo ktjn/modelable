@@ -4,6 +4,11 @@ apps/frontend/test-results/*
 target/
 node_modules/
 dist/
+
+# Sample workspaces now declare their generation targets in [generate] in
+# modelable.toml, so a bare `modelable compile` inside one writes its output
+# into the sample tree at the paths the retired `generate {}` block declared.
+samples/**/generated/
 .modelable/
 site/
 

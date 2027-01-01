@@ -12,22 +12,6 @@ binding analytics-customer-order-summary-clickhouse {
   model:   analytics.CustomerOrderSummary @ 1
   adapter: clickhouse
   table:   "customer_order_summary"
-  fields: {
-    customerId          -> customer_id
-    email               -> email
-    fullName            -> full_name
-    customerType        -> customer_type
-    countryCode         -> country_code
-    acquisitionDate     -> acquisition_date
-    customerStatus      -> customer_status
-    totalOrderCount     -> total_order_count
-    completedOrderCount -> completed_order_count
-    totalSpentCents     -> total_spent_cents
-    averageOrderCents   -> average_order_cents
-    firstOrderAt        -> first_order_at
-    lastOrderAt         -> last_order_at
-    lastUpdatedAt       -> last_updated_at
-  }
 }
 
 // ── DailyOrderMetrics ─────────────────────────────────────────────
@@ -38,22 +22,11 @@ binding analytics-daily-metrics-clickhouse {
   model:   analytics.DailyOrderMetrics @ 1
   adapter: clickhouse
   table:   "daily_order_metrics"
-  fields: {
-    metricDate         -> metric_date
-    countryCode        -> country_code
-    ordersPlaced       -> orders_placed
-    ordersDelivered    -> orders_delivered
-    ordersCancelled    -> orders_cancelled
-    grossRevenueCents  -> gross_revenue_cents
-    netRevenueCents    -> net_revenue_cents
-    averageOrderCents  -> average_order_cents
-  }
 }
 
 binding analytics-daily-metrics-kafka {
   model:   analytics.DailyOrderMetrics @ 1
   adapter: kafka
-  topic:   analytics.daily-order-metrics.v1
 }
 
 // ── OrderFulfilmentView ────────────────────────────────────────────
@@ -63,17 +36,6 @@ binding analytics-fulfilment-view-postgres {
   model:   analytics.OrderFulfilmentView @ 1
   adapter: postgres
   table:   "order_fulfilment_view"
-  fields: {
-    orderId             -> order_id
-    customerId          -> customer_id
-    orderStatus         -> order_status
-    orderPlacedAt       -> order_placed_at
-    shipmentStatus      -> shipment_status
-    estimatedDelivery   -> estimated_delivery
-    dispatchedAt        -> dispatched_at
-    deliveredAt         -> delivered_at
-    fulfilmentSlaHours  -> fulfilment_sla_hours
-  }
 }
 
 // ── Source subscriptions ───────────────────────────────────────────

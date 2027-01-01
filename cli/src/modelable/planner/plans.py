@@ -47,6 +47,7 @@ from modelable.planner.protocol import (
     serialize_plan,
     validate_plan,
 )
+from modelable.registry.mapping_resolver import explain_target_mapping
 from modelable.registry.resolver import (
     ResolvedDeclaration,
     annotation_owner,
@@ -581,7 +582,52 @@ def build_target_representation(
     fingerprint = compute_target_representation_fingerprint(
         mdl, domain_name, decl_name, version, target, mapping_selection=mapping_selection
     )
-    return {"target": target, "mapping_selection": mapping_selection, "fingerprint": fingerprint}
+    entry: dict[str, object] = {
+        "target": target,
+        "mapping_selection": mapping_selection,
+        "fingerprint": fingerprint,
+    }
+    fields = _resolved_representation_fields(
+        mdl, domain_name, decl_name, version, target, mapping_selection=mapping_selection
+    )
+    if fields:
+        entry["fields"] = fields
+    return entry
+
+
+def _resolved_representation_fields(
+    mdl: MdlFile,
+    domain_name: str,
+    decl_name: str,
+    version: int,
+    target: str,
+    *,
+    mapping_selection: str | None = None,
+) -> list[dict[str, object]]:
+    """Each field's explicitly resolved representation for one target (C23).
+
+    Only options a mapping actually states are carried -- a built-in default is
+    the emitter's own business and would make every plan carry a redundant copy
+    of it. Empty when no mapping applies, so a workspace without mappings pays
+    nothing.
+    """
+    try:
+        resolved = explain_target_mapping(
+            mdl, domain_name, decl_name, version, target, mapping_selection=mapping_selection
+        )
+    except LookupError:
+        return []
+    fields: list[dict[str, object]] = []
+    for field_name in sorted(resolved):
+        options, origin = resolved[field_name]
+        stated = {
+            key: value
+            for key, value in options.items()
+            if origin.get(key) not in (None, "built-in") and isinstance(value, str)
+        }
+        if stated:
+            fields.append({"field": field_name, **stated})
+    return fields
 
 
 def attach_target_representations(
@@ -618,4 +664,41 @@ def build_plan_documents(workspace: Workspace, *, schema: str = PLAN_V1_SCHEMA) 
                         facet_index=facet_index,
                     )
                 )
+    if schema == PLAN_V1_SCHEMA:
+        documents = [_with_target_representations(document, workspace) for document in documents]
     return documents
+
+
+def _with_target_representations(document: PlanDocument, workspace: Workspace) -> PlanDocument:
+    """Attach each target's resolved representation, where a mapping states one.
+
+    Populating this is what C14 left to "the targets-track consumer": the plan
+    is shared by every target, so a per-target sidecar is the only place a
+    resolved name or encoding can live without corrupting the document for the
+    rest (C23). A declaration with no mapping gets no entry, so plans for a
+    workspace without mappings are byte-identical to before.
+    """
+    domain_name = str(document["domain"])
+    projection = str(document["projection"])
+    version = int(cast(int, document["version"]))
+    entries = [
+        entry
+        for entry in (
+            build_target_representation(workspace.mdl, domain_name, projection, version, target)
+            for target in _REPRESENTATION_TARGETS
+        )
+        if entry.get("fields")
+    ]
+    if not entries:
+        return document
+    return attach_target_representations(document, entries)
+
+
+_REPRESENTATION_TARGETS: tuple[str, ...] = ("json", "rust", "sql-postgres", "sql-clickhouse")
+"""Targets whose mapping blocks a plan consumer may need.
+
+Named explicitly rather than derived from the implemented codegen targets: a
+mapping's target block vocabulary is its own (`json` covers every JSON-shaped
+language target), and carrying an entry per codegen target would duplicate the
+same resolution many times over.
+"""
