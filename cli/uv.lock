@@ -377,7 +377,7 @@ wheels = [
 
 [[package]]
 name = "modelable"
-version = "2.3.2"
+version = "3.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
