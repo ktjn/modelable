@@ -699,6 +699,7 @@ def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list
     """
     diagnostics: list[Diagnostic] = []
     for domain in mdl.domains:
+        diagnostics.extend(_validate_naming_vocabulary(domain, path))
         diagnostics.extend(_validate_domain_naming_conflicts(domain, path))
         for mapping in domain.mappings:
             if mapping.for_declaration is None or mapping.for_version is None:
@@ -728,6 +729,43 @@ def validate_mapping_options(mdl: MdlFile, *, path: str = "<workspace>") -> list
                                 Diagnostic(code="MAP-002", message=str(error), severity="error", path=path)
                             )
     return diagnostics
+
+
+MAPPING_NAMING_CASES = (
+    "snake_case",
+    "camelCase",
+    "PascalCase",
+    "SCREAMING_SNAKE_CASE",
+    "kebab-case",
+    "preserve",
+)
+"""Every case convention a mapping's `naming` accepts.
+
+`apply_case_style` returns its input unchanged for anything it does not
+recognise, and the grammar is `"naming" IDENT`, so without this an author's
+typo was accepted and silently converted nothing. `preserve` is a member rather
+than the unnamed default so that asking for no conversion is expressible and a
+typo cannot be mistaken for it.
+"""
+
+
+def _validate_naming_vocabulary(domain: DomainDef, path: str) -> list[Diagnostic]:
+    """Reject a `naming` value outside the closed vocabulary."""
+    return [
+        Diagnostic(
+            code="MAP-002",
+            message=(
+                f"mapping {mapping.name!r} target {target_block.target!r} declares naming "
+                f"{target_block.naming!r}, which is not a case convention; accepted: "
+                f"{', '.join(MAPPING_NAMING_CASES)}"
+            ),
+            severity="error",
+            path=path,
+        )
+        for mapping in domain.mappings
+        for target_block in mapping.targets
+        if target_block.naming is not None and target_block.naming not in MAPPING_NAMING_CASES
+    ]
 
 
 def _validate_domain_naming_conflicts(domain: DomainDef, path: str) -> list[Diagnostic]:

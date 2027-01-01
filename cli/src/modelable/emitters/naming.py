@@ -57,6 +57,8 @@ def apply_case_style(value: str, case: str) -> str:
     Shared by emitters that apply `@wire(json.case ...)` and by validation so
     both sides compute identical wire values.
     """
+    if case == "preserve":
+        return value
     words = re.sub(r"([a-z])([A-Z])", r"\1_\2", value)
     words_list = [w for w in re.split(r"[^A-Za-z0-9]+", words) if w]
     if not words_list:

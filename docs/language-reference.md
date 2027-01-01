@@ -1043,7 +1043,13 @@ domain customer {
 target. It resolves at **domain scope only**, so it belongs on a mapping with no
 `for` clause; a declaration-scoped mapping that needs a convention spells out one
 `as` per field instead. Accepted: `snake_case`, `camelCase`, `PascalCase`,
-`SCREAMING_SNAKE_CASE`, `kebab-case`.
+`SCREAMING_SNAKE_CASE`, `kebab-case`, `preserve`.
+
+`preserve` keeps each field's declared name, which is also what omitting
+`naming` does. It exists so that asking for no conversion is expressible, and so
+that a value outside the vocabulary can be **rejected** (`MAP-002`) rather than
+behaving as `preserve` by accident — a typo such as `snake-case` used to be
+accepted and convert nothing.
 
 `naming` on a mapping that *does* carry a `for` clause is **rejected**
 (`MAP-006`), naming both forms that work. It was previously accepted and
@@ -1112,7 +1118,7 @@ Rejected when the workspace loads, each with its own diagnostic code:
 | Code | Condition |
 |---|---|
 | `MAP-001` | the mapping targets a declaration or field that does not exist |
-| `MAP-002` | a `using` value unsupported for the field's value family, or two domain-level naming conventions disagreeing for one target |
+| `MAP-002` | a `using` value unsupported for the field's value family, a `naming` value outside the case vocabulary, or two domain-level naming conventions disagreeing for one target |
 | `MAP-003` | two mappings target one declaration and target with overlapping version ranges and neither is more specific |
 | `MAP-005` | no declared version matches the `for ... @ version_spec` |
 | `MAP-006` | a block or option that means nothing for the declaration it is on, such as a field entry on a `semantic` declaration, or `naming` on a declaration-scoped mapping |
