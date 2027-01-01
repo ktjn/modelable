@@ -7,11 +7,11 @@
 > the browser compiler rejects an overlay argument. Representation rules belong
 > to an MDL `mapping` declaration, which the SQL targets resolve natively.
 >
-> Convert an existing overlay with `modelable migrate --preview`, then
-> `modelable migrate --apply`; the conversion is verified to produce
-> byte-identical DDL. Overlay *reading* survives for that conversion and for
-> `modelable migrate --prepare`, which fingerprints a 2.x overlay as the
-> evidence the conversion is compared against.
+> The conversion that moved an overlay into a `mapping` is removed in 4.0 with
+> the rest of the 2.x migration path. Modelable 3.1.x is the last release that
+> can perform it: pin that version, run `modelable migrate --apply`, then
+> upgrade. Overlay *reading* survives only so a configured overlay can be
+> refused with its location -- nothing consumes one.
 >
 > The rest of this document describes the 2.x mechanism, which Modelable 2.x
 > still ships. A full rewrite around `mapping` is outstanding.

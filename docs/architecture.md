@@ -574,6 +574,9 @@ with diagnostics.
 For the 2.x → 3.0 transition only, verified migration of every known
 consumer and workspace replaces the elapsed-cycle requirement.
 
+This procedure was executed and is kept as its record; the tooling it names
+was removed in 4.0, and Modelable 3.1.x is the last release that provides it.
+
 1. Keep 2.x semantics and output stable. Ship located diagnostics in 2.3.0.
    Run `modelable migrate --prepare` on 2.3.0 for each workspace before upgrading.
 2. Convert inline hints and TOML overlays to independent MDL mappings.

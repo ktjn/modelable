@@ -17,7 +17,6 @@ from modelable.commands.extract_enum import register_extract_enum_commands
 from modelable.commands.graph import register_graph_commands
 from modelable.commands.impact import register_impact_commands
 from modelable.commands.lsp import register_lsp_commands
-from modelable.commands.migrate import register_migrate_commands
 from modelable.commands.package import register_package_commands
 from modelable.commands.plan import register_plan_commands
 from modelable.commands.query import register_query_commands
@@ -57,7 +56,6 @@ register_package_commands(cli)
 register_plan_commands(cli)
 register_query_commands(cli)
 register_lsp_commands(cli)
-register_migrate_commands(cli)
 register_explain_commands(cli)
 register_codegen_commands(cli)
 register_scenario_commands(cli)

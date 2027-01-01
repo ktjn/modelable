@@ -82,13 +82,13 @@ _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
     "pt_json": (
         "the `json` value type is renamed to `document` in Modelable 3.0; both keywords declare the "
         "same JSON value domain, so respelling changes no generated artifact, signature or "
-        "compatibility result. Run `modelable migrate --preview` to see the respelling, then "
-        "`modelable migrate --apply` to write it."
+        "compatibility result. Modelable 3.1.x is the last release that can convert it: pin that version, run "
+        "`modelable migrate --apply`, then upgrade."
     ),
     "ann_wire": (
         "inline `@wire(...)` is removed in Modelable 3.0; representation options move to an "
-        "independent MDL `mapping` declaration (`as`/`using`/`type`). Run `modelable migrate --preview` "
-        "to see the equivalent mapping, then `modelable migrate --apply` to write it."
+        "independent MDL `mapping` declaration (`as`/`using`/`type`). Modelable 3.1.x is the last release that can convert it: pin that version, run "
+        "`modelable migrate --apply`, then upgrade."
     ),
     "ann_custom": (
         "`@custom(...)` is removed in Modelable 3.0; convert the payload to a typed facet "
@@ -96,8 +96,8 @@ _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
     ),
     "generate_block": (
         "an inline `generate {}` block is removed in Modelable 3.0; target selection and output "
-        "paths move entirely to `[generate]` in `modelable.toml`. Run `modelable migrate --preview` "
-        "to see the exact conversion, then `modelable migrate --apply` to write it."
+        "paths move entirely to `[generate]` in `modelable.toml`. Modelable 3.1.x is the last release that can convert it: pin that version, run "
+        "`modelable migrate --apply`, then upgrade."
     ),
 }
 """Retired in 3.0 and rejected: the replacement exists and the message names it.

@@ -11,7 +11,6 @@ from modelable.cli import cli
 from modelable.compiler.workspace import load_workspace
 from modelable.extensions import PROTOCOL, ExtensionDescriptor, pin_extension_descriptor
 from modelable.operations import compilation as compilation_module
-from modelable.refactor.convert_overlay import apply_convert_overlay
 from modelable.registry.snapshot import resolve_workspace_snapshot
 
 
@@ -502,7 +501,7 @@ domain platform {
     assert (out / "modelable-artifact-manifest.json").exists()
 
 
-_WAREHOUSE_OVERLAY_MDL = """
+_WAREHOUSE_MAPPED_MDL = """
 domain warehouse {
   owner: "scenario-team"
 
@@ -512,37 +511,31 @@ domain warehouse {
     quantityOnHand: int
   }
 
+  mapping StockItemDb for StockItem @ 1 {
+    sql-postgres {
+      as "warehouse_stock"
+      quantityOnHand as "qty_on_hand"
+    }
+  }
+
   auto projections StockItem @ 1 {
     db
   }
 }
 """
 
-_WAREHOUSE_OVERLAY_TOML = """
-target = "sql-postgres"
-version = 1
 
-[models."warehouse.StockItem@*"]
-table = "warehouse_stock"
+def test_cli_and_browser_agree_on_a_mapped_table_and_column_name(tmp_path: Path) -> None:
+    """Host parity on one mapping, which is what this has always been for.
 
-[fields."warehouse.StockItem@1#quantityOnHand"]
-column = "qty_on_hand"
-"""
-
-
-def test_cli_and_browser_agree_that_a_converted_mapping_replaces_an_overlay(tmp_path: Path) -> None:
-    """This used to prove the CLI's `--overlay` flag and the browser's overlay
-    argument resolved identically. Both are removed in 3.0 (M07, D2), so the
-    equivalence that matters now is that the converted `mapping` produces the
-    same DDL on both hosts, with no overlay anywhere."""
+    It used to prove the CLI's `--overlay` flag and the browser's overlay
+    argument resolved identically, then that a *converted* mapping matched on
+    both hosts. Overlays and the conversion are both gone now, so the mapping is
+    declared directly -- the parity being checked is unchanged, and it no longer
+    depends on tooling that has been removed.
+    """
     mdl = tmp_path / "warehouse.mdl"
-    mdl.write_text(_WAREHOUSE_OVERLAY_MDL, encoding="utf-8")
-    (tmp_path / "postgres.toml").write_text(_WAREHOUSE_OVERLAY_TOML, encoding="utf-8")
-    (tmp_path / "modelable.toml").write_text(
-        '[[target]]\nname = "sql-postgres"\noverlay = "postgres.toml"\n',
-        encoding="utf-8",
-    )
-    apply_convert_overlay(tmp_path, "sql-postgres")
+    mdl.write_text(_WAREHOUSE_MAPPED_MDL, encoding="utf-8")
     converted_source = mdl.read_text(encoding="utf-8")
     out = tmp_path / "dist" / "sql"
 

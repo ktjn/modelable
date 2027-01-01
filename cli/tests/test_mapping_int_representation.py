@@ -107,20 +107,6 @@ def test_an_unsupported_representation_is_still_rejected(tmp_path: Path) -> None
     assert any("iso8601" in message for message in errors)
 
 
-def test_the_sample_annotation_now_converts(tmp_path: Path) -> None:
-    """`samples/mvp/customer.mdl`'s shape: an optional plain `int` carrying
-    `@wire(json: "string")`, which blocked `modelable migrate` outright."""
-    from modelable.refactor.convert_wire import WIRE_CONTRACT_TARGETS, convert_wire
-
-    source = _ANNOTATION.replace("amount: int", "amount?: int")
-    (tmp_path / "orders.mdl").write_text(source, encoding="utf-8")
-
-    result = convert_wire(tmp_path, "orders", "Order", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    block = next(item for item in result.mapping.targets if item.target == "json")
-    assert block.fields[0].using == "string"
-
-
 def _normalise(rendered: str) -> str:
     import re
 
