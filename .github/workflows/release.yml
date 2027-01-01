@@ -138,6 +138,12 @@ jobs:
 
   publish-marketplace:
     name: Publish to VS Code Marketplace
+    # Off by standing decision, not an oversight: disabled in f1265cbd when the
+    # VSCE_PAT needed renewing, and confirmed on 2027-01-01 to stay off for now.
+    # A release therefore publishes the CLI and not the extension -- the VSIX is
+    # still built, verified and attached to the GitHub release, so
+    # vscode/package.json's version is the repository's, not the Marketplace's.
+    # See docs/maintainers.md section 8.
     if: false
     needs: build
     runs-on: ubuntu-latest

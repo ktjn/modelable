@@ -500,8 +500,29 @@ telling anyone the release shipped — a failure after the build job but before
 Modelable 1.0 is tagged and published. The PyPI publish job uses trusted
 publishing through the protected `pypi` environment, repository documentation
 uses the 1.0 stable-surface language, and `SECURITY.md` defines the current
-1.0.x support policy. The VS Code Marketplace publish job remains disabled
-because Marketplace distribution is deferred from the 1.0 surface.
+1.0.x support policy. The VS Code Marketplace publish job was disabled at that
+point because Marketplace distribution was deferred from the 1.0 surface.
+
+### Marketplace publishing is still off, deliberately
+
+`release.yml`'s `publish-marketplace` job carries a hard `if: false`, added in
+`f1265cbd` (2026-06-28) when the `VSCE_PAT` needed renewing. The requester
+confirmed on 2027-01-01 that it stays off for now, so this is a standing
+decision rather than an outstanding task.
+
+Two consequences to state plainly, because a release looks complete without
+them:
+
+- **A release publishes the CLI and not the extension.** The 3.0.0 run shows
+  `Publish to PyPI: success` and `Publish to VS Code Marketplace: skipped`. The
+  VSIX is still built, verified and attached to the GitHub release, so the
+  artifact exists at the released version -- it is only the Marketplace that
+  does not receive it.
+- **The extension version on the Marketplace lags the repository.**
+  `vscode/package.json` is bumped every release, so it reads 3.0.0 here while
+  the Marketplace carries whatever was last published before the job was
+  disabled. Re-enabling it is one line plus a confirmed `VSCE_PAT`; until then,
+  do not read the repository version as the published one.
 
 ## 9. 1.x Compatibility Policy
 
