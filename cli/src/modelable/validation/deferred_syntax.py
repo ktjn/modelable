@@ -62,13 +62,20 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
         "version-controlled Protobuf field-number lockfile, allocated per mapping."
     ),
 }
-"""Retired in 3.0, still a warning: this one lacks a complete conversion.
+"""Retired in 3.0, still a warning: one shape of this one cannot convert.
 
-- `reservation_block` -- M04 recorded the transfer into the field-number
-  lockfile as blocked by a schema mismatch: inline evidence is unpaired
-  name-only or number-only, the lockfile's reservations are paired tuples.
+- `reservation_block` -- M04a gave the ledger unpaired reservations and M04b
+  landed the converter, so the schema mismatch M04 recorded is gone. What keeps
+  this a warning is narrower: inline evidence is version-scoped by where the
+  block sits, and the ledger's is declaration-wide. A block on `Order @ 2`
+  reserving a name `Order @ 1` still declares cannot move without turning the
+  earlier version's own field into a reintroduction, so the converter refuses
+  it by name. Expressing it needs per-version unpaired evidence in the ledger.
 
-Move an entry into `_MIGRATION_REJECTED_MESSAGES` when its converter lands.
+A converter landing is not on its own enough to move an entry into
+`_MIGRATION_REJECTED_MESSAGES`: rejecting a form while any shape of it cannot
+convert would strand that workspace, which is the condition M07a set. Move it
+when every shape converts.
 """
 
 _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
