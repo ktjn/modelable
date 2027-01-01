@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./schema.json
+# A `workspace` block may carry a naming convention (N02, D1).
+#
+# Requester decision of 2027-01-01: build workspace scope now, ahead of
+# N01's declaration scope. N01 recorded it as an open question and
+# recommended a separate slice; this is that slice, answered the other
+# way round in ordering but the same way in shape.
+#
+# D1 approves overriding conventions "at workspace and declaration
+# level", and `resolve_field_representation`'s own docstring recorded
+# what was missing: "Semantic-type and workspace scope have no grammar
+# yet, so only the scopes that exist today are resolved." Semantic-type
+# scope is now the only one of D1's scopes still unresolved.
+#
+# Smaller than it looked. The `workspace { }` block already existed with
+# its own item set, so this adds a mapping to that set rather than a new
+# top-level construct, and `resolve_field_representation` already
+# receives the `MdlFile`, so the layer needed no signature change.
+#
+# One pre-existing defect had to be fixed for the feature to be sound.
+# `load_workspace` merged a second file's workspace block by replacing
+# the first -- `merged.workspace = mdl.workspace` -- so two files each
+# declaring one resolved to whichever sorted last, with no diagnostic.
+# Invisible while the block held only a name and packages; load-bearing
+# the moment it carries a convention, because the generated property
+# names of every domain would depend on a filename. D1's rule is applied:
+# accept an identical duplicate, reject a conflicting one with both
+# locations.
+system: {id: modelable-3.1-n02-slice, version: "0.1", status: draft}
+capabilities:
+  - id: workspace-scoped-naming
+    version: "0.1"
+    status: specified
+    description: >-
+      A `workspace` block may declare a mapping carrying a `naming`
+      convention for a target, applying to every domain in the workspace
+      and overridden by any narrower scope.
+    preconditions:
+      - a workspace block declaring a mapping with a naming convention
+    postconditions:
+      - Every domain's fields resolve through the convention for that target.
+      - A domain's own convention overrides it for that domain only.
+      - A workspace mapping bound to one declaration is rejected.
+    invariants:
+      - A workspace declaring no workspace-scoped mapping generates byte-identical output.
+      - Exactly one workspace block applies, or the load fails naming both files.
+    failure_modes: [Diagnostic WS-001, Diagnostic MAP-006, Diagnostic MAP-002]
+components:
+  - id: workspace-scoped-naming-unit
+    version: "0.1"
+    status: specified
+    description: Grammar item, IR field, transformer branch, one resolver layer, one merge rule.
+    provides: [workspace-scoped-naming]
+    source_paths:
+      - cli/src/modelable/grammar/modelable.lark
+      - cli/src/modelable/parser/ir.py
+      - cli/src/modelable/parser/transformer.py
+      - cli/src/modelable/registry/mapping_resolver.py
+      - cli/src/modelable/compiler/workspace.py
+    test_scope: unit
+    test_paths:
+      - cli/tests/test_mapping_workspace_scope.py
+      - cli/tests/test_mapping_naming_vocabulary.py
+    formal_assessment:
+      applies: false
+      rationale: "One additional layer in an existing precedence chain plus one merge rule; no concurrency, protocol or persisted schema."
+requirements:
+  - id: MOD-31-N02-01
+    version: "0.1"
+    priority: must
+    status: specified
+    target: workspace-scoped-naming
+    category: functional
+    criteria:
+      - "A `workspace` block accepts a mapping declaration, and its `naming` convention applies to every domain's fields for that target."
+      - "A domain's own convention overrides the workspace one for that domain, and leaves every other domain on the workspace convention -- the existing broadest-to-narrowest order, with workspace inserted above domain."
+      - "A workspace mapping carrying a `for` clause is rejected with MAP-006, because resolution reads only an unbound one; the message says to declare it in that declaration's domain."
+      - "A workspace mapping's `naming` value is checked against the same closed vocabulary a domain's is, so the scope does not reintroduce the silent loss that check closed."
+  - id: MOD-31-N02-02
+    version: "0.1"
+    priority: must
+    status: specified
+    target: workspace-scoped-naming
+    category: semantic
+    criteria:
+      - "A workspace declaring no workspace-scoped mapping produces byte-identical output for every target, which is what makes this additive."
+      - "Two files declaring identical workspace blocks load, per D1's rule that identical duplicates are accepted."
+      - "Two files declaring different workspace blocks are rejected with WS-001 naming both files, instead of the later one silently replacing the earlier."
+  - id: MOD-31-N02-03
+    version: "0.1"
+    priority: must
+    status: specified
+    target: modelable-3.1-n02-slice
+    category: functional
+    criteria:
+      - "`docs/grammar.md` is regenerated from the grammar, which its own sync gate enforces."
+      - "The language reference documents workspace scope, its precedence, and both rejections."
+      - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+risks:
+  - id: n02-filename-ordered-conventions
+    target: workspace-scoped-naming
+    treatment: mitigation
+    mitigated_by: [MOD-31-N02-02]
+  - id: n02-unresolved-option-at-a-new-scope
+    target: workspace-scoped-naming
+    treatment: mitigation
+    mitigated_by: [MOD-31-N02-01]
+  - id: n02-verification-category-gap
+    target: modelable-3.1-n02-slice
+    treatment: mitigation
+    mitigated_by: [MOD-31-N02-03]
+    waives: verification-category
+    expires: verification
+evidence: []

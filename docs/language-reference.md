@@ -1040,9 +1040,9 @@ domain customer {
 ```
 
 **`naming <case>`** applies a case convention to every field's name for that
-target. It resolves at **domain scope only**, so it belongs on a mapping with no
-`for` clause; a declaration-scoped mapping that needs a convention spells out one
-`as` per field instead. Accepted: `snake_case`, `camelCase`, `PascalCase`,
+target. It resolves at **workspace and domain scope**, so it belongs on a mapping
+with no `for` clause; a declaration-scoped mapping that needs a convention spells
+out one `as` per field instead. Accepted: `snake_case`, `camelCase`, `PascalCase`,
 `SCREAMING_SNAKE_CASE`, `kebab-case`, `preserve`.
 
 `preserve` keeps each field's declared name, which is also what omitting
@@ -1050,6 +1050,27 @@ target. It resolves at **domain scope only**, so it belongs on a mapping with no
 that a value outside the vocabulary can be **rejected** (`MAP-002`) rather than
 behaving as `preserve` by accident — a typo such as `snake-case` used to be
 accepted and convert nothing.
+
+A `workspace` block may declare a mapping too, which is the broadest scope a
+convention can take:
+
+```mdl
+workspace {
+  mapping WorkspaceDefaults {
+    json {
+      naming snake_case
+    }
+  }
+}
+```
+
+It applies to every domain, and a domain's own convention overrides it for that
+domain alone. A workspace mapping carries conventions only: one with a `for`
+clause is **rejected** (`MAP-006`), because the declaration it names belongs in
+its own domain where every narrower scope can reach it. A workspace has exactly
+one `workspace` block — two files declaring identical ones load, and two
+declaring different ones are **rejected** (`WS-001`) naming both files, rather
+than the later silently replacing the earlier.
 
 `naming` on a mapping that *does* carry a `for` clause is **rejected**
 (`MAP-006`), naming both forms that work. It was previously accepted and

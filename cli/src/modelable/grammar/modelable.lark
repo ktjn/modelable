@@ -319,6 +319,7 @@ workspace_item: workspace_name_attr
               | peers_block
               | generate_block
               | package_block
+              | mapping_decl
 workspace_name_attr: "name" ":" ESCAPED_STRING
 workspace_description_attr: "description" ":" ESCAPED_STRING
 registry_block: "registry" "{" ignored_block_item* "}"

@@ -1481,6 +1481,7 @@ class MdlTransformer(Transformer[list[object], Any]):
         description = None
         generate_targets: list[GenerateTarget] = []
         packages: list[PackageConfig] = []
+        mappings: list[MappingDecl] = []
 
         for item in _items:
             if isinstance(item, str):
@@ -1495,6 +1496,8 @@ class MdlTransformer(Transformer[list[object], Any]):
                     description = value
                 elif tag == "generate":
                     generate_targets = value
+                elif tag == "mapping":
+                    mappings.append(value)
 
         return WorkspaceDef(
             label=label,
@@ -1502,6 +1505,7 @@ class MdlTransformer(Transformer[list[object], Any]):
             description=description,
             generate_targets=generate_targets,
             packages=packages,
+            mappings=mappings,
         )
 
     def package_block(self, items: list[Any]) -> PackageConfig:

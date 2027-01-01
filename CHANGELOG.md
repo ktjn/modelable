@@ -8,9 +8,13 @@ releases could contain breaking changes when called out explicitly.
 
 ### Added
 
+- A `workspace` block may declare a mapping, which is the broadest scope a `naming` convention can take: it applies to every domain, and a domain's own convention overrides it for that domain alone. D1 approved overriding conventions "at workspace and declaration level" and the resolver's docstring recorded the gap; semantic-type scope is now the only one of D1's scopes still unresolved. The `workspace { }` block already existed, so this adds a mapping to its item set rather than a new top-level construct. A workspace mapping carries conventions only — one with a `for` clause is rejected with `MAP-006`, since resolution reads only an unbound one — and its case value is checked against the same closed vocabulary a domain's is.
+
 ### Changed
 
 ### Fixed
+
+- Two files each declaring a `workspace` block are rejected with `WS-001` naming both, instead of the later one silently replacing the earlier. `load_workspace` merged the second by assignment, so which block applied depended on filename order — invisible while the block held only a name and packages, and load-bearing now that it can carry a naming convention, since every domain's generated property names would depend on a filename. An identical duplicate is accepted, per D1's rule for duplicates.
 
 - A mapping's `naming <case>` value is checked against a closed vocabulary and rejected with `MAP-002` when it is not one. The grammar is `"naming" IDENT` with no vocabulary check and `apply_case_style` returns its input unchanged for anything unrecognised, so a typo — `snake-case` for `snake_case`, say — was accepted at domain scope and silently converted nothing, leaving the built-in camelCase names with no diagnostic. The message lists the accepted spellings, since a near miss is the likely case. `preserve` joins the vocabulary as a named member: it is what omitting `naming` already does, and naming it means asking for no conversion is expressible and a typo cannot be mistaken for it.
 
