@@ -18,7 +18,7 @@ applies here unchanged, so this file records only what differs and the results.
 | 2 · Compare against the manifest | complete, clean under a 3.0 build |
 | 2a · Preview inline `@wire` conversions | complete, 0 blocked, 0 needing review |
 | 3 · Apply and verify against a 3.0 build | **rehearsed on a copy**, clean |
-| 3 · Return against the consumer's own gate | Rust build **complete**; full gate needs Linux — see [step 3](#step-3--return-against-scalables-own-build) |
+| 3 · Return against the consumer's own gate | Rust build **complete**, repeated against the 3.0.0 candidate; full gate needs Linux — see [step 3](#step-3--return-against-scalables-own-build) |
 
 ## What differs from Observable
 
@@ -132,6 +132,29 @@ Still outstanding: `bash scripts/local-ci.sh` in full. `cargo fmt`/`clippy`, the
 dlopen module-artifact steps, the recorded-history checker and the TLC step are
 Linux-shaped, so the complete gate needs a Linux host. What a Linux run must
 still confirm, beyond the above: clippy warnings, module loading, histories.
+
+## Repeated against the 3.0.0 candidate
+
+Q03 requires the return against the release candidate, not a `next` build. Run
+on 2027-01-01 against the wheel `run_release_preflight.py` produced at
+`ac2c7f69` (`modelable, version 3.0.0`), installed into a clean venv, on a fresh
+worktree of `ff6f3cd6`.
+
+Identical figures: 20 + 4 = 24 conversions, `cargo build --workspace --locked`
+passes, and `cargo nextest run` over the six model-consuming crates passes its
+3 tests. The migration commit must also carry the pin, so the worktree bumps
+`REQUIRED_MODELABLE_VERSION` and `pyproject.toml` to 3.0.0 as that commit will.
+
+**The version-skew hazard below is closed by the bump**, verified rather than
+assumed: with the pin at 3.0.0, pointing `MODELABLE_BIN` at 2.3.2 now fails the
+build outright —
+
+```
+assertion `left == right` failed: Modelable 3.0.0 is required, found 2.3.2
+```
+
+— instead of silently string-encoding 64-bit integers. That is the whole reason
+the version bump had to precede the consumer migration.
 
 ## A version-skew hazard this exposed
 
