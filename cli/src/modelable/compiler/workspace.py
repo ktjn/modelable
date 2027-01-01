@@ -181,6 +181,7 @@ def load_workspace_from_sources(
     errors: list[Diagnostic] = []
     warnings: list[Diagnostic] = []
     merged = MdlFile()
+    workspace_block_source: object | None = None
     facets: tuple[Facet, ...] = ()
     facet_registry: FacetRegistry | None = None
 
@@ -232,7 +233,27 @@ def load_workspace_from_sources(
         _merge_bindings(merged.bindings, mdl.bindings)
         merged.imports.extend(mdl.imports)
         if mdl.workspace is not None:
-            merged.workspace = mdl.workspace
+            # A second `workspace` block used to replace the first silently, so
+            # which one applied depended on filename order -- invisible until
+            # workspace scope carried a naming convention (N02). D1's rule
+            # applies: accept an identical duplicate, reject a conflicting one
+            # with both locations.
+            if merged.workspace is not None and merged.workspace != mdl.workspace:
+                errors.append(
+                    Diagnostic(
+                        code="WS-001",
+                        message=(
+                            f"conflicting workspace blocks: {workspace_block_source} and {source.path} "
+                            "each declare one with different contents; a workspace has exactly one, and an "
+                            "identical duplicate is accepted"
+                        ),
+                        severity="error",
+                        path=str(source.path),
+                    )
+                )
+            else:
+                workspace_block_source = source.path
+                merged.workspace = mdl.workspace
 
     domain_source_counts: dict[str, int] = {}
     for ws_source in workspace_sources:

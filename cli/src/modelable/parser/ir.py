@@ -889,11 +889,19 @@ class PackageConfig(BaseModel):
 
 
 class WorkspaceDef(BaseModel):
+    """A `workspace` block's declarations.
+
+    `mappings` carries workspace-scope conventions (D1): the broadest scope a
+    `naming` convention can be declared at, overridden by a domain's own and by
+    anything narrower.
+    """
+
     label: str | None = None
     name: str | None = None
     description: str | None = None
     generate_targets: list[GenerateTarget] = Field(default_factory=list)
     packages: list[PackageConfig] = Field(default_factory=list)
+    mappings: list[MappingDecl] = Field(default_factory=list)
 
 
 class MdlFile(BaseModel):
