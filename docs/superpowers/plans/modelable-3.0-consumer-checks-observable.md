@@ -16,7 +16,7 @@ Scalable needs the same run, recorded separately.
 | 2 · Compare against the manifest | `modelable migrate --compare` | yes | complete and clean on 2.3.2; drifts under 3.0 (see [step 3](#step-3-results)) |
 | 2a · Preview inline `@wire` conversions | `modelable migrate --preview` | yes | complete, 0 blocked |
 | 3 · Apply and verify against a 3.0 build | `modelable migrate --apply` | yes | **rehearsed on a copy**, clean |
-| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh` | partly | Rust half **complete**; frontend not run |
+| 3 · Return against the consumer's own gate | `cargo`, `check-generated-drift.sh` | partly | Rust half **complete**, repeated against the 3.0.0 candidate; frontend not run |
 
 Every step has now been executed at least once against a copy of the real
 workspace, including a return against Observable's own Rust build and tests —
@@ -165,17 +165,20 @@ candidate build. Reopen affected entries rather than reusing an earlier pass.
 
 ## Step 3 — Apply and verify against a local 3.0 build
 
-**Still blocked, on the `next` branch only.** The conversion and apply commands
-now exist; what is missing is a pinned local 3.0 build to verify against.
+**No longer blocked.** It has been run against a `next` build and again against
+the 3.0.0 candidate wheel; see [step 3 results](#step-3-results). What it
+requires: apply the migration, run Observable's own build and tests against the
+candidate, and record Q01 recovery and Q02 compatibility results per entry. On
+failed qualification, stop promotion, preserve the failed revision and its
+evidence, and keep the last stable artifacts available.
 
-When unblocked the step is: apply the migration, run Observable's own build and
-tests against a pinned local 3.0 build, and record Q01 recovery and Q02
-compatibility results per entry. On failed qualification, stop promotion,
-preserve the failed revision and its evidence, and keep the last stable
-artifacts available.
+Point `MODELABLE_BIN` at the candidate explicitly rather than relying on
+`models/pyproject.toml` — the scripts resolve `uv run --project models
+modelable`, which is the pinned 2.3.2 until that pin moves with the migration
+commit.
 
-The apply itself is runnable today against 2.3.x to size the work and surface
-blocked entries:
+The apply itself is runnable against 2.3.x to size the work and surface blocked
+entries:
 
 ```bash
 modelable migrate . --preview
@@ -274,6 +277,19 @@ The four json-schema drifts are the whole committed set under
 `contracts/schemas/`, all of them the snake_case correction. The "22 files"
 above counts affected declarations in a full compile; Observable commits only
 four schemas, and each is affected.
+
+### Repeated against the 3.0.0 candidate
+
+Q03 requires the return against the release candidate, not a `next` build. Run
+on 2027-01-01 against the wheel `run_release_preflight.py` produced at
+`ac2c7f69` (`modelable, version 3.0.0`), installed into a clean venv, on a fresh
+worktree of `79421003`.
+
+Every figure is identical: 30 conversions, the same 10 drifted files, 6 rust
+drifts still signature-only (0 non-signature changed lines), the 4 json-schema
+drifts still the snake_case correction, regeneration touching exactly those 10,
+`cargo build --workspace --locked` passing, and the 4 contract-schema tests
+passing once the camelize workaround below is dropped.
 
 ### The camelCase question, answered by the consumer's own code
 
