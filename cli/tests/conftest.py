@@ -1,3 +1,21 @@
+"""Shared pytest fixtures.
+
+CLI output is pinned to plain text before anything imports `rich`: it honours
+`FORCE_COLOR`, many tests match substrings or split tokens out of captured CLI
+output, and a `Console` built at import time keeps whatever it saw then. With
+`FORCE_COLOR` set -- which CI runners and npm-driven shells do -- 57 tests
+failed on escape sequences alone, a property of the environment rather than of
+the code under test. `NO_COLOR` wins over `FORCE_COLOR` in rich, and
+`TERM=dumb` covers libraries that only consult the terminal type.
+"""
+
+import os
+
+os.environ.pop("FORCE_COLOR", None)
+os.environ.pop("COLORTERM", None)
+os.environ["NO_COLOR"] = "1"
+os.environ["TERM"] = "dumb"
+
 from pathlib import Path
 
 import pytest
