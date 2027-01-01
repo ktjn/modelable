@@ -6,9 +6,13 @@ releases could contain breaking changes when called out explicitly.
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
 ### Fixed
 
-- `rust` now honours an explicit `string` JSON representation on a plain `int` field, from a mapping's `using` and from `@wire(json: "string")` alike. C22 recorded rust as honouring neither while json-schema, typescript, csharp, python and go honoured both: `int` maps to the Rust type `i64`, but the serde gate tested the MDL kind, where `int` was absent from `{i64, u64, i128, u128}`. A field declared to serialize as a JSON string was silently serialized as a number against five other targets emitting a string from the same declaration. The unannotated default is unchanged — `string` is the default only for the wide kinds, which exceed JavaScript's safe-integer range — and a test pins that. `samples/mvp` is the only workspace in the repository whose output changes; neither known consumer declares a `string` representation anywhere.
+## [3.0.0] - 2027-01-01
 
 ### Added
 
@@ -77,6 +81,8 @@ releases could contain breaking changes when called out explicitly.
 - **Breaking (3.0, `next` only):** an inline `generate {}` block and a `@custom(...)` annotation are now rejected with a located diagnostic instead of a warning, each naming its replacement — `[generate]` in `modelable.toml` with the `modelable migrate` command that converts the block, and typed facets (`modelable.facets/v1`) for the annotation. Only the retired forms with a complete conversion are rejected: `@wire`, the `json` value-type spelling and `reserved protobuf {}` still warn, because an annotation carrying a non-`json` target, a `json`-to-`document` respelling and an inline reservation transfer each lack a converter, and rejecting them would leave a workspace nowhere to go. The grammar still accepts every retired form so `modelable migrate --preview` can read and convert a rejected workspace; every conversion gate admits a retired-form rejection and stops only for a genuine validation error. `samples/` is converted accordingly.
 
 ### Fixed
+
+- `rust` now honours an explicit `string` JSON representation on a plain `int` field, from a mapping's `using` and from `@wire(json: "string")` alike. C22 recorded rust as honouring neither while json-schema, typescript, csharp, python and go honoured both: `int` maps to the Rust type `i64`, but the serde gate tested the MDL kind, where `int` was absent from `{i64, u64, i128, u128}`. A field declared to serialize as a JSON string was silently serialized as a number against five other targets emitting a string from the same declaration. The unannotated default is unchanged — `string` is the default only for the wide kinds, which exceed JavaScript's safe-integer range — and a test pins that. `samples/mvp` is the only workspace in the repository whose output changes; neither known consumer declares a `string` representation anywhere.
 
 - The playground no longer claims to be synchronizing language services after it has finished. The status effect also depends on the persistence phase, so a save landing after the language service caught up re-ran it and reset the status for a revision the controller had already accepted — which means it does no further work and never reports again, leaving "Synchronizing language services…" on screen indefinitely. The status is now only reset for a revision that is not synchronized yet.
 

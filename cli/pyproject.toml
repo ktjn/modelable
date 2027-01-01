@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "modelable"
-version = "2.3.2"
+version = "3.0.0"
 description = "Compiler and language server for versioned, domain-owned data models"
 readme = "README.md"
 license = "Apache-2.0"
@@ -65,7 +65,7 @@ dev = [
     "ruff>=0.15.18",
     "mypy>=2.1.0",
     "build>=1.2",
-    "testcontainers==4.15.0",
+    "testcontainers==4.16.0",
 ]
 
 [project.scripts]
@@ -155,5 +155,5 @@ dev = [
     "pytest-timeout>=2.3",
     "pytest-rerunfailures>=14.0",
     "ruff>=0.15.18",
-    "testcontainers==4.15.0",
+    "testcontainers==4.16.0",
 ]
