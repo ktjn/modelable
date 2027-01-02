@@ -10,6 +10,14 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+### Fixed
+
+## [4.0.0] - 2027-01-02
+
+### Added
+
+### Changed
+
 - **A representation resolves only through the mapping system.** Every emitter read of the retired inline `@wire` annotation is gone. Where the annotation reached something a mapping did not, the mapping resolution gained it rather than the behaviour being dropped: a projection of a projection now inherits its source's representation through the whole chain, where inheritance previously stopped one hop from the model.
 - The overlay rejections told an upgrader to run `modelable migrate --preview`, a command this release no longer has. They now name **3.1.x as the last release that can convert an overlay**, as the other retired-form messages do.
 
