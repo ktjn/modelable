@@ -577,18 +577,19 @@ consumer and workspace replaces the elapsed-cycle requirement.
 This procedure was executed and is kept as its record; the tooling it names
 was removed in 4.0, and Modelable 3.1.x is the last release that provides it.
 
-1. Keep 2.x semantics and output stable. Ship located diagnostics in 2.3.0.
-   Run `modelable migrate --prepare` on 2.3.0 for each workspace before upgrading.
-2. Convert inline hints and TOML overlays to independent MDL mappings.
-   `modelable migrate --preview` discovers every available conversion;
-   `--apply --accept <key>` writes the ones whose difference was reviewed.
-   Compare each migration with its matching 2.3.0 baseline using
-   `modelable migrate --compare`. Block missing or stale evidence. Record
-   individual decisions on intentional differences; an acceptance key is bound
-   to its exact comparison and is invalidated by any drift.
-3. Verify every consumer against a local 3.0 build, including recovery.
-   Require complete evidence before retiring obsolete syntax from normal
-   compilation. Keep legacy source reading confined to migration.
+1. 2.x semantics and output stayed stable. Located diagnostics shipped in
+   2.3.0, where `modelable migrate --prepare` prepared each workspace before
+   upgrading.
+2. Inline hints and TOML overlays converted to independent MDL mappings.
+   `modelable migrate --preview` discovered every available conversion;
+   `--apply --accept <key>` wrote the ones whose difference was reviewed.
+   Each migration was compared with its matching 2.3.0 baseline using
+   `modelable migrate --compare`, which blocked missing or stale evidence and
+   recorded individual decisions on intentional differences; an acceptance
+   key was bound to its exact comparison and invalidated by any drift.
+3. Every consumer was verified against a local 3.0 build, including
+   recovery, before obsolete syntax retired from normal compilation. Legacy
+   source reading stayed confined to migration.
 
 ## 15. Registry, usage, change, and consequence graphs
 

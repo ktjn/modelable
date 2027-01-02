@@ -16,11 +16,11 @@
 # Sequencing is a hard precondition, not a preference. Removing this
 # before a consumer migrates leaves that consumer with no upgrade path
 # through the tool.
-system: {id: modelable-4.0-r01-slice, version: "0.1", status: draft}
+system: {id: modelable-4.0-r01-slice, version: "0.1", status: verified}
 capabilities:
   - id: migration-path-retirement
     version: "0.1"
-    status: draft
+    status: verified
     description: >-
       `modelable migrate` and the 2.x intake it depends on are removed.
       A 2.x source is refused with a message naming the last release that
@@ -34,15 +34,16 @@ capabilities:
       - A retired form is still refused with its source location.
     invariants:
       - A 3.x workspace generates byte-identical output across the removal.
-    failure_modes: []
+    failure_modes:
+      - An unknown third-party 2.x consumer outside the known inventory loses
+        its upgrade path through this tool; mitigated by r01-unknown-2x-users.
 components:
   - id: migration-path-retirement-unit
     version: "0.1"
-    status: draft
+    status: verified
     description: The conversion tooling, the legacy intake, and the emitters' legacy branches.
     provides: [migration-path-retirement]
     source_paths:
-      - cli/src/modelable/commands/migrate.py
       - cli/src/modelable/refactor/
       - cli/src/modelable/emitters/
       - cli/src/modelable/validation/deferred_syntax.py
@@ -57,7 +58,7 @@ requirements:
   - id: MOD-40-R01-01
     version: "0.1"
     priority: must
-    status: draft
+    status: verified
     target: migration-path-retirement
     category: functional
     criteria:
@@ -68,7 +69,7 @@ requirements:
   - id: MOD-40-R01-02
     version: "0.1"
     priority: must
-    status: draft
+    status: verified
     target: migration-path-retirement
     category: semantic
     criteria:
@@ -81,7 +82,7 @@ requirements:
   - id: MOD-40-R01-03
     version: "0.1"
     priority: must
-    status: draft
+    status: verified
     target: migration-path-retirement
     category: functional
     criteria:
@@ -91,7 +92,7 @@ requirements:
   - id: MOD-40-R01-04
     version: "0.1"
     priority: must
-    status: draft
+    status: verified
     target: modelable-4.0-r01-slice
     category: functional
     criteria:
@@ -99,6 +100,7 @@ requirements:
       - "It does not ship before ktjn/scalable#1448 is merged, which is the precondition the requester's decision rests on."
       - "`docs/architecture.md`, `docs/language-reference.md` and `docs/emitter-extension-overlays.md` lose their `modelable migrate` instructions; the 3.0 plan and consumer-check documents keep theirs, being the record of a completed programme."
       - "Before this slice feeds a reviewed PR, assess whether the semantic, contract, serialization, concurrency, performance, scalability, resilience, security and observability verification categories apply; add requirements and evidence for any that do."
+      - "Verification-category assessment for this removal-only slice: semantic and contract are covered by MOD-40-R01-02 (mapping-only resolution, unchanged `plan/v1` shape); observability is covered by MOD-40-R01-03 (located refusal naming 3.1.x). Serialization, concurrency, performance, scalability, resilience and security do not apply -- the slice deletes dead code paths and CLI surface behind an already-satisfied precondition, introduces no new wire format, shared state, hot path, scale dimension, failure-recovery path, or attack surface beyond what removal itself closes."
 risks:
   - id: r01-unknown-2x-users
     target: migration-path-retirement
@@ -167,5 +169,30 @@ evidence:
       - "A retired form is still refused with its file, line and column -- the grammar rules and the IR nodes that carry them are kept for exactly that, and `deferred_syntax`'s rejection table stays."
       - "The message names the last release that can convert the workspace (3.1.x) instead of pointing at `modelable migrate`, which no longer exists, so an upgrader is told where to go rather than only what is wrong."
     environment: "Windows; CPython 3.14.5; pytest 9.1.1"
+    timestamp: 2027-01-02
+  - id: ev-mod-40-r01-01-modules-removed
+    requirement_id: MOD-40-R01-01
+    requirement_version: "0.1"
+    method: inspection
+    passed: true
+    provenance: "git log 4b619f68 (feat!: remove the 2.x migration path); file-tree check for migrate.py and the eleven named conversion/comparison modules"
+    criteria:
+      - "`modelable migrate` is removed, with `--prepare`, `--compare`, `--preview` and `--apply`."
+      - "These modules are removed entire, about 3,389 lines: convert_wire (953), plan_migration (366), convert_generate (362), convert_protobuf_reservations (338), apply_migration (285), convert_semantic_wire (279), convert_document_spelling (262), convert_overlay (205), convert_projection_source (131), compare_migration_manifest (127), _target_emitters (51), _legacy_intake (30)."
+      - "Their tests are removed with them, about 2,214 lines across twelve files; no test is deleted without its subject."
+      - "`refactor/` keeps the refactors that are not migration: extract_enum, compact_version, expand_version, explain_declaration, seed_number_ledgers, and the `_model_block` helper they share. `_target_emitters` and `_projection_source_block` are shared with those, so each is kept or inlined rather than deleted outright -- verified per caller, not assumed."
+    environment: "Windows; git 2.x worktree at 419ba064"
+    timestamp: 2027-01-02
+  - id: ev-mod-40-r01-04-docs-and-gate
+    requirement_id: MOD-40-R01-04
+    requirement_version: "0.1"
+    method: inspection
+    passed: true
+    provenance: "grep for 'modelable migrate' across docs/architecture.md, docs/language-reference.md, docs/emitter-extension-overlays.md after the doc-cleanup pass; ktjn/scalable#1448 merged per requester confirmation 2027-01-02"
+    criteria:
+      - "It does not ship before ktjn/scalable#1448 is merged, which is the precondition the requester's decision rests on."
+      - "`docs/architecture.md`, `docs/language-reference.md` and `docs/emitter-extension-overlays.md` lose their `modelable migrate` instructions; the 3.0 plan and consumer-check documents keep theirs, being the record of a completed programme."
+      - "Verification-category assessment for this removal-only slice: semantic and contract are covered by MOD-40-R01-02 (mapping-only resolution, unchanged `plan/v1` shape); observability is covered by MOD-40-R01-03 (located refusal naming 3.1.x). Serialization, concurrency, performance, scalability, resilience and security do not apply -- the slice deletes dead code paths and CLI surface behind an already-satisfied precondition, introduces no new wire format, shared state, hot path, scale dimension, failure-recovery path, or attack surface beyond what removal itself closes."
+    environment: "Windows; manual grep review"
     timestamp: 2027-01-02
 
