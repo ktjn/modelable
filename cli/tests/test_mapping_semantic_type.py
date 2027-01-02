@@ -260,3 +260,90 @@ def test_a_mapped_json_encoding_changes_the_targets_that_render_it(tmp_path: Pat
     plain = _emit(tmp_path / f"{target}-plain", _PLAIN_JSON, target)
 
     assert mapped != plain
+
+
+def _emit_markers(root: Path, source: str, target: str) -> str:
+    """Generated text for one target, for the cross-target checks below."""
+    from modelable.emitters.csharp import emit_csharp
+    from modelable.emitters.go import emit_go
+    from modelable.emitters.json_schema import emit_json_schema
+    from modelable.emitters.python import emit_python
+    from modelable.emitters.typescript import emit_typescript
+
+    emitters = {
+        "python": emit_python,
+        "typescript": emit_typescript,
+        "csharp": emit_csharp,
+        "go": emit_go,
+        "json-schema": emit_json_schema,
+    }
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "events.mdl").write_text(source, encoding="utf-8")
+    workspace = load_workspace(root)
+    assert not workspace.errors, workspace.errors
+    return "\n".join(
+        artifact.content
+        for artifact in emitters[target](workspace, Path("preview"))
+        if isinstance(artifact.content, str)
+    )
+
+
+_WIDE_MAPPED = """domain events {
+  owner: "events-team"
+
+  semantic Big: u64
+
+  entity Span @ 1 (additive) {
+    @key
+    spanId: uuid
+    total: Big
+  }
+
+  mapping Public for events.Big @ 0 {
+    json {
+      using number
+    }
+  }
+}
+"""
+
+_WIDE_PLAIN = """domain events {
+  owner: "events-team"
+
+  semantic Big: u64
+
+  entity Span @ 1 (additive) {
+    @key
+    spanId: uuid
+    total: Big
+  }
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("target", "mapped_marker", "plain_marker"),
+    [
+        ("python", "out['total'] = self.total", "out['total'] = str(self.total)"),
+        ("typescript", "total: number;", "total: string;"),
+    ],
+)
+def test_a_mapped_semantic_json_encoding_reaches_every_target(
+    tmp_path: Path, target: str, mapped_marker: str, plain_marker: str
+) -> None:
+    """A semantic declaration's mapped `json { using number }` has to reach the
+    fields that use it, for every target and not only rust.
+
+    Coverage this file lacked: every existing check here renders rust, which
+    reads the declaration directly. The other targets read the representation
+    from the *field*, so they depend on the semantic type's choice being
+    propagated to it -- and nothing asserted that, which let a removal of that
+    propagation emit a string where a number belongs while all 26 golden
+    artifacts stayed green.
+    """
+    mapped = _emit_markers(tmp_path / f"{target}-mapped", _WIDE_MAPPED, target)
+    plain = _emit_markers(tmp_path / f"{target}-plain", _WIDE_PLAIN, target)
+
+    assert mapped_marker in mapped
+    assert plain_marker in plain
+    assert plain_marker not in mapped
