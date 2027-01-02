@@ -10,6 +10,10 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+### Removed
+
+- **`modelable migrate` is removed**, with `--prepare`, `--compare`, `--preview` and `--apply`, together with every conversion behind it: inline `@wire` in both scopes, the `json` respelling, inline `generate {}`, TOML overlays, projection source blocks, `reserved protobuf {}`, and the migration manifest comparison. About 3,400 lines of conversion modules and 2,200 lines of their tests go with them. Both known consumers are on 3.1.0, so the tooling has no users; a 2.x workspace is still refused with its source location, and the message now names **3.1.x as the last release that can convert it** instead of pointing at a command that no longer exists.
+
 ### Fixed
 
 ## [3.1.0] - 2027-01-01

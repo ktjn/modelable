@@ -111,25 +111,6 @@ def test_a_projection_without_a_mapping_is_unchanged(tmp_path: Path, target: str
     assert _DECLARED_WIRE_NAME[target] in first
 
 
-def test_the_projections_field_case_conversion_is_no_longer_blocked(tmp_path: Path) -> None:
-    """The conversion this unblocks, exercised end to end rather than asserted:
-    `convert_wire` verifies every contract target's bytes itself, so a
-    successful call is the proof."""
-    from modelable.refactor.convert_wire import WIRE_CONTRACT_TARGETS, convert_wire
-
-    root = tmp_path / "convert"
-    root.mkdir()
-    (root / "tracing.mdl").write_text(_ANNOTATED, encoding="utf-8")
-
-    result = convert_wire(root, "tracing", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    block = next(item for item in result.mapping.targets if item.target == "json")
-    assert {field.field_path: field.as_name for field in block.fields} == {
-        "spanId": "span_id",
-        "traceId": "trace_id",
-    }
-
-
 def _normalise(rendered: str) -> str:
     import re
 

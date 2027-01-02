@@ -17,13 +17,11 @@ exactly what M02b refused the whole encoding to avoid.
 
 from pathlib import Path
 
-import pytest
 from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.sql import emit_sql
-from modelable.refactor.convert_wire import WIRE_CONTRACT_TARGETS, convert_wire
 
 _BINDINGS = """binding ch-conn {
   adapter: clickhouse
@@ -117,51 +115,3 @@ def test_the_codec_is_rejected_on_a_field_type_it_cannot_apply_to(tmp_path: Path
     errors = [d.message for d in load_workspace(tmp_path).errors if d.severity == "error"]
 
     assert any("clickhouse_string" in message for message in errors)
-
-
-def test_a_json_field_hint_converts_to_both_entries(tmp_path: Path) -> None:
-    """Both consumers are preserved: rust's String annotation and the ClickHouse
-    column type."""
-    root = _workspace(tmp_path, _LEGACY)
-
-    result = convert_wire(root, "telemetry", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    blocks = {block.target: block for block in result.mapping.targets}
-    assert sorted(blocks) == ["rust", "sql-clickhouse"]
-    assert blocks["rust"].fields[0].using == "clickhouse_string"
-    assert blocks["sql-clickhouse"].fields[0].physical_type == "String"
-
-
-def test_a_non_json_field_hint_converts_to_the_column_entry_only(tmp_path: Path) -> None:
-    """Rust ignores the encoding for any other field type, so there is no codec
-    entry to write -- and writing one would be rejected as inapplicable."""
-    source = (
-        _source(hint='@wire(clickhouse: "string")')
-        .replace("payload: json", "payload: int")
-        .replace("payload <- s.payload", "payload <- s.payload")
-    )
-    root = _workspace(tmp_path, source)
-
-    result = convert_wire(root, "telemetry", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    blocks = {block.target: block for block in result.mapping.targets}
-    assert sorted(blocks) == ["sql-clickhouse"]
-    assert blocks["sql-clickhouse"].fields[0].physical_type == "String"
-
-
-@pytest.mark.parametrize("encoding", ["uuid", "u8", "string"])
-def test_every_clickhouse_encoding_now_converts(tmp_path: Path, encoding: str) -> None:
-    """The refusal M02b recorded and M02c narrowed is now gone entirely: every
-    encoding the grammar accepts has a complete destination."""
-    field = {"uuid": "spanId", "u8": "payload", "string": "payload"}[encoding]
-    kind = {"uuid": "json", "u8": "int", "string": "json"}[encoding]
-    source = _source(hint=f'@wire(clickhouse: "{encoding}")').replace("payload: json", f"payload: {kind}")
-    if field == "spanId":
-        source = source.replace(f'@wire(clickhouse: "{encoding}")\n    payload', "payload").replace(
-            "spanId <- s.spanId", f'@wire(clickhouse: "{encoding}")\n    spanId <- s.spanId'
-        )
-    root = _workspace(tmp_path / encoding, source)
-
-    result = convert_wire(root, "telemetry", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    assert result.mapping.targets

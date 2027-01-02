@@ -23,12 +23,10 @@ both halves.
 
 from pathlib import Path
 
-import pytest
 from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
-from modelable.refactor.convert_wire import WIRE_CONTRACT_TARGETS, convert_wire
 
 _BINDINGS = """binding ch-observable {
   adapter: clickhouse
@@ -122,35 +120,3 @@ def test_a_map_of_non_json_values_still_rejects_the_codec(tmp_path: Path) -> Non
     errors = [d.message for d in load_workspace(tmp_path).errors if d.severity == "error"]
 
     assert any("unsupported representation 'clickhouse_string'" in message for message in errors)
-
-
-def test_the_conversion_keeps_both_halves(tmp_path: Path) -> None:
-    """What the Observable run caught: the column entry alone changed the
-    generated struct's type, and `convert_wire`'s own gate reported it."""
-    root = tmp_path / "convert"
-    root.mkdir()
-    (root / "tracing.mdl").write_text(_LEGACY, encoding="utf-8")
-    (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
-
-    result = convert_wire(root, "tracing", "SpanRow", 1, targets=WIRE_CONTRACT_TARGETS)
-
-    rust_block = next(item for item in result.mapping.targets if item.target == "rust")
-    column_block = next(item for item in result.mapping.targets if item.target == "sql-clickhouse")
-    assert {field.field_path: field.using for field in rust_block.fields} == {"attributes": "clickhouse_string"}
-    assert {field.field_path: field.physical_type for field in column_block.fields} == {"attributes": "String"}
-    assert result.accepted_difference_artifacts == ()
-
-
-@pytest.mark.parametrize("declaration", ["LogRow", "SpanRow", "SpanEventRow"])
-def test_the_consumer_shape_converts_without_review(tmp_path: Path, declaration: str) -> None:
-    """Named for the three Observable projections this blocked. The shape, not
-    the workspace: a storage-bound projection re-exporting a `map<string, json>`
-    column under the clickhouse string codec."""
-    root = tmp_path / declaration
-    root.mkdir()
-    (root / "tracing.mdl").write_text(_LEGACY.replace("SpanRow", declaration), encoding="utf-8")
-    (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
-
-    result = convert_wire(root, "tracing", declaration, 1, targets=WIRE_CONTRACT_TARGETS)
-
-    assert result.accepted_difference_artifacts == ()

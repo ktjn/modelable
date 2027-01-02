@@ -19,9 +19,6 @@ from click.testing import CliRunner
 from modelable.browser.api import BrowserCompiler, BrowserSource
 from modelable.cli import cli
 from modelable.config import load_config
-from modelable.emitters.sql import emit_sql
-from modelable.overlays import load_overlay
-from modelable.refactor.convert_overlay import apply_convert_overlay
 
 _WORKSPACE = """domain warehouse {
   owner: "warehouse-team"
@@ -114,47 +111,6 @@ def test_the_browser_compiler_rejects_an_overlay() -> None:
     assert result.diagnostics
     assert any("mapping" in diagnostic.message for diagnostic in result.diagnostics)
     assert not result.artifacts
-
-
-def test_the_converted_mapping_reproduces_the_overlay_naming(tmp_path: Path) -> None:
-    """The removal is only safe because the conversion is equivalent: the
-    renamed table and column must still appear in the generated DDL once the
-    overlay is a `mapping` instead."""
-    _workspace(tmp_path)
-    overlay_document = load_overlay(tmp_path / "modelable.extensions" / "postgres.toml")
-    original = emit_sql(_load(tmp_path), Path("preview"), "postgres", overlay_document)
-    original_sql = "\n".join(artifact.content for artifact in original)
-
-    apply_convert_overlay(tmp_path, "sql-postgres")
-
-    converted = emit_sql(_load(tmp_path), Path("preview"), "postgres", None)
-    converted_sql = "\n".join(artifact.content for artifact in converted)
-    assert "warehouse_stock" in converted_sql
-    assert "qty_on_hand" in converted_sql
-    assert converted_sql == original_sql
-
-
-def test_migrate_prepare_still_fingerprints_an_overlay(tmp_path: Path) -> None:
-    """Migration keeps its legacy intake: capturing a 2.3.0 manifest for a
-    workspace that still has an overlay is the evidence the conversion is
-    compared against."""
-    _workspace(tmp_path)
-
-    result = CliRunner().invoke(
-        cli,
-        [
-            "migrate",
-            str(tmp_path),
-            "--prepare",
-            "--target",
-            "sql-postgres",
-            "--overlay",
-            str(tmp_path / "modelable.extensions" / "postgres.toml"),
-        ],
-    )
-
-    assert result.exit_code == 0, result.output
-    assert (tmp_path / ".modelable" / "migration").exists()
 
 
 def _load(root: Path):

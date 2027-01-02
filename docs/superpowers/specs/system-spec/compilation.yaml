@@ -248,7 +248,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_execute_direct_writes_registry_plans_and_rust_artifacts
     subject_id: direct-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: &id001
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.txt: 85288b64fce0cf8169fd7baebbb7c425b89559505749f8826edb601ec4a3a82b
       docs/superpowers/specs/system-spec/evidence/refresh-2.2.0-characterization.xml: 3ea2fbed174c60612554da86ce7e4333aa751a6e04b90f33b506f00c8597d763
@@ -257,7 +257,7 @@ evidence:
       cli/tests/test_capabilities.py: 9a109b5c7967fcc2bdd4367767a0bbbd526047d49f9e7ee48104d3a1bf6cdd52
       cli/tests/test_cli.py: be984d7883b974d3f9d340852e9c980839fe7812fa2d70cdfd1bdd31bdb1742e
       cli/tests/test_cli_compilation_errors.py: 4acdf153840682d3db98a8a4c16e115ae13b7b7bef9c663bfc9cc26b1ce6a235
-      cli/tests/test_cli_compile.py: 9467df71d23247883890e1284d54c3d544bbdd133f21bba80e050f4bf5e6b002
+      cli/tests/test_cli_compile.py: f4ea36d0b275094322456c396c1b6dcbc0496b9297144b5317338cea190a0a3a
       cli/tests/test_compilation_cleanup_outcome.py: 0443e8fd77a9617755e79641724377b8b3c6b3481ad898a566e8cba7c7dc5be4
       cli/tests/test_compilation_service.py: 3da4ccd452e1a15393357e15b3abe451a38233725fceb21e683f1c395fbd3933
       cli/tests/test_file_transaction.py: b16232179bbc809d439976bf53195bcf1f0ef95e6fa30e3e71cad50e99447552
@@ -278,7 +278,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_preview_stages_exact_files_without_mutating_workspace
     subject_id: preview-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -294,7 +294,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_apply_promotes_stage_without_recompiling
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -310,7 +310,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_waiting_apply_rechecks_freshness_under_workspace_lock
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -326,7 +326,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_audit_promotion_failure_rolls_back_compilation_files
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -342,7 +342,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_preview_rejects_prohibited_output_paths
     subject_id: preview-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -358,7 +358,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_discard_is_idempotent_and_surfaces_incomplete_cleanup
     subject_id: discard-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -374,7 +374,7 @@ evidence:
     provenance: cli/tests/test_compilation_service.py::test_apply_writes_exact_stage_and_private_audit
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
@@ -390,7 +390,7 @@ evidence:
     provenance: cli/tests/test_compilation_cleanup_outcome.py::test_successful_promotion_keeps_committed_outcome_when_staging_cleanup_fails
     subject_id: apply-compilation
     subject_version: '1.0'
-    subject_revision: 36a516b69768bafdd0af971241e58852c86b3332
+    subject_revision: 4b619f68089ac0bacc40069e2bcedfc4197bf2db
     artifacts: *id001
     timestamp: "2026-12-24"
     verifier: "CPython 3.14.5; pytest 9.1.1; Windows-11-10.0.26300-SP0; 341 passed, 8 skipped"
