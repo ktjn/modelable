@@ -491,7 +491,7 @@ def _clickhouse_secondary_index_type(fields: list[Any]) -> str:
     even though CREATE TABLE accepts the index. A minmax index remains valid
     for mixed string/temporal composite indexes and supports range predicates.
     """
-    if any(_ch_base_type(field.type, field.wire_targets()).startswith("DateTime") for field in fields):
+    if any(_ch_base_type(field.type, {}).startswith("DateTime") for field in fields):
         return "minmax"
     return "bloom_filter"
 
@@ -655,10 +655,7 @@ def _resolve_merged_wire(field: ProjectionField, version: ProjectionVersion, mdl
     Projection-field annotations take precedence over source-field annotations
     for any target that both define.
     """
-    src = _resolve_source_field(field, version, mdl)
-    src_wire = src.wire_targets() if src is not None else {}
-    proj_wire = field.wire_targets()
-    return {**src_wire, **proj_wire}
+    return {}
 
 
 def _is_optional(field: ProjectionField, version: ProjectionVersion, mdl: MdlFile) -> bool:

@@ -171,14 +171,18 @@ def test_f003_blocks_ts_jsdoc_breakout_rust_regex_bypass_and_sql_wire_injection(
         "domain app {\n"
         "  entity P @ 1 (additive) {\n"
         "    @key id: uuid\n"
-        '    @wire(rust.type: "Option<u8> #[allow(unused)] <u8>")\n'
         "    payload: timestamp\n"
+        "  }\n"
+        "  mapping Native for P @ 1 {\n"
+        "    rust {\n"
+        '      payload type "Option<u8> #[allow(unused)] <u8>"\n'
+        "    }\n"
         "  }\n"
         "}\n",
         encoding="utf-8",
     )
     loaded_rust = load_workspace(ws_rust)
-    assert any("rust.type" in e.message for e in loaded_rust.errors)
+    assert any("unsafe native type" in e.message for e in loaded_rust.errors)
     with pytest.raises(ValueError, match=r"unsafe|rust\.type"):
         emit_rust(loaded_rust, ws_rust / "out")
 

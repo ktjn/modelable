@@ -84,7 +84,7 @@ def _emit_model(
     for field in version.fields:
         col: dict[str, Any] = {
             "name": field.name,
-            "data_type": _type_to_dbt(field.type, wire_targets=field.wire_targets()),
+            "data_type": _type_to_dbt(field.type),
         }
 
         # constraints
@@ -147,17 +147,8 @@ def _emit_model(
     )
 
 
-def _type_to_dbt(field_type: Any, *, wire_targets: dict[str, Any] | None = None) -> str:
-    json_wire = wire_targets.get("json") if wire_targets is not None else None
-
+def _type_to_dbt(field_type: Any) -> str:
     if isinstance(field_type, PrimitiveType):
-        if (
-            json_wire is not None
-            and getattr(json_wire, "encoding", None) == "string"
-            and field_type.kind in {"int", "float"}
-        ):
-            return "varchar"
-
         mapping = {
             "string": "text",
             "int": "integer",

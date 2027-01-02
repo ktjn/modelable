@@ -16,7 +16,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compat.diff import compare_model_versions, is_field_change_breaking
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace_from_sources
@@ -36,7 +35,6 @@ domain billing {
     notes: string
     state: enum(draft, issued)
     customerRef?: ref<customer.CustomerReply @ 1>
-    @wire(json.case: "snake_case")
     legacyState: enum(open, closed)
     @server
     createdAt: timestamp
@@ -74,6 +72,12 @@ domain billing {
     invoiceId <- i.invoiceId
     amount <- i.amount
     state <- i.state
+  }
+
+  mapping Public for billing.Invoice @ 1 {
+    json {
+      legacyState as "legacy_state"
+    }
   }
 }
 """
@@ -138,7 +142,7 @@ def test_double_load_produces_identical_normalized_ir_and_signatures():
     first = load_normalized(BILLING_MDL, CUSTOMER_MDL)
     second = load_normalized(BILLING_MDL, CUSTOMER_MDL)
 
-    assert not legacy_intake_errors(first)
+    assert not [d for d in first.errors if d.severity == "error"]
     assert_normalized_ir_equal(first, second)
     assert collect_version_signatures(first) == collect_version_signatures(second)
 
@@ -147,7 +151,7 @@ def test_signatures_are_stable_across_source_order():
     forward = load_normalized(BILLING_MDL, CUSTOMER_MDL)
     backward = load_normalized(CUSTOMER_MDL, BILLING_MDL)
 
-    assert not legacy_intake_errors(backward)
+    assert not [d for d in backward.errors if d.severity == "error"]
     # Domain order follows source order, but per-version canonical signatures
     # must not depend on it.
     assert collect_version_signatures(forward).keys() == collect_version_signatures(backward).keys()

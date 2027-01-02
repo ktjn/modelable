@@ -122,21 +122,6 @@ domain wiretest {
     assert any("field 'lookup' uses semantic type 'Hinted'" in m for m in messages), messages
 
 
-def test_rust_keeps_hinted_semantic_native_and_unhinted_as_string(tmp_path: Path) -> None:
-    workspace = _workspace(tmp_path)
-    artifacts = emit_rust(workspace, tmp_path / "out")
-    hinted = _artifact(artifacts, "hinted.rs").content
-    plain = _artifact(artifacts, "plain.rs").content
-    chained = _artifact(artifacts, "chained.rs").content
-    probe = _artifact(artifacts, "wiretest_probe_v1.rs").content
-
-    assert "pub struct Hinted(pub u64);" in hinted
-    assert "modelable_json_str" not in hinted
-    assert 'pub struct Plain(#[serde(with = "modelable_json_str")] pub u64);' in plain
-    assert "pub struct Chained(pub Hinted);" in chained
-    assert "modelable_json_str" not in probe
-
-
 _COMPILE_MDL = """
 domain probe {
   owner: "t"

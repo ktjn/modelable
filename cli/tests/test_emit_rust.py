@@ -6,11 +6,9 @@ import sys
 
 import pytest
 from click.testing import CliRunner
-from helpers import legacy_intake_errors
 
 import modelable.emitters.rust as rust_emitter
 from modelable.cli import cli
-from modelable.compat.projection_fields import resolve_projection_field_wire
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.rust_plan import emit_rust_projection_plan
@@ -491,10 +489,14 @@ domain events {
   owner: "test-team"
   entity Event @ 1 (additive) {
     @key eventId: uuid
-    @wire(rust.type: "String")
     occurredAt: timestamp
-    @wire(rust.type: "String")
     ttl: duration
+  }
+  mapping Native for Event @ 1 {
+    rust {
+      occurredAt type "String"
+      ttl type "String"
+    }
   }
 }
 """,
@@ -827,9 +829,16 @@ domain tracing {
   owner: "test-team"
   entity Span @ 1 (additive) {
     @key spanId: string
-    @wire(json: "string", rust.type: "u64")
-    startTimeUnixNano: int
+    startTimeUnixNano: int constraint { min: 0 }
     name: string
+  }
+  mapping Native for Span @ 1 {
+    json {
+      startTimeUnixNano using string
+    }
+    rust {
+      startTimeUnixNano type "u64"
+    }
   }
 }
 """,
@@ -857,14 +866,18 @@ domain ledger {
   entity Posting @ 1 (additive) {
     @key postingId: uuid
     default64: u64
-    @wire(json: "number")
     native64: u64
-    @wire(json: "number")
     nativeSigned: i64
-    @wire(json: "number")
     nativeMaybe?: u64
-    @wire(json: "string")
     explicit64: i128
+  }
+  mapping Public for Posting @ 1 {
+    json {
+      native64 using number
+      nativeSigned using number
+      nativeMaybe using number
+      explicit64 using string
+    }
   }
 }
 """,
@@ -1014,9 +1027,14 @@ domain telemetry {
     from telemetry.Span @ 1 as s
   {
     spanId <- s.spanId
-    @wire(clickhouse: "uuid")
     tenantId <- s.tenantId
     name <- s.name
+  }
+
+  mapping RowCodec for telemetry.SpanRow @ 1 {
+    rust {
+      tenantId using clickhouse_uuid
+    }
   }
 }
 """,
@@ -1220,8 +1238,8 @@ binding span-binding {
 
 
 def test_emit_rust_clickhouse_binding_with_snake_case_field_case_no_warning(tmp_path):
-    """The documented workaround (explicit @wire(json.fieldCase: "snake_case"))
-    silences EMIT007, since the wire name now matches the Rust identifier."""
+    """A `naming snake_case` convention silences EMIT007, since the wire name
+    now matches the Rust identifier."""
     (tmp_path / "model.mdl").write_text(
         """
 domain tracing {
@@ -1231,12 +1249,23 @@ domain tracing {
     traceId: string
   }
 
-  @wire(json.fieldCase: "snake_case")
   projection SpanRow @ 1
     from tracing.Span @ 1 as s
   {
     spanId <- s.spanId
     traceId <- s.traceId
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "workspace.mdl").write_text(
+        """workspace {
+  name: "tracing-workspace"
+  mapping WorkspaceDefaults {
+    json {
+      naming snake_case
+    }
   }
 }
 """,
@@ -1436,8 +1465,12 @@ domain tracing {
   owner: "test-team"
   entity Span @ 1 (additive) {
     @key spanId: string
-    @wire(rust.type: "u64")
-    startTimeUnixNano: int
+    startTimeUnixNano: int constraint { min: 0 }
+  }
+  mapping Native for Span @ 1 {
+    rust {
+      startTimeUnixNano type "u64"
+    }
   }
 }
 """,
@@ -1496,8 +1529,13 @@ domain tracing {
   owner: "test-team"
   entity Span @ 1 (additive) {
     @key spanId: string
-    @wire(rust.type: "u64")
-    startTimeUnixNano: int
+    startTimeUnixNano: int constraint { min: 0 }
+  }
+
+  mapping Native for tracing.Span @ 1 {
+    rust {
+      startTimeUnixNano type "u64"
+    }
   }
 
   projection SpanRow @ 1
@@ -1556,8 +1594,13 @@ domain telemetry {
     from telemetry.Span @ 1 as s
   {
     spanId <- s.spanId
-    @wire(clickhouse: "string")
     attributes <- s.attributes
+  }
+
+  mapping RowCodec for telemetry.SpanRow @ 1 {
+    rust {
+      attributes using clickhouse_string
+    }
   }
 }
 """,
@@ -1603,8 +1646,13 @@ domain telemetry {
     from telemetry.Span @ 1 as s
   {
     spanId <- s.spanId
-    @wire(clickhouse: "string")
     attributes <- s.attributes
+  }
+
+  mapping RowCodec for telemetry.SpanRow @ 1 {
+    rust {
+      attributes using clickhouse_string
+    }
   }
 }
 """,
@@ -1635,10 +1683,15 @@ domain tracing {
   {
     spanId <- s.spanId
     traceId <- s.traceId
-    @wire(clickhouse: "string")
     attributes <- s.attributes
-    @wire(clickhouse: "string")
     resourceAttributes <- s.resourceAttributes
+  }
+
+  mapping RowCodec for tracing.SpanRow @ 1 {
+    rust {
+      attributes using clickhouse_string
+      resourceAttributes using clickhouse_string
+    }
   }
 }
 """,
@@ -1758,8 +1811,12 @@ domain events {
   owner: "test-team"
   entity Batch @ 1 (additive) {
     @key batchId: uuid
-    @wire(rust.type: "u64")
     timestamps: array<int>
+  }
+  mapping Native for Batch @ 1 {
+    rust {
+      timestamps type "i128"
+    }
   }
 }
 """,
@@ -1769,7 +1826,7 @@ domain events {
     artifacts = emit_rust(workspace, tmp_path / "out")
     art = next(a for a in artifacts if a.ref == "events.Batch@1")
     # rust.type hint on an array field applies to the element type
-    assert "pub timestamps: Vec<u64>," in art.content
+    assert "pub timestamps: Vec<i128>," in art.content
     assert "pub timestamps: Vec<i64>," not in art.content
 
 
@@ -2817,9 +2874,13 @@ domain events {
   owner: "test-team"
   entity Event @ 1 (additive) {
     @key eventId: uuid
-    @wire(rust.type: "String")
     occurredAt: timestamp
     ttl: duration
+  }
+  mapping Native for Event @ 1 {
+    rust {
+      occurredAt type "String"
+    }
   }
 }
 """
@@ -2880,11 +2941,25 @@ def test_cli_compile_rust_rejects_unknown_temporal_setting(tmp_path):
 _SEMANTIC_WIRE_MDL = """
 domain events {
   owner: "test-team"
-  @wire(rust.type: "jiff::Timestamp") semantic When : timestamp
-  @wire(rust.type: "u64")
+  semantic When : timestamp
   semantic Big @ 1 (additive) : int
-  @wire(rust.type: "my_crate::Moment") semantic Custom : timestamp
+  semantic Custom : timestamp
   semantic Plain : timestamp
+  mapping NativeWhen for events.When @ 0 {
+    rust {
+      type "jiff::Timestamp"
+    }
+  }
+  mapping NativeBig for events.Big @ 1 {
+    rust {
+      type "u64"
+    }
+  }
+  mapping NativeCustom for events.Custom @ 0 {
+    rust {
+      type "my_crate::Moment"
+    }
+  }
   entity Event @ 1 (additive) {
     @key eventId: uuid
     at: When
@@ -2926,16 +3001,6 @@ def test_emit_rust_semantic_wire_override_beats_temporal_backend(tmp_path):
     assert (
         'pub struct Plain(#[serde(with = "time::serde::rfc3339")] pub time::OffsetDateTime);' in texts["events.Plain"]
     )
-
-
-def test_semantic_wire_annotation_round_trips_through_render():
-    from modelable.compiler.render import render_mdl
-    from modelable.parser.parse import parse_text_to_ir
-
-    rendered = render_mdl(parse_text_to_ir(_SEMANTIC_WIRE_MDL))
-
-    assert '@wire(rust.type: "jiff::Timestamp") semantic When: timestamp' in rendered
-    assert render_mdl(parse_text_to_ir(rendered)) == rendered
 
 
 def test_semantic_wire_annotation_changes_semantic_signature_only_when_present():
@@ -3098,57 +3163,35 @@ domain orders {
     assert shape.optional is True
 
 
-def test_resolve_merged_projection_wire_resolves_through_a_chained_projection():
-    workspace = load_workspace_from_sources(
-        [
-            WorkspaceDocumentSource(
-                path=None,
-                uri="memory://rust_chain_wire.mdl",
-                text="""
-domain orders {
-  owner: "test-team"
-  entity Order @ 1 (additive) {
-    @key orderId: uuid
-    @wire(json: "string")
-    amount: int constraint { min: 0 }
-  }
-  projection OrderBase @ 1 from orders.Order @ 1 as o {
-    orderId <- o.orderId
-    amount <- o.amount
-  }
-  projection OrderDerived @ 1 from orders.OrderBase @ 1 as b {
-    orderId <- b.orderId
-    amount <- b.amount
-  }
-}
-""",
-            )
-        ]
-    )
-    assert not legacy_intake_errors(workspace)
-    derived = workspace.mdl.domains[0].projections["OrderDerived"][0]
-    amount_field = next(f for f in derived.fields if f.name == "amount")
-
-    wire = resolve_projection_field_wire(amount_field, derived, workspace.mdl)
-
-    assert wire.get("json") is not None
-    assert wire["json"].encoding == "string"
-
-
 def test_emit_rust_field_json_hint_preserves_declaration_field_case(tmp_path):
-    """A field-level `@wire(json: ...)` hint must not drop the declaration-level
-    `@wire(json.fieldCase: ...)`. The declaration and field wire maps were merged
-    per target rather than per attribute, so any field carrying its own `json`
-    hint replaced the declaration's whole `json` hint, losing `field_case` and
-    emitting a camelCase `#[serde(rename = ...)]` against the declared casing."""
+    """A field's own json entry must not drop the broader scope's `naming`.
+    Scopes merge per option, so a field carrying its own `using` keeps the
+    inherited name rather than falling back to a camelCase
+    `#[serde(rename = ...)]` against the declared convention."""
     (tmp_path / "model.mdl").write_text(
         """
 domain tracing {
   owner: "test-team"
-  @wire(json.fieldCase: "snake_case")
   entity Span @ 1 (additive) {
     @key spanId: string
-    @wire(json: "number") startTimeUnixNano: int
+    startTimeUnixNano: int
+  }
+  mapping Public for Span @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "workspace.mdl").write_text(
+        """workspace {
+  name: "tracing-workspace"
+  mapping WorkspaceDefaults {
+    json {
+      naming snake_case
+    }
   }
 }
 """,
@@ -3163,8 +3206,8 @@ domain tracing {
 
 
 def test_emit_rust_projection_field_json_hint_preserves_declaration_field_case(tmp_path):
-    """Same per-attribute merge requirement on the projection emit path, which
-    keeps its own declaration/field wire merge."""
+    """Same per-option merge requirement on the projection emit path, which
+    resolves its own mapping."""
     (tmp_path / "model.mdl").write_text(
         """
 domain tracing {
@@ -3174,12 +3217,29 @@ domain tracing {
     startTimeUnixNano: int
   }
 
-  @wire(json.fieldCase: "snake_case")
   projection SpanRow @ 1
     from tracing.Span @ 1 as s
   {
     spanId <- s.spanId
-    @wire(json: "number") startTimeUnixNano <- s.startTimeUnixNano
+    startTimeUnixNano <- s.startTimeUnixNano
+  }
+
+  mapping RowPublic for tracing.SpanRow @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "workspace.mdl").write_text(
+        """workspace {
+  name: "tracing-workspace"
+  mapping WorkspaceDefaults {
+    json {
+      naming snake_case
+    }
   }
 }
 """,

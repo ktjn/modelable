@@ -3,14 +3,12 @@ from __future__ import annotations
 from modelable.dependency_graph import resolve_projection_aliases
 from modelable.parser.ir import (
     ComputedMapping,
-    DirectMapping,
     FieldType,
     MdlFile,
     ModelVersion,
     ProjectionField,
     ProjectionVersion,
     ValueConstraint,
-    WireTargetHint,
 )
 
 
@@ -92,43 +90,3 @@ def resolve_projection_field_constraints(
     if nested_field is None:
         return []
     return resolve_projection_field_constraints(nested_field, version, mdl, _visiting=_visiting | {key})
-
-
-def resolve_projection_field_wire(
-    field: ProjectionField,
-    projection: ProjectionVersion,
-    mdl: MdlFile,
-    *,
-    _visiting: frozenset[tuple[int, str]] = frozenset(),
-) -> dict[str, WireTargetHint]:
-    """Merge a direct-mapped field's wire targets with its source field's.
-
-    The projection's own annotations win; the source's provide defaults, so a
-    `@wire(json: "number")` on an entity field reaches every projection that
-    direct-maps it without the hint being repeated. Recurses through a chained
-    projection source, merging at each hop with the nearer projection winning.
-
-    Shared because the same value's representation must not depend on which
-    target renders it: `emitters/rust.py` resolved this through its own private
-    walk while `emitters/typescript.py` read only the projection field's own
-    hints, so one value emitted as `number` from the entity and `string` from a
-    projection of it (consumer report #981).
-    """
-    if not isinstance(field.mapping, DirectMapping):
-        return field.wire_targets()
-    key = (id(projection), field.name)
-    if key in _visiting:
-        return field.wire_targets()
-    resolved = resolve_projection_aliases(projection, mdl).get(field.mapping.source_alias)
-    if resolved is None:
-        return field.wire_targets()
-    version = resolved.version
-    if isinstance(version, ModelVersion):
-        source_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
-        source_wire = source_field.wire_targets() if source_field is not None else {}
-        return {**source_wire, **field.wire_targets()}
-    nested_field = next((item for item in version.fields if item.name == field.mapping.source_field), None)
-    if nested_field is None:
-        return field.wire_targets()
-    nested_wire = resolve_projection_field_wire(nested_field, version, mdl, _visiting=_visiting | {key})
-    return {**nested_wire, **field.wire_targets()}

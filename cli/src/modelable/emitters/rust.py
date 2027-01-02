@@ -9,7 +9,6 @@ from typing import Any, cast
 
 from modelable.compat.projection_fields import (
     resolve_projection_field_type_and_optionality,
-    resolve_projection_field_wire,
 )
 from modelable.compiler.workspace import Workspace
 from modelable.dependency_graph import resolve_projection_aliases
@@ -1015,11 +1014,7 @@ def _emit_semantic_type(
             allocated_id=allocated_id,
             enum_allocation=enum_allocation,
         )
-    rust_hint = decl.wire_targets().get("rust")
-    legacy_rust_type = rust_hint.type if rust_hint is not None and isinstance(rust_hint.type, str) else None
-    # A mapping wins over the legacy hint, the precedence every other
-    # representation option already applies (C17/C18).
-    rust_type_override = (mapped or {}).get("rust", {}).get("type") or legacy_rust_type
+    rust_type_override = (mapped or {}).get("rust", {}).get("type")
     if rust_type_override is not None:
         from modelable.validation.semantic import is_safe_rust_wire_type
 
@@ -1038,9 +1033,7 @@ def _emit_semantic_type(
     needs_uuid = rust_type == "uuid::Uuid"
     needs_serde_json = rust_type == "serde_json::Value"
     field_attr = None if rust_type_override is not None else _semantic_temporal_serde_attr(decl.underlying)
-    json_hint = decl.wire_targets().get("json")
-    legacy_json_encoding = getattr(json_hint, "encoding", None) if json_hint is not None else None
-    json_encoding = (mapped or {}).get("json", {}).get("using") or legacy_json_encoding
+    json_encoding = (mapped or {}).get("json", {}).get("using")
     needs_json_str = (
         field_attr is None
         and rust_type_override is None
@@ -1286,7 +1279,6 @@ def _emit_model(
         path=[],
         definitions=nested_definitions,
         named_type_map=named_type_map,
-        declaration_wire=version.wire_targets(),
         suppress_skip_serializing=suppress_skip_serializing,
         effective_options=effective_options,
         rust_options=rust_options,
@@ -1408,10 +1400,7 @@ def _emit_projection(
             warnings.append(type_loss(f"{domain.name}.{projection_name}.{field.name}"))
             field_specs.append(_FieldSpec(index=index, name=field.name, annotation="String", optional=False))
             continue
-        wire = _effective_rust_wire(
-            resolve_projection_field_wire(field, version, mdl),
-            projection_rust_options.get(field.name, ({}, {}))[0],
-        )
+        wire = _effective_rust_wire(projection_rust_options.get(field.name, ({}, {}))[0])
         _append_enum_collision_warnings(
             field_shape,
             owner=f"{type_name}.{field.name}",
@@ -1448,7 +1437,7 @@ def _emit_projection(
             # T11a wired the json one into the model path alone (C24).
             using=projection_json_options.get(field.name, ({}, {}))[0].get("using"),
         )
-        merged_json_wire = _merge_declaration_wire(version.wire_targets(), wire)
+        merged_json_wire = wire
         # A mapping's resolved per-field `as`, which this path never consulted:
         # the model path has passed it since T11a, so a projection honoured the
         # declaration's `@wire(json.fieldCase: ...)` but ignored the equivalent
@@ -1679,7 +1668,7 @@ def _projection_field_is_json_passthrough_to_string(
             )[0]
         except LookupError:
             resolved = {}
-    wire = _effective_rust_wire(resolve_projection_field_wire(proj_field, version, mdl), resolved)
+    wire = _effective_rust_wire(resolved)
     ch_hint = wire.get("clickhouse")
     return ch_hint is not None and getattr(ch_hint, "encoding", None) == "string"
 
@@ -1890,25 +1879,6 @@ def _temporal_kinds_in(shape: TypeShape) -> set[str]:
     if shape.kind == "primitive" and shape.ref in {"timestamp", "date", "time", "duration"}:
         return {shape.ref}
     return _collection_temporal_kinds(shape)
-
-
-def _merge_declaration_wire(
-    declaration_wire: dict[str, WireTargetHint] | None,
-    field_wire: dict[str, WireTargetHint],
-) -> dict[str, WireTargetHint]:
-    """Let a field's wire hint inherit declaration-level options it cannot restate.
-
-    `field_case` is accepted only on a model or projection declaration, so a
-    plain per-target overlay lets any field carrying its own hint for that
-    target drop the declared casing and fall back to the MDL spelling.
-    """
-    declared_wire = declaration_wire or {}
-    merged = {**declared_wire, **field_wire}
-    for target, declared in declared_wire.items():
-        hint = merged[target]
-        if hint is not declared and hint.field_case is None and declared.field_case is not None:
-            merged[target] = hint.model_copy(update={"field_case": declared.field_case})
-    return merged
 
 
 def _serde_json_name_attrs(
@@ -2743,7 +2713,6 @@ def _field_specs_from_model_fields(
     definitions: dict[str, list[str]],
     enum_info: dict[str, list[str]] | None = None,
     named_type_map: dict[str, str] | None = None,
-    declaration_wire: dict[str, WireTargetHint] | None = None,
     suppress_skip_serializing: bool = False,
     effective_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
     rust_options: Mapping[str, tuple[dict[str, Any], dict[str, str]]] | None = None,
@@ -2754,7 +2723,7 @@ def _field_specs_from_model_fields(
         shape = TypeShape.from_field_type(
             field.type, optional=field.optional, nullable=getattr(field, "nullable", False)
         )
-        wire = _effective_rust_wire(field.wire_targets(), (rust_options or {}).get(field.name, ({}, {}))[0])
+        wire = _effective_rust_wire((rust_options or {}).get(field.name, ({}, {}))[0])
         annotation = _shape_annotation(
             shape,
             owner_type=owner_type,
@@ -2771,7 +2740,7 @@ def _field_specs_from_model_fields(
         serde_attrs = [
             *_serde_json_name_attrs(
                 field.name,
-                _merge_declaration_wire(declaration_wire, wire),
+                wire,
                 mapped_name=resolved_options.get("name"),
             ),
             *serde_attrs,
@@ -2816,7 +2785,7 @@ def _field_specs_from_object_fields(
 ) -> list[_FieldSpec]:
     specs: list[_FieldSpec] = []
     for index, field in enumerate(fields):
-        wire = field.wire_targets or {}
+        wire: dict[str, WireTargetHint] = {}
         annotation = _shape_annotation(
             field.shape,
             owner_type=owner_type,
@@ -2844,7 +2813,6 @@ _CLICKHOUSE_CODECS: dict[str, str] = {"clickhouse_uuid": "uuid", "clickhouse_str
 
 
 def _effective_rust_wire(
-    wire: dict[str, WireTargetHint],
     resolved_options: Mapping[str, Any],
 ) -> dict[str, WireTargetHint]:
     """Fold a mapping's resolved native `type` into the field's wire view (C18).
@@ -2857,26 +2825,15 @@ def _effective_rust_wire(
     """
     mapped = resolved_options.get("type")
     codec = resolved_options.get("using")
-    if mapped is None and codec not in _CLICKHOUSE_CODECS:
-        return wire
-    out = dict(wire)
+    out: dict[str, WireTargetHint] = {}
     if mapped is not None:
-        existing = out.get("rust")
-        out["rust"] = (
-            WireTargetHint(type=str(mapped)) if existing is None else existing.model_copy(update={"type": str(mapped)})
-        )
+        out["rust"] = WireTargetHint(type=str(mapped))
     if codec in _CLICKHOUSE_CODECS:
         # The clickhouse-rs codec is expressed as a `using` value on the rust
         # target (C19) and consumed through the same `clickhouse` hint the
         # retired annotation populated, so every reader follows the mapping
         # without learning about mappings separately.
-        existing_ch = out.get("clickhouse")
-        encoding = _CLICKHOUSE_CODECS[str(codec)]
-        out["clickhouse"] = (
-            WireTargetHint(encoding=encoding)
-            if existing_ch is None
-            else existing_ch.model_copy(update={"encoding": encoding})
-        )
+        out["clickhouse"] = WireTargetHint(encoding=_CLICKHOUSE_CODECS[str(codec)])
     return out
 
 

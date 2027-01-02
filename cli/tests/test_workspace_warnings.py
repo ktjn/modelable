@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from helpers import legacy_intake_errors
-
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace_from_sources
 
 
@@ -27,7 +25,7 @@ def test_deferred_syntax_produces_workspace_warning_not_error():
 
     workspace = load_workspace_from_sources([source])
 
-    assert not legacy_intake_errors(workspace)
+    assert not [d for d in workspace.errors if d.severity == "error"]
     assert len(workspace.warnings) == 1
     assert workspace.warnings[0].code == "DEFERRED"
     assert workspace.warnings[0].severity == "warning"

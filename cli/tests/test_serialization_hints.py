@@ -2,8 +2,6 @@ import pytest
 
 from modelable.compiler.render import render_mdl
 from modelable.compiler.workspace import load_workspace
-from modelable.emitters.json_schema import emit_json_schema
-from modelable.emitters.rust import emit_rust
 from modelable.emitters.typescript import emit_typescript
 from modelable.parser.ir import AnnWire
 from modelable.parser.parse import parse_text_to_ir
@@ -91,57 +89,6 @@ def test_conflicting_wire_annotations_raise():
         field.wire_targets()
 
 
-def test_emit_json_schema_honors_json_wire_string(tmp_path):
-    mdl = tmp_path / "wire.mdl"
-    mdl.write_text(
-        """
-        domain metrics {
-          owner: "test-team"
-          entity Span @ 1 (additive) {
-            @key spanId: string
-            @wire(json: "string")
-            startTimeUnixNano: int
-          }
-        }
-        """,
-        encoding="utf-8",
-    )
-
-    workspace = load_workspace(tmp_path)
-    schema = next(
-        artifact.content
-        for artifact in emit_json_schema(workspace, tmp_path / "out")
-        if artifact.ref == "metrics.Span@1"
-    )
-
-    assert schema["properties"]["startTimeUnixNano"]["type"] == "string"
-    assert schema["properties"]["startTimeUnixNano"]["x-modelable-wire"]["json"]["encoding"] == "string"
-
-
-def test_emit_typescript_honors_json_wire_string(tmp_path):
-    mdl = tmp_path / "wire.mdl"
-    mdl.write_text(
-        """
-        domain metrics {
-          owner: "test-team"
-          entity Span @ 1 (additive) {
-            @key spanId: string
-            @wire(json: "string")
-            startTimeUnixNano: int
-          }
-        }
-        """,
-        encoding="utf-8",
-    )
-
-    workspace = load_workspace(tmp_path)
-    artifact = next(
-        artifact for artifact in emit_typescript(workspace, tmp_path / "out") if artifact.ref == "metrics.Span@1"
-    )
-
-    assert "startTimeUnixNano: string;" in artifact.content
-
-
 def test_emit_typescript_does_not_apply_json_wire_to_array_items(tmp_path):
     mdl = tmp_path / "wire.mdl"
     mdl.write_text(
@@ -164,30 +111,6 @@ def test_emit_typescript_does_not_apply_json_wire_to_array_items(tmp_path):
     )
 
     assert "samples: number[];" in artifact.content
-
-
-def test_emit_rust_honors_inline_object_wire_hints(tmp_path):
-    mdl = tmp_path / "wire.mdl"
-    mdl.write_text(
-        """
-        domain metrics {
-          owner: "test-team"
-          entity Span @ 1 (additive) {
-            @key spanId: string
-            payload: object {
-              @wire(rust.type: "u64")
-              count: int
-            }
-          }
-        }
-        """,
-        encoding="utf-8",
-    )
-
-    workspace = load_workspace(tmp_path)
-    artifact = next(artifact for artifact in emit_rust(workspace, tmp_path / "out") if artifact.ref == "metrics.Span@1")
-
-    assert "pub count: u64," in artifact.content
 
 
 def test_render_wire_annotation_rejects_empty_targets():

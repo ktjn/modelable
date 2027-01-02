@@ -683,6 +683,7 @@ def explain_target_mapping(
     target: str,
     *,
     mapping_selection: str | None = None,
+    _chain: frozenset[tuple[str, str, int]] = frozenset(),
 ) -> dict[str, tuple[dict[str, Any], dict[str, str]]]:
     """Return every top-level field's effective name/using and origin for one target (C07, D8).
 
@@ -714,7 +715,11 @@ def explain_target_mapping(
     }
     if isinstance(candidate.declaration, ProjectionVersion):
         inherited = _inherited_source_representation(
-            mdl, candidate.declaration, target, mapping_selection=mapping_selection
+            mdl,
+            candidate.declaration,
+            target,
+            mapping_selection=mapping_selection,
+            chain=_chain | {(domain_name, decl_name, version)},
         )
         for field_name, (options, origin) in inherited.items():
             own_options, own_origin = resolved.get(field_name, ({}, {}))
@@ -734,15 +739,19 @@ def _inherited_source_representation(
     target: str,
     *,
     mapping_selection: str | None = None,
+    chain: frozenset[tuple[str, str, int]] = frozenset(),
 ) -> dict[str, tuple[dict[str, Any], dict[str, str]]]:
     """A direct-mapped field's representation inherited from its source declaration.
 
-    A `@wire` hint on a model field already reaches every projection that maps
-    it (`compat.projection_fields.resolve_projection_field_wire`, the fix for
-    report #981). A mapping declared for that model has to reach them the same
-    way, or converting the annotation would silently drop the hint for every
+    A mapping declared for a model reaches every projection that maps it, or
+    converting an annotation to a mapping would silently drop the hint for every
     derived projection -- which is exactly what `samples/mvp/customer.mdl`
     showed. The projection's own entry still wins, option by option.
+
+    A source that is itself a projection resolves the same way, so the chain is
+    walked to the model that started it. A cyclic chain is already refused when
+    the workspace loads; `chain` carries the declarations resolved so far so
+    that resolving one anyway terminates.
     """
     source = projection.source
     if source is None or source.version is None or "." not in source.model:
@@ -754,11 +763,19 @@ def _inherited_source_representation(
         resolved = resolve_model_ref(mdl, f"{source_domain_name}.{source_model}", source.version).version
     except LookupError, ValueError:
         return {}
-    if not isinstance(resolved, ModelVersion):
+    if not isinstance(resolved, ModelVersion | ProjectionVersion):
+        return {}
+    if (source_domain_name, source_model, resolved.version) in chain:
         return {}
     try:
         source_options = explain_target_mapping(
-            mdl, source_domain_name, source_model, resolved.version, target, mapping_selection=mapping_selection
+            mdl,
+            source_domain_name,
+            source_model,
+            resolved.version,
+            target,
+            mapping_selection=mapping_selection,
+            _chain=chain,
         )
     except LookupError:
         return {}
@@ -767,7 +784,9 @@ def _inherited_source_representation(
         # source. A selection applies to whichever declaration declares it, so
         # the source falls back to its own default rather than failing.
         try:
-            source_options = explain_target_mapping(mdl, source_domain_name, source_model, resolved.version, target)
+            source_options = explain_target_mapping(
+                mdl, source_domain_name, source_model, resolved.version, target, _chain=chain
+            )
         except LookupError:
             return {}
     inherited: dict[str, tuple[dict[str, Any], dict[str, str]]] = {}

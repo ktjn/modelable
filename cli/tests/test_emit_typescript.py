@@ -451,99 +451,6 @@ domain customer {
     assert "export type Customer = CustomerCustomerV1;" in text
 
 
-def test_emit_typescript_wire_json_string_int_maps_to_string(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "test-team"
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    @wire(json: "string", rust.type: "u64")
-    startTimeUnixNano: int
-    name: string
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-    # ADR-030 u64-as-string: json wire hint overrides int → string in TypeScript
-    assert "startTimeUnixNano: string;" in art.content
-    # plain string field unaffected
-    assert "name: string;" in art.content
-
-
-def test_emit_typescript_wire_json_string_float_maps_to_string(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain finance {
-  owner: "test-team"
-  entity Price @ 1 (additive) {
-    @key priceId: uuid
-    @wire(json: "string")
-    value: float
-    label: string
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "finance.Price@1")
-    assert "value: string;" in art.content
-    assert "label: string;" in art.content
-
-
-def test_emit_typescript_wire_enum_screaming_snake_case(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "test-team"
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    @wire(json.case: "SCREAMING_SNAKE_CASE")
-    spanKind: enum(Internal, Server, Client, Producer, Consumer)
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-    assert "'INTERNAL'" in art.content
-    assert "'SERVER'" in art.content
-    assert "'CLIENT'" in art.content
-    # IDL names should NOT appear as enum values
-    assert "'Internal'" not in art.content
-    assert "'Server'" not in art.content
-
-
-def test_emit_typescript_wire_enum_case_camel(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain events {
-  owner: "test-team"
-  entity Event @ 1 (additive) {
-    @key eventId: uuid
-    @wire(json.case: "camelCase")
-    eventType: enum(PageView, ButtonClick, FormSubmit)
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "events.Event@1")
-    assert "'pageView'" in art.content
-    assert "'buttonClick'" in art.content
-    assert "'formSubmit'" in art.content
-
-
 def test_emit_typescript_json_primitive_maps_to_unknown(tmp_path):
     mdl = tmp_path / "test.mdl"
     mdl.write_text(
@@ -570,30 +477,6 @@ domain example {
     assert "tags: unknown[];" in model_art.content
 
 
-def test_emit_typescript_wire_enum_overrides(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "test-team"
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    @wire(json.overrides: { Internal: "INTERNAL", Server: "SERVER" })
-    spanKind: enum(Internal, Server, Client)
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-    # overridden values use the wire representation
-    assert "'INTERNAL'" in art.content
-    assert "'SERVER'" in art.content
-    # non-overridden value stays as-is
-    assert "'Client'" in art.content
-
-
 def test_emit_typescript_wire_enum_case_without_wire_hint_unchanged(tmp_path):
     (tmp_path / "model.mdl").write_text(
         """
@@ -616,66 +499,6 @@ domain tracing {
     assert "'Client'" in art.content
 
 
-def test_emit_typescript_model_level_field_case_snake_case(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "test-team"
-
-  @wire(json.fieldCase: "snake_case")
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    traceId: string
-    startTimeUnixNano: int
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-    assert "span_id: string;" in art.content
-    assert "trace_id: string;" in art.content
-    assert "start_time_unix_nano: number;" in art.content
-    assert "spanId" not in art.content
-    assert "traceId" not in art.content
-
-
-def test_emit_typescript_projection_level_field_case_independent_of_model(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "test-team"
-
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    traceId: string
-  }
-
-  @wire(json.fieldCase: "snake_case")
-  projection SpanRow @ 1
-    from tracing.Span @ 1 as s
-  {
-    spanId <- s.spanId
-    traceId <- s.traceId
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-
-    model_art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-    assert "spanId: string;" in model_art.content
-    assert "traceId: string;" in model_art.content
-
-    proj_art = next(a for a in artifacts if a.ref == "tracing.SpanRow@1")
-    assert "span_id: string;" in proj_art.content
-    assert "trace_id: string;" in proj_art.content
-
-
 def test_emit_typescript_model_without_field_case_is_unchanged(tmp_path):
     (tmp_path / "model.mdl").write_text(
         """
@@ -694,47 +517,6 @@ domain tracing {
     art = next(a for a in artifacts if a.ref == "tracing.Span@1")
     assert "spanId: string;" in art.content
     assert "traceId: string;" in art.content
-
-
-def test_emit_typescript_tracing_span_field_case_end_to_end(tmp_path):
-    (tmp_path / "model.mdl").write_text(
-        """
-domain tracing {
-  owner: "platform-team"
-
-  @wire(json.fieldCase: "snake_case")
-  entity Span @ 1 (additive) {
-    @key spanId: string
-    traceId: string
-    parentSpanId?: string
-    tenantId: uuid
-    @wire(json.case: "SCREAMING_SNAKE_CASE")
-    spanKind: enum(Internal, Server, Client, Producer, Consumer)
-    @wire(rust.type: "u64")
-    startTimeUnixNano: int
-    attributes: map<string, json>
-  }
-}
-""",
-        encoding="utf-8",
-    )
-    workspace = load_workspace(tmp_path)
-    artifacts = emit_typescript(workspace, tmp_path / "out")
-    art = next(a for a in artifacts if a.ref == "tracing.Span@1")
-
-    expected_fields = [
-        "span_id: string;",
-        "trace_id: string;",
-        "parent_span_id?: string;",
-        "tenant_id: string;",
-        "start_time_unix_nano: number;",
-        "attributes: Record<string, unknown>;",
-    ]
-    for expected in expected_fields:
-        assert expected in art.content, art.content
-
-    assert "'INTERNAL' | 'SERVER' | 'CLIENT' | 'PRODUCER' | 'CONSUMER'" in art.content
-    assert "span_kind:" in art.content
 
 
 def test_emit_typescript_ref_field_emits_type_reference_and_import(tmp_path):

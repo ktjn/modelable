@@ -81,15 +81,6 @@ def test_a_mapped_physical_type_reaches_the_generated_ddl(tmp_path: Path) -> Non
     assert "INTERVAL" in ddl
 
 
-def test_a_mapped_physical_type_matches_the_legacy_wire_hint(tmp_path: Path) -> None:
-    """The equivalence that makes retiring the annotation possible: the mapping
-    produces exactly what `@wire(postgres.type: ...)` produced in the emitter."""
-    mapped = _ddl(tmp_path / "mapped", _MAPPED)
-    legacy = _ddl(tmp_path / "legacy", _LEGACY, expect_valid=False)
-
-    assert mapped == legacy
-
-
 def test_the_legacy_postgres_hint_is_not_valid_source(tmp_path: Path) -> None:
     """Recorded, not fixed here: `postgres` is not a valid wire target, so the
     annotation the emitter reads is rejected by validation. The mapping clause

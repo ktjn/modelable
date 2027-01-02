@@ -21,7 +21,6 @@ from modelable.compiler.version_delta import compute_delta_operations
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.diagnostics.model import render_diagnostic
 from modelable.parser.ir import EvolutionOperation, ModelEvolutionDecl, ModelVersion
-from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._model_block import block_contains_comment, find_model_block
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 
@@ -41,7 +40,7 @@ class CompactVersionResult:
 
 def compact_version(root: Path, domain: str, model: str, version: int) -> CompactVersionResult:
     workspace = load_workspace(root)
-    error_diagnostics = blocking_errors(workspace.errors)
+    error_diagnostics = [d for d in workspace.errors if d.severity == "error"]
     if error_diagnostics:
         rendered = "; ".join(render_diagnostic(d) for d in error_diagnostics)
         raise CompactVersionError(f"workspace has validation errors: {rendered}")
@@ -103,7 +102,7 @@ def compact_version(root: Path, domain: str, model: str, version: int) -> Compac
         for path in sorted(candidate_text_by_path)
     ]
     candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = blocking_errors(candidate_workspace.errors)
+    candidate_errors = [d for d in candidate_workspace.errors if d.severity == "error"]
     if candidate_errors:
         rendered = "; ".join(render_diagnostic(d) for d in candidate_errors)
         raise CompactVersionError(f"compaction would produce an invalid workspace: {rendered}")
@@ -127,7 +126,7 @@ def apply_compact_version(root: Path, domain: str, model: str, version: int) -> 
     try:
         result.written_path.write_text(candidate_text, encoding="utf-8", newline="\n")
         reloaded = load_workspace(root)
-        reload_errors = blocking_errors(reloaded.errors)
+        reload_errors = [d for d in reloaded.errors if d.severity == "error"]
         if reload_errors:
             rendered = "; ".join(render_diagnostic(d) for d in reload_errors)
             raise CompactVersionError(f"reloaded workspace has validation errors: {rendered}")

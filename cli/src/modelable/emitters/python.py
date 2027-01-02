@@ -342,16 +342,13 @@ def _shape_wire_codec(
     named_shapes: dict[str, TypeShape],
     mdl: MdlFile,
     current_domain: str,
-    wire_targets: Any = None,
     using: str | None = None,
 ) -> object:
-    json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
     if shape.kind == "primitive":
         kind = shape.ref or "string"
-        if kind in {"i64", "u64", "i128", "u128"} and encoding != "number":
+        if kind in {"i64", "u64", "i128", "u128"} and using != "number":
             return "string_int"
-        if encoding == "string" and kind == "int":
+        if using == "string" and kind == "int":
             return "string_int"
         if kind == "uuid":
             return "uuid"
@@ -365,7 +362,7 @@ def _shape_wire_codec(
             return "bytes"
         return "plain"
     if shape.kind == "decimal":
-        return "plain" if encoding == "number" else "decimal"
+        return "plain" if using == "number" else "decimal"
     if shape.kind == "fixed_binary":
         return "bytes"
     if shape.kind == "array":
@@ -448,7 +445,6 @@ def _shape_wire_codec(
                 named_shapes=named_shapes,
                 mdl=mdl,
                 current_domain=current_domain,
-                wire_targets=wire_targets,
                 using=using,
             )
     return "plain"
@@ -554,7 +550,6 @@ def _field_specs_from_model_fields(
             named_shapes=named_shapes,
             mdl=mdl,
             current_domain=current_domain,
-            wire_targets=field.wire_targets(),
             using=using,
         )
         default_none = shape.optional or shape.nullable
@@ -595,7 +590,6 @@ def _field_specs_from_object_fields(
             named_shapes=named_shapes,
             mdl=mdl,
             current_domain=current_domain,
-            wire_targets=field.wire_targets,
         )
         default_none = field.optional or field.shape.optional or field.shape.nullable
         is_opt = field.optional or field.shape.optional

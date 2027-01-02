@@ -263,21 +263,20 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
     new_common_order = [field.name for field in new_version.fields if field.name in old_fields]
     old_common_indices = [idx for idx, field in enumerate(old_version.fields) if field.name in new_fields]
     new_common_indices = [idx for idx, field in enumerate(new_version.fields) if field.name in old_fields]
-    missing_proto_numbers = any(
-        not _has_explicit_proto_number(old_fields[name]) or not _has_explicit_proto_number(new_fields[name])
-        for name in old_common_order
-    )
-    if old_common_order != new_common_order and missing_proto_numbers:
+    # Reordering is only safe for a target that pins field numbers, which no
+    # declaration can state any more: `@wire(protobuf.overrides)` was the only
+    # way, and the ledger allocates numbers independently of field order.
+    if old_common_order != new_common_order:
         changes.append(
             FieldChange(
                 kind="field_order_changed",
                 field_name="fields",
                 from_type=json.dumps(old_common_order),
                 to_type=json.dumps(new_common_order),
-                note="declaration field order changed without explicit wire field numbers",
+                note="declaration field order changed",
             )
         )
-    elif old_common_indices != new_common_indices and missing_proto_numbers:
+    elif old_common_indices != new_common_indices:
         changes.append(
             FieldChange(
                 kind="positional_index_shifted",
@@ -321,14 +320,6 @@ def compare_model_versions(old_version: ModelVersion, new_version: ModelVersion)
 
     changes.extend(_compare_model_governance(old_version, new_version))
     return changes
-
-
-def _has_explicit_proto_number(field: FieldDef) -> bool:
-    proto_hint = field.wire_targets().get("protobuf")
-    if proto_hint is None:
-        return False
-    overrides = getattr(proto_hint, "overrides", None)
-    return isinstance(overrides, dict) and any(k in overrides for k in ("number", "field_number", "tag"))
 
 
 def _compare_field_constraints(old_field: FieldDef, new_field: FieldDef, field_name: str) -> list[FieldChange]:
@@ -1029,52 +1020,6 @@ def _compare_governance(old: ProjectionVersion, new: ProjectionVersion) -> list[
     return changes
 
 
-def _compare_wire(old: ProjectionVersion, new: ProjectionVersion) -> list[ProjectionChange]:
-    changes: list[ProjectionChange] = []
-    old_fields = {f.name: f for f in old.fields}
-    new_fields = {f.name: f for f in new.fields}
-
-    for name in sorted(set(old_fields) & set(new_fields)):
-        old_targets = old_fields[name].wire_targets()
-        new_targets = new_fields[name].wire_targets()
-
-        for target in sorted(set(old_targets) & set(new_targets)):
-            if old_targets[target] != new_targets[target]:
-                changes.append(
-                    ProjectionChange(
-                        dimension="wire",
-                        kind="wire_hint_changed",
-                        breaking=True,
-                        field_name=name,
-                        message=f"field '{name}' @wire hint for '{target}' changed",
-                    )
-                )
-
-        for target in sorted(set(new_targets) - set(old_targets)):
-            changes.append(
-                ProjectionChange(
-                    dimension="wire",
-                    kind="wire_hint_added",
-                    breaking=False,
-                    field_name=name,
-                    message=f"field '{name}' @wire hint added for '{target}'",
-                )
-            )
-
-        for target in sorted(set(old_targets) - set(new_targets)):
-            changes.append(
-                ProjectionChange(
-                    dimension="wire",
-                    kind="wire_hint_removed",
-                    breaking=False,
-                    field_name=name,
-                    message=f"field '{name}' @wire hint removed for '{target}'",
-                )
-            )
-
-    return changes
-
-
 def _compare_storage(old: ProjectionVersion, new: ProjectionVersion) -> list[ProjectionChange]:
     changes: list[ProjectionChange] = []
 
@@ -1164,6 +1109,5 @@ def compare_projection_versions(mdl: MdlFile, old: ProjectionVersion, new: Proje
     changes.extend(_compare_shape(mdl, old, new))
     changes.extend(_compare_lineage(old, new))
     changes.extend(_compare_governance(old, new))
-    changes.extend(_compare_wire(old, new))
     changes.extend(_compare_storage(old, new))
     return changes

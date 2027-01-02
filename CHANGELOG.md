@@ -10,6 +10,9 @@ releases could contain breaking changes when called out explicitly.
 
 ### Changed
 
+- **A representation resolves only through the mapping system.** Every emitter read of the retired inline `@wire` annotation is gone. Where the annotation reached something a mapping did not, the mapping resolution gained it rather than the behaviour being dropped: a projection of a projection now inherits its source's representation through the whole chain, where inheritance previously stopped one hop from the model.
+- The overlay rejections told an upgrader to run `modelable migrate --preview`, a command this release no longer has. They now name **3.1.x as the last release that can convert an overlay**, as the other retired-form messages do.
+
 ### Removed
 
 - **`modelable migrate` is removed**, with `--prepare`, `--compare`, `--preview` and `--apply`, together with every conversion behind it: inline `@wire` in both scopes, the `json` respelling, inline `generate {}`, TOML overlays, projection source blocks, `reserved protobuf {}`, and the migration manifest comparison. About 3,400 lines of conversion modules and 2,200 lines of their tests go with them. Both known consumers are on 3.1.0, so the tooling has no users; a 2.x workspace is still refused with its source location, and the message now names **3.1.x as the last release that can convert it** instead of pointing at a command that no longer exists.

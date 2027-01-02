@@ -151,23 +151,12 @@ def _field_to_json_schema(
         else:
             prop = {"anyOf": [prop, {"type": "null"}]}
 
-    wire_targets = field.wire_targets()
-    if effective_using is not None:
-        # A mapping's resolved `using` (C06/C07, T06a) states the same JSON
-        # representation an inline `@wire(json: ...)` hint used to, so it is
-        # folded into the same hint view: the declared type choice below and
-        # the emitted `x-modelable-wire` metadata both follow from one source,
-        # and moving an option from the annotation into a mapping leaves this
-        # target's output unchanged.
-        existing = wire_targets.get("json")
-        wire_targets = {
-            **wire_targets,
-            "json": (
-                existing.model_copy(update={"encoding": effective_using})
-                if existing is not None
-                else WireTargetHint(encoding=effective_using)
-            ),
-        }
+    # The mapping's resolved `using` (C06/C07, T06a) is the only source of a
+    # JSON representation, and drives both the declared type choice below and
+    # the emitted `x-modelable-wire` metadata.
+    wire_targets: dict[str, WireTargetHint] = (
+        {"json": WireTargetHint(encoding=effective_using)} if effective_using is not None else {}
+    )
     if wire_targets:
         prop["x-modelable-wire"] = {target: _wire_hint_to_json(hint) for target, hint in sorted(wire_targets.items())}
 
