@@ -332,20 +332,20 @@ evidence: []
 subject_bindings:
   direct-compilation:
     version: '2.0'
-    revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts: &id001
-      cli/src/modelable/operations/compilation.py: 1118a9f1fa6b71da4bdb427abde933f63666e612db7318b6f5853aa7fd73e1f0
+      cli/src/modelable/operations/compilation.py: 5b69a83a384c8c4804271edbb07a460f6e47528ec54234696b162f494312ac96
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
       cli/src/modelable/operations/compilation_audit.py: b85a6e5460ba07ca2bf560f00eb76939a11c851e59057d49bd60669b64d5cc51
   preview-compilation:
     version: '2.0'
-    revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts: *id001
   apply-compilation:
     version: '2.0'
-    revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts: *id001
   discard-compilation:
     version: '1.0'
-    revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts: *id001
