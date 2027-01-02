@@ -14,7 +14,6 @@ the mapping on its own.
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.refactor._target_emitters import TARGET_EMITTERS
@@ -55,14 +54,12 @@ _PLAIN = _SOURCE.replace(
     "",
 )
 
-_ANNOTATED = _PLAIN.replace("    amount <- o.amount", '    @wire(json: "number")\n    amount <- o.amount')
-
 
 def _artifact(root: Path, source: str, target: str, ref: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "orders.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace), workspace.errors
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     artifacts = TARGET_EMITTERS[target](workspace, Path("preview"))  # type: ignore[operator]
     return repr(next(item.content for item in artifacts if item.ref == ref))
 
@@ -74,16 +71,6 @@ def test_a_projection_honours_its_sources_mapping(tmp_path: Path, target: str) -
     plain = _artifact(tmp_path / f"{target}-plain", _PLAIN, target, "orders.OrderView@1")
 
     assert mapped != plain
-
-
-@pytest.mark.parametrize("target", _PLAN_TARGETS)
-def test_a_mapped_projection_matches_the_annotated_one(tmp_path: Path, target: str) -> None:
-    """Equivalence with the annotation on the projection field, which is what
-    makes converting one lossless for these targets."""
-    mapped = _artifact(tmp_path / f"{target}-mapped", _SOURCE, target, "orders.OrderView@1")
-    annotated = _artifact(tmp_path / f"{target}-annotated", _ANNOTATED, target, "orders.OrderView@1")
-
-    assert _normalise(mapped) == _normalise(annotated)
 
 
 @pytest.mark.parametrize("target", _PLAN_TARGETS)

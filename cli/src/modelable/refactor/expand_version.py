@@ -19,7 +19,6 @@ from pathlib import Path
 from modelable.compiler.render import _render_model
 from modelable.compiler.workspace import Workspace, WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.diagnostics.model import render_diagnostic
-from modelable.refactor._legacy_intake import blocking_errors
 from modelable.refactor._model_block import block_contains_comment, find_model_block
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 
@@ -37,7 +36,7 @@ class ExpandVersionResult:
 
 def expand_version(root: Path, domain: str, model: str, version: int) -> ExpandVersionResult:
     workspace = load_workspace(root)
-    error_diagnostics = blocking_errors(workspace.errors)
+    error_diagnostics = [d for d in workspace.errors if d.severity == "error"]
     if error_diagnostics:
         rendered = "; ".join(render_diagnostic(d) for d in error_diagnostics)
         raise ExpandVersionError(f"workspace has validation errors: {rendered}")
@@ -69,7 +68,7 @@ def expand_version(root: Path, domain: str, model: str, version: int) -> ExpandV
         for path in sorted(candidate_text_by_path)
     ]
     candidate_workspace = load_workspace_from_sources(candidate_sources)
-    candidate_errors = blocking_errors(candidate_workspace.errors)
+    candidate_errors = [d for d in candidate_workspace.errors if d.severity == "error"]
     if candidate_errors:
         rendered = "; ".join(render_diagnostic(d) for d in candidate_errors)
         raise ExpandVersionError(f"expansion would produce an invalid workspace: {rendered}")
@@ -87,7 +86,7 @@ def apply_expand_version(root: Path, domain: str, model: str, version: int) -> E
     try:
         result.written_path.write_text(candidate_text, encoding="utf-8", newline="\n")
         reloaded = load_workspace(root)
-        reload_errors = blocking_errors(reloaded.errors)
+        reload_errors = [d for d in reloaded.errors if d.severity == "error"]
         if reload_errors:
             rendered = "; ".join(render_diagnostic(d) for d in reload_errors)
             raise ExpandVersionError(f"reloaded workspace has validation errors: {rendered}")

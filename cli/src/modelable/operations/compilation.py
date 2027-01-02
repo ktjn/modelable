@@ -832,10 +832,9 @@ def _requested_overlay_path(request: CompilationRequest, workspace_root: Path) -
     resolves natively (T13/T14). A configured overlay is rejected rather than
     ignored, so it cannot silently stop applying.
 
-    `request.overlay_path` survives for migration tooling only --
-    `modelable migrate --prepare` fingerprints a 2.x overlay to produce the
-    evidence a conversion is compared against. `modelable compile` no longer
-    exposes a flag that sets it.
+    `request.overlay_path` has no caller that sets it: `modelable compile`
+    exposes no flag for it and the conversion tooling that fingerprinted a 2.x
+    overlay is gone.
     """
     try:
         configured = load_config(workspace_root).overlay_for_target(request.target)
@@ -844,8 +843,8 @@ def _requested_overlay_path(request: CompilationRequest, workspace_root: Path) -
     if configured is not None and request.overlay_path is None:
         raise CompilationError(
             f"[[target]] '{request.target}' configures `overlay`, which is removed in Modelable 3.0; "
-            "representation rules belong in an MDL `mapping` declaration. Run `modelable migrate --preview` "
-            "to see the equivalent mapping, then `modelable migrate --apply` to write it and drop this key."
+            "representation rules belong in an MDL `mapping` declaration. Modelable 3.1.x is the last release "
+            "that can convert it: pin that version, run `modelable migrate --apply`, then drop this key."
         )
     return request.overlay_path
 

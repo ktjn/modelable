@@ -4,7 +4,6 @@ from modelable.compat.diff import (
     _compare_lineage,
     _compare_shape,
     _compare_storage,
-    _compare_wire,
     compare_projection_versions,
 )
 from modelable.parser.parse import parse_text_to_ir
@@ -21,11 +20,11 @@ def _two_versions(old_text: str, new_text: str, name: str = "OrderView"):
     projection at two points in time. Returns (new_mdl, old, new): only
     new_mdl is kept, so this is only valid when the source model's fields
     are IDENTICAL between old_text and new_text — true for every
-    lineage/governance/wire/storage test (they compare projection-level
-    properties: mappings, access, wire hints, where/group_by/joins — none
+    lineage/governance/storage test (they compare projection-level
+    properties: mappings, access, where/group_by/joins — none
     of them resolve a field's type through the source model at all, so
-    `_compare_lineage`/`_compare_governance`/`_compare_wire`/`_compare_storage`
-    don't even take an `mdl` parameter). For a shape/type-resolution test
+    `_compare_lineage`/`_compare_governance`/`_compare_storage` don't even
+    take an `mdl` parameter). For a shape/type-resolution test
     where the source model's fields must actually differ between old and
     new, don't use this helper — declare both model versions explicitly in
     one shared .mdl text instead (see test_type_changed_is_breaking)."""
@@ -609,115 +608,6 @@ def test_pii_removed_is_not_breaking():
     changes = _compare_governance(old, new)
 
     assert any(c.kind == "pii_changed" and not c.breaking and c.field_name == "note" for c in changes)
-
-
-def test_wire_hint_value_changed_is_breaking():
-    _mdl, old, new = _two_versions(
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            @wire(json.fieldCase: "camelCase")
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            @wire(json.fieldCase: "snake_case")
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-    )
-
-    changes = _compare_wire(old, new)
-
-    assert any(c.kind == "wire_hint_changed" and c.breaking and c.field_name == "createdAt" for c in changes)
-
-
-def test_wire_hint_added_where_none_existed_is_not_breaking():
-    _mdl, old, new = _two_versions(
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            @wire(json.fieldCase: "snake_case")
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-    )
-
-    changes = _compare_wire(old, new)
-
-    assert any(c.kind == "wire_hint_added" and not c.breaking and c.field_name == "createdAt" for c in changes)
-
-
-def test_wire_hint_removed_is_not_breaking():
-    _mdl, old, new = _two_versions(
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            @wire(json.fieldCase: "snake_case")
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-        """
-        domain orders {
-          owner: "test-team"
-          entity Order @ 1 (additive) {
-            @key orderId: uuid
-            createdAt: timestamp
-          }
-          projection OrderView @ 1 from orders.Order @ 1 as o {
-            orderId <- o.orderId
-            createdAt <- o.createdAt
-          }
-        }
-        """,
-    )
-
-    changes = _compare_wire(old, new)
-
-    assert any(c.kind == "wire_hint_removed" and not c.breaking and c.field_name == "createdAt" for c in changes)
 
 
 def test_where_clause_changed_is_breaking():

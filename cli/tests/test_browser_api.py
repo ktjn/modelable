@@ -394,7 +394,7 @@ def test_compile_rejects_any_overlay_with_migration_guidance():
     """Every overlay is rejected in 3.0 (M07, D2), whatever the target and
     whether or not the TOML is even well formed: there is no longer a path that
     applies one. The playground has no migration surface, so the diagnostic
-    points at the local `modelable migrate` command."""
+    names the last release that can convert an overlay."""
     source = BrowserSource(uri="inmemory:///warehouse.mdl", text=WAREHOUSE_SOURCE_TEXT, version=1)
 
     for target, overlay in (

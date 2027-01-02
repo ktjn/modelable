@@ -17,8 +17,6 @@ exactly what M02b refused the whole encoding to avoid.
 
 from pathlib import Path
 
-from helpers import legacy_intake_errors
-
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 from modelable.emitters.sql import emit_sql
@@ -41,7 +39,7 @@ def _source(*, hint: str = "", mapping: str = "") -> str:
 
   entity Span @ 1 (additive) {{
     @key spanId: uuid
-    payload: json
+    payload: document
   }}
 
   projection SpanRow @ 1
@@ -67,8 +65,6 @@ _MAPPED = _source(
   }"""
 )
 
-_LEGACY = _source(hint='@wire(clickhouse: "string")')
-
 
 def _workspace(root: Path, source: str) -> Path:
     root.mkdir(parents=True, exist_ok=True)
@@ -79,7 +75,7 @@ def _workspace(root: Path, source: str) -> Path:
 
 def _rust(root: Path) -> str:
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace), workspace.errors
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     artifact = next(a for a in emit_rust(workspace, root / "out") if a.ref == "telemetry.SpanRow@1")
     assert isinstance(artifact.content, str)
     return artifact.content
@@ -96,14 +92,6 @@ def test_the_codec_forces_a_string_column_in_generated_rust(tmp_path: Path) -> N
     root = _workspace(tmp_path, _MAPPED)
 
     assert "payload: String" in _rust(root)
-
-
-def test_the_codec_matches_the_legacy_hint(tmp_path: Path) -> None:
-    mapped = _workspace(tmp_path / "mapped", _MAPPED)
-    legacy = _workspace(tmp_path / "legacy", _LEGACY)
-
-    assert "payload: String" in _rust(legacy)
-    assert _ddl(mapped) == _ddl(legacy)
 
 
 def test_the_codec_is_rejected_on_a_field_type_it_cannot_apply_to(tmp_path: Path) -> None:

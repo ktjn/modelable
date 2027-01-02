@@ -19,7 +19,6 @@ import re
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
@@ -60,27 +59,6 @@ _MAPPED = """domain telemetry {
 }
 """
 
-_LEGACY = """domain telemetry {
-  owner: "test-team"
-
-  entity Span @ 1 (additive) {
-    @key spanId: uuid
-    tenantId: uuid
-    name: string
-  }
-
-  projection SpanRow @ 1
-    from telemetry.Span @ 1 as s
-  {
-    spanId <- s.spanId
-    @wire(clickhouse: "uuid")
-    tenantId <- s.tenantId
-    name <- s.name
-  }
-}
-"""
-
-
 _SIGNATURE_ROW = re.compile(r"^\s+0x[0-9a-f]{2},.*$", re.MULTILINE)
 
 
@@ -93,7 +71,7 @@ def _row(root: Path, source: str) -> str:
     (root / "model.mdl").write_text(source, encoding="utf-8")
     (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace), workspace.errors
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     artifact = next(a for a in emit_rust(workspace, root / "out") if a.ref == "telemetry.SpanRow@1")
     assert isinstance(artifact.content, str)
     return artifact.content
@@ -103,17 +81,6 @@ def test_a_mapped_codec_reaches_the_generated_row_struct(tmp_path: Path) -> None
     row = _row(tmp_path, _MAPPED)
 
     assert '#[serde(with = "clickhouse::serde::uuid")]' in row
-
-
-def test_a_mapped_codec_matches_the_legacy_wire_hint(tmp_path: Path) -> None:
-    """Modulo the embedded `SCHEMA_CONTENT_SIGNATURE`, which necessarily differs
-    because the legacy signature counts a wire annotation as schema identity --
-    the D5 split M02a and C18 already work around."""
-    mapped = _row(tmp_path / "mapped", _MAPPED)
-    legacy = _row(tmp_path / "legacy", _LEGACY)
-
-    assert '#[serde(with = "clickhouse::serde::uuid")]' in legacy
-    assert _without_signature(mapped) == _without_signature(legacy)
 
 
 def test_an_unmapped_field_keeps_the_default_codec(tmp_path: Path) -> None:

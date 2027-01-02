@@ -1,33 +1,26 @@
 """A projection honours its mapping's resolved property name (D1/D7, C28).
 
-A mapping's per-field `as` renames a field for one target. On a *model*,
-rust, typescript, csharp and json-schema all honour it and agree with the
-equivalent `@wire(json.fieldCase: ...)` annotation. On a *projection*, rust and
-typescript honour the annotation but ignore the mapping: their projection paths
-derive the wire name from the declaration's own annotations and never consult
-the resolved options.
+A mapping's per-field `as` renames a field for one target. On a *model*, rust,
+typescript, csharp and json-schema all honour it. On a *projection*, rust and
+typescript ignored it: their projection paths derived the wire name from the
+declaration itself and never consulted the resolved options.
 
 That asymmetry is the same one C21 closed for inherited options and C24 for the
-plan emitters, and it has the same consequence -- `convert_wire` refuses to move
-a projection's `fieldCase`, reporting `typescript` and `rust` content
-differences, so a workspace carrying one cannot migrate at all.
+plan emitters.
 """
 
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
 from modelable.refactor._target_emitters import TARGET_EMITTERS
 
 _TARGETS = ("rust", "typescript")
-"""The two targets whose projection path honours the annotation but not the mapping.
+"""The two targets whose projection path resolves a mapping.
 
-`csharp` and `json-schema` ignore *both* forms on a projection, so they are
-consistent with the annotation's own behaviour and `convert_wire` does not name
-them. Changing that is a separate question from this retirement, which only
-needs the mapped form to reach wherever the annotation already reached.
+`csharp` and `json-schema` honour a rename on a model but not on a projection.
+Changing that is a separate question from this one.
 """
 
 _DECLARED_WIRE_NAME = {
@@ -69,7 +62,6 @@ _MAPPING = """
 _FIELD_CASE = '@wire(json.fieldCase: "snake_case")\n  '
 
 _MAPPED = _SOURCE.format(annotation="", projection_annotation="", mapping=_MAPPING)
-_ANNOTATED = _SOURCE.format(annotation="", projection_annotation=_FIELD_CASE, mapping="")
 _PLAIN = _SOURCE.format(annotation="", projection_annotation="", mapping="")
 
 
@@ -77,7 +69,7 @@ def _artifact(root: Path, source: str, target: str) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace), workspace.errors
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     artifacts = TARGET_EMITTERS[target](workspace, Path("preview"))  # type: ignore[operator]
     return "".join(str(item.content) for item in artifacts if item.ref == "tracing.SpanRow@1")
 
@@ -90,16 +82,6 @@ def test_a_projection_honours_its_mappings_property_name(tmp_path: Path, target:
     assert _DECLARED_WIRE_NAME[target] in plain
     assert _DECLARED_WIRE_NAME[target] not in mapped
     assert mapped != plain
-
-
-@pytest.mark.parametrize("target", _TARGETS)
-def test_a_mapped_projection_matches_the_annotated_one(tmp_path: Path, target: str) -> None:
-    """The equivalence that makes `convert_wire` able to move a projection's
-    `fieldCase` at all: today it refuses, naming rust and typescript."""
-    mapped = _artifact(tmp_path / f"{target}-mapped", _MAPPED, target)
-    annotated = _artifact(tmp_path / f"{target}-annotated", _ANNOTATED, target)
-
-    assert _normalise(mapped) == _normalise(annotated)
 
 
 @pytest.mark.parametrize("target", _TARGETS)

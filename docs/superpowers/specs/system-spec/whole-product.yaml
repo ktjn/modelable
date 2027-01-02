@@ -517,11 +517,11 @@ evidence:
 subject_bindings:
   local-contract-toolchain:
     version: "1.0"
-    revision: e77ea3afb2e90cec02d8b290e4cbf431d4dfbbe2
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts:
       cli/src/modelable/registry/ids.py: 1d13463171ed44e24e48a2a89f3da1f06c9e4e846270fbc9c066bd4501c5bcce
       cli/src/modelable/operations/file_transaction.py: 72e0abc18b1cbdc849183994c4aea155574787bc83dcff34493de184cbd2f0ad
-      cli/src/modelable/operations/compilation.py: 1118a9f1fa6b71da4bdb427abde933f63666e612db7318b6f5853aa7fd73e1f0
+      cli/src/modelable/operations/compilation.py: 5b69a83a384c8c4804271edbb07a460f6e47528ec54234696b162f494312ac96
   native-command-workflows:
     version: "1.0"
     revision: 7d05147dc460d74d0b05727ada895a2d6213ce2f
@@ -534,9 +534,9 @@ subject_bindings:
       cli/src/modelable/lsp/server.py: 444f50a573c3bd43cad6772e1b2036247d0d842e95baf8fadb8a95e2e7c2121b
   browser-compiler-api:
     version: "1.0"
-    revision: 8eed68c14362d039529b9e4389e956c27777fb49
+    revision: 27675deedaa5085a421d973356a049a3063dff17
     artifacts:
-      cli/src/modelable/browser/api.py: 915f65086acf161c51f4d22eafb44e60ae70e6b13806fd90513d138c84fca9b4
+      cli/src/modelable/browser/api.py: 6c7f01dfba24385054523aa5d70853c8921af572a409c34584468d3bd950eafb
       cli/src/modelable/browser/dispatch.py: 85058412d4151834058e798086d5a92008a9d2dc8558dc77397981ca61e2c065
   playground-workspace:
     version: "1.0"

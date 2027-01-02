@@ -469,8 +469,7 @@ domain telemetry {
   entity Span @ 1 (additive) {
     @key spanId: string
     tenantId: uuid
-    @wire(json: "string", rust.type: "u64")
-    startTimeUnixNano: int
+    startTimeUnixNano: int constraint { min: 0 }
     name: string
     duration?: float
   }
@@ -479,11 +478,17 @@ domain telemetry {
     from telemetry.Span @ 1 as s
   {
     spanId <- s.spanId
-    @wire(clickhouse: "uuid")
     tenantId <- s.tenantId
     startTimeUnixNano <- s.startTimeUnixNano
     name <- s.name
     duration <- s.duration
+  }
+
+  mapping RowTypes for telemetry.SpanRow @ 1 {
+    sql-clickhouse {
+      tenantId type "UUID"
+      startTimeUnixNano type "UInt64"
+    }
   }
 }
 """,
@@ -496,9 +501,8 @@ domain telemetry {
     assert "ENGINE = MergeTree()" in art.content
     assert "ORDER BY (span_id);" in art.content
     assert "TODO" not in art.content
-    # uuid clickhouse wire hint
+    # mapped physical types
     assert "tenant_id UUID" in art.content
-    # u64 rust hint maps to UInt64
     assert "start_time_unix_nano UInt64" in art.content
     # required string
     assert "name String" in art.content

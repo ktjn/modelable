@@ -5,7 +5,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import WorkspaceDocumentSource, load_workspace, load_workspace_from_sources
 from modelable.expressions.cel import parse_cel
@@ -103,8 +102,12 @@ domain inv {
   owner: "t"
   entity Item @ 1 (additive) {
     @key id: uuid
-    @wire(rust.type: "i64, pub injected_backdoor: u8 //")
     payload: int
+  }
+  mapping Native for Item @ 1 {
+    rust {
+      payload type "i64, pub injected_backdoor: u8 //"
+    }
   }
 }
 """,
@@ -119,18 +122,26 @@ domain inv {
 domain inv {
   owner: "t"
   semantic When @ 1 (additive): timestamp
-  @wire(rust.type: "jiff::Timestamp")
   semantic Ts @ 1 (additive): timestamp
   entity Item @ 1 (additive) {
     @key id: uuid
-    @wire(rust.type: "u64")
     count: int constraint { min: 0 }
+  }
+  mapping NativeTs for Ts @ 1 {
+    rust {
+      type "jiff::Timestamp"
+    }
+  }
+  mapping NativeItem for Item @ 1 {
+    rust {
+      count type "u64"
+    }
   }
 }
 """,
     )
     good_ws = load_workspace_from_sources([good_src])
-    assert not legacy_intake_errors(good_ws)
+    assert not [d for d in good_ws.errors if d.severity == "error"]
 
 
 def test_package_artifact_zip_bomb_rejected_before_extraction(tmp_path: Path) -> None:

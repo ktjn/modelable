@@ -280,15 +280,12 @@ def _json_tag(value: str, optional: bool, *, as_string: bool = False) -> str:
 
 def _go_needs_string_tag(
     field_type: object,
-    wire_targets: object,
     *,
     using: str | None = None,
     named_shapes: dict[str, TypeShape] | None = None,
     current_domain: str = "",
 ) -> bool:
-    json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
-    if encoding == "number":
+    if using == "number":
         return False
     if isinstance(field_type, TypeShape):
         cur = field_type
@@ -310,12 +307,12 @@ def _go_needs_string_tag(
         if cur.kind == "primitive":
             if cur.ref in {"i64", "u64"}:
                 return True
-            return encoding == "string" and cur.ref == "int"
+            return using == "string" and cur.ref == "int"
         return False
     kind = getattr(field_type, "kind", None)
     if kind in {"i64", "u64"}:
         return True
-    return encoding == "string" and kind == "int"
+    return using == "string" and kind == "int"
 
 
 def _field_specs_from_model_fields(
@@ -354,7 +351,6 @@ def _field_specs_from_model_fields(
         using = (effective_options or {}).get(field.name, ({}, {}))[0].get("using")
         as_string = _go_needs_string_tag(
             shape,
-            field.wire_targets(),
             using=using,
             named_shapes=named_shapes,
             current_domain=current_domain,
@@ -393,7 +389,7 @@ def _field_specs_from_object_fields(
             module_name=module_name,
         )
         is_opt = field.optional or field.shape.optional
-        as_string = _go_needs_string_tag(field.shape, {}, named_shapes=named_shapes, current_domain=current_domain)
+        as_string = _go_needs_string_tag(field.shape, named_shapes=named_shapes, current_domain=current_domain)
         specs.append((index, field.name, annotation, is_opt, as_string))
     return specs
 

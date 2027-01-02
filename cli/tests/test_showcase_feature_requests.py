@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 
-from helpers import legacy_intake_errors
-
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.registry_manifest import emit_registry_manifest
 from modelable.emitters.sql import emit_sql
@@ -102,14 +100,12 @@ domain platform {
     assert payload["contracts"][1]["registry_id"] == 7
 
 
-def test_registry_manifest_signature_unaffected_by_mapping_or_2x_wire_lowering(tmp_path):
+def test_registry_manifest_signature_unaffected_by_mapping_presence(tmp_path):
     """The published semantic ID (signature) must stay identical whether or
-    not a storage `mapping` exists, and whether or not a referenced semantic
-    type carries a 2.x `@wire(json: "number")` lowering hint -- neither
-    changes a declaration's true semantic identity (T24, D5)."""
+    not a storage `mapping` exists: it does not change a declaration's true
+    semantic identity (T24, D5)."""
 
-    def build(*, wired: bool, with_mapping: bool) -> str:
-        hint = '@wire(json: "number")\n  ' if wired else ""
+    def build(*, with_mapping: bool) -> str:
         mapping = (
             """
   mapping StorageNames for Customer @ 1 {
@@ -122,7 +118,7 @@ def test_registry_manifest_signature_unaffected_by_mapping_or_2x_wire_lowering(t
         return f"""
 domain customer {{
   owner: "test-team"
-  {hint}semantic LoyaltyPoints: int
+  semantic LoyaltyPoints: int
   entity Customer @ 1 (additive) {{
     @key id: uuid
     points: LoyaltyPoints
@@ -131,20 +127,15 @@ domain customer {{
 """
 
     signatures: dict[str, str] = {}
-    for label, wired, with_mapping in [
-        ("plain", False, False),
-        ("wired", True, False),
-        ("mapped", False, True),
-    ]:
-        (tmp_path / f"{label}.mdl").write_text(build(wired=wired, with_mapping=with_mapping), encoding="utf-8")
+    for label, with_mapping in [("plain", False), ("mapped", True)]:
+        (tmp_path / f"{label}.mdl").write_text(build(with_mapping=with_mapping), encoding="utf-8")
         workspace = load_workspace(tmp_path / f"{label}.mdl")
-        assert not legacy_intake_errors(workspace), workspace.errors
+        assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
         artifact = emit_registry_manifest(workspace, tmp_path / "out", registry_ids=None)[0]
         payload = json.loads(artifact.content)
         entry = next(item for item in payload["contracts"] if item["ref"] == "customer.Customer@1")
         signatures[label] = entry["signature"]
 
-    assert signatures["plain"] == signatures["wired"]
     assert signatures["plain"] == signatures["mapped"]
 
 
@@ -156,8 +147,12 @@ domain scheduling {
   entity Appointment @ 1 (additive) {
     @key appointmentId: uuid
     bufferDuration: duration
-    @wire(postgres.type: "INTERVAL")
     nativeDuration: duration
+  }
+  mapping Native for Appointment @ 1 {
+    sql-postgres {
+      nativeDuration type "INTERVAL"
+    }
   }
   projection AppointmentDb @ 1 from scheduling.Appointment @ 1 as appointment {
     appointmentId <- appointment.appointmentId

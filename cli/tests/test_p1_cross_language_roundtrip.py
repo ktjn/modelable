@@ -37,8 +37,12 @@ domain ledger {
     bigSigned: i128
     bigUnsigned: u128
     amount: decimal(18, 4)
-    @wire(json: "number")
     legacySeq: i64
+  }
+  mapping PostingJson for Posting @ 1 {
+    json {
+      legacySeq using number
+    }
   }
   projection PostingEvent @ 1 from ledger.Posting @ 1 as p {
     postingId <- p.postingId

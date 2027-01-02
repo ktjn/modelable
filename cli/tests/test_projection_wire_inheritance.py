@@ -1,31 +1,35 @@
-"""A direct-mapped projection field inherits its source field's wire hints.
+"""A direct-mapped projection field inherits its source field's representation.
 
-Consumer report #981: after retyping an entity field to `u64` with
-`@wire(json: "number")`, the TypeScript for the entity was `number` but for a
-projection direct-mapping the same value it was `string`, silently, until the
-hint was repeated on every projection field. Same bug class as T02 (shape
+Consumer report #981: after retyping an entity field to `u64` asking for a
+`number` JSON representation, the TypeScript for the entity was `number` but for
+a projection direct-mapping the same value it was `string`, silently, until the
+choice was repeated on every projection field. Same bug class as T02 (shape
 chain) and T20 (default inheritance): a resolution that works one hop from a
 model but is not applied on the projection path at all.
+
+`test_mapping_projection_inheritance` pins the resolution itself; this pins what
+an emitter renders from it, one and two hops out.
 """
 
 from pathlib import Path
 
-from helpers import legacy_intake_errors
-
 from modelable.compiler.workspace import load_workspace
-from modelable.emitters.rust import emit_rust
 from modelable.emitters.typescript import emit_typescript
 
 _DIRECT = """domain tracing {
   owner: "obs-team"
   entity Span @ 1 (additive) {
     @key spanId: uuid
-    @wire(json: "number")
     startTimeUnixNano: u64
   }
   projection SpanRow @ 1 from tracing.Span @ 1 as s {
     spanId <- s.spanId
     startTimeUnixNano <- s.startTimeUnixNano
+  }
+  mapping Public for tracing.Span @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
   }
 }
 """
@@ -34,7 +38,6 @@ _CHAINED = """domain tracing {
   owner: "obs-team"
   entity Span @ 1 (additive) {
     @key spanId: uuid
-    @wire(json: "number")
     startTimeUnixNano: u64
   }
   projection SpanRow @ 1 from tracing.Span @ 1 as s {
@@ -45,6 +48,11 @@ _CHAINED = """domain tracing {
     spanId <- r.spanId
     startTimeUnixNano <- r.startTimeUnixNano
   }
+  mapping Public for tracing.Span @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
+  }
 }
 """
 
@@ -52,13 +60,21 @@ _OVERRIDDEN = """domain tracing {
   owner: "obs-team"
   entity Span @ 1 (additive) {
     @key spanId: uuid
-    @wire(json: "number")
     startTimeUnixNano: u64
   }
   projection SpanRow @ 1 from tracing.Span @ 1 as s {
     spanId <- s.spanId
-    @wire(json: "string")
     startTimeUnixNano <- s.startTimeUnixNano
+  }
+  mapping Public for tracing.Span @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
+  }
+  mapping RowPublic for tracing.SpanRow @ 1 {
+    json {
+      startTimeUnixNano using string
+    }
   }
 }
 """
@@ -67,32 +83,35 @@ _OVERRIDDEN = """domain tracing {
 def _typescript(root: Path, source: str, ref: str) -> list[str]:
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace)
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     content = next(item for item in emit_typescript(workspace, root / "out") if item.ref == ref).content
     return [line.strip() for line in content.splitlines() if "startTimeUnixNano" in line]
 
 
-def test_a_direct_mapped_projection_field_inherits_the_source_json_hint(tmp_path: Path) -> None:
+def test_a_direct_mapped_projection_field_renders_its_sources_representation(tmp_path: Path) -> None:
     assert _typescript(tmp_path, _DIRECT, "tracing.Span@1") == ["startTimeUnixNano: number;"]
     assert _typescript(tmp_path, _DIRECT, "tracing.SpanRow@1") == ["startTimeUnixNano: number;"]
 
 
-def test_inheritance_reaches_through_a_chained_projection(tmp_path: Path) -> None:
+def test_a_projection_of_a_projection_renders_it_too(tmp_path: Path) -> None:
     assert _typescript(tmp_path, _CHAINED, "tracing.SpanExport@1") == ["startTimeUnixNano: number;"]
 
 
-def test_a_projection_field_hint_still_overrides_the_source(tmp_path: Path) -> None:
+def test_a_projections_own_entry_still_overrides_the_source(tmp_path: Path) -> None:
     assert _typescript(tmp_path, _OVERRIDDEN, "tracing.SpanRow@1") == ["startTimeUnixNano: string;"]
 
 
-def test_rust_already_inherited_the_hint_and_still_agrees(tmp_path: Path) -> None:
-    """rust.py resolved this correctly through its own private chain walk, so
-    the two targets disagreed about the same value. They must now agree."""
-    (tmp_path / "tracing.mdl").write_text(_DIRECT, encoding="utf-8")
-    workspace = load_workspace(tmp_path)
-    assert not legacy_intake_errors(workspace)
+def test_an_unmapped_wide_integer_still_defaults_to_a_string(tmp_path: Path) -> None:
+    """Guards the tests above from passing vacuously: `number` is not the
+    default a `u64` renders as."""
+    plain = _DIRECT.replace(
+        """  mapping Public for tracing.Span @ 1 {
+    json {
+      startTimeUnixNano using number
+    }
+  }
+""",
+        "",
+    )
 
-    artifacts = {item.ref: item.content for item in emit_rust(workspace, tmp_path / "out")}
-
-    assert "modelable_json_str" not in artifacts["tracing.Span@1"]
-    assert "modelable_json_str" not in artifacts["tracing.SpanRow@1"]
+    assert _typescript(tmp_path, plain, "tracing.SpanRow@1") == ["startTimeUnixNano: string;"]

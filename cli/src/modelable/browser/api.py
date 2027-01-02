@@ -521,8 +521,8 @@ class BrowserCompiler:
                 diagnostics=(
                     _overlay_diagnostic(
                         "TOML overlays are removed in Modelable 3.0; declare representation rules in an MDL "
-                        "`mapping` declaration instead. Run `modelable migrate --preview` on a local workspace "
-                        "to convert an existing overlay.",
+                        "`mapping` declaration instead. Modelable 3.1.x is the last release that can convert "
+                        "an existing overlay.",
                         sources[0].uri,
                     ),
                 ),

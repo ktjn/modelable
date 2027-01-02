@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
 
-from modelable.compat.projection_fields import resolve_projection_field_wire
 from modelable.compiler.workspace import Workspace
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import missing_metadata
@@ -296,9 +294,6 @@ def _emit_model(
             _collect_ref_imports(field.type, mdl, resolved_refs, resolved_ref_artifacts)
             _collect_named_imports(field.type, mdl, named_imports, named_types, domain.name, named_enum_imports)
 
-    declaration_json_wire = version.wire_targets().get("json")
-    field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
-
     import_lines: list[str] = []
     for iface in sorted(set(resolved_refs.values())):
         iface_id = resolved_ref_artifacts[iface]
@@ -345,11 +340,10 @@ def _emit_model(
             and field.type.name not in named_types
         ):
             warnings.append(missing_metadata(f"{domain.name}.{model_name}.{field.name}"))
-        field_name = mapped_names.get(field.name, _apply_case(field.name, field_case) if field_case else field.name)
+        field_name = mapped_names.get(field.name, field.name)
         using = effective_options.get(field.name, ({}, {}))[0].get("using")
         field_ts = _type_to_ts(
             field.type,
-            wire_targets=field.wire_targets(),
             using=using,
             resolved_refs=resolved_refs,
             named_imports=named_imports,
@@ -394,8 +388,6 @@ def _emit_projection(
             group_by=", ".join(version.group_by) if version.group_by else None,
         )
     )
-    declaration_json_wire = version.wire_targets().get("json")
-    field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     resolved_refs: dict[tuple[object, ...], str] = {}
     resolved_ref_artifacts: dict[str, str] = {}
     named_imports: dict[str, tuple[str, str]] = {}
@@ -429,13 +421,9 @@ def _emit_projection(
         out_dir,
         metadata_lines=meta_lines,
         import_lines=import_lines,
-        field_case=field_case,
         ref_names=ref_names,
         named_imports=named_import_names,
         named_enum_imports=named_enum_import_names,
-        wire_by_field={
-            field.name: resolve_projection_field_wire(field, version, mdl).get("json") for field in version.fields
-        },
         legacy_numeric_json=_LEGACY_NUMERIC_JSON.get(),
         using_by_field=_plan_using_by_field(plan),
         # A mapping's resolved per-field `as`, which this path never consulted:
@@ -603,27 +591,20 @@ def _apply_case(value: str, case: str) -> str:
 def _type_to_ts(
     field_type: FieldType,
     *,
-    wire_targets: Mapping[str, Any] | None = None,
     using: str | None = None,
     resolved_refs: dict[tuple[object, ...], str] | None = None,
     named_imports: dict[str, tuple[str, str]] | None = None,
     named_types: dict[str, FieldType] | None = None,
     named_enum_imports: dict[tuple[str, int | None], tuple[str, str]] | None = None,
 ) -> str:
-    json_wire = None
-    if wire_targets is not None:
-        json_wire = wire_targets.get("json")
-    json_encoding = getattr(json_wire, "encoding", None) if json_wire is not None else None
     legacy_numeric = _LEGACY_NUMERIC_JSON.get()
     if isinstance(field_type, PrimitiveType):
         if using is not None and field_type.kind in {"int", "u64", "u128", "i64", "i128"}:
             # Plain `int` included (C22): the annotation accepts it and renders
             # `string`, so a mapping has to be able to say the same thing.
             return "number" if using == "number" else "string"
-        if json_encoding == "string" and field_type.kind in {"int", "float"}:
-            return "string"
         if field_type.kind in {"u64", "u128", "i64", "i128"}:
-            return "number" if (legacy_numeric or json_encoding == "number") else "string"
+            return "number" if (legacy_numeric or using == "number") else "string"
         mapping = {
             "string": "string",
             "int": "number",
@@ -645,7 +626,7 @@ def _type_to_ts(
         }
         return mapping.get(field_type.kind, "unknown")
     if isinstance(field_type, DecimalType):
-        return "number" if (legacy_numeric or json_encoding == "number") else "string"
+        return "number" if (legacy_numeric or using == "number") else "string"
     if isinstance(field_type, FixedBinaryType):
         return "string"
     if isinstance(field_type, ArrayType):
@@ -682,17 +663,7 @@ def _type_to_ts(
                 return resolved_refs[ref_key]
         return "string"
     if isinstance(field_type, EnumType):
-        case = getattr(json_wire, "case", None) if json_wire is not None else None
-        overrides = getattr(json_wire, "overrides", {}) if json_wire is not None else {}
-        wire_values = []
-        for v in field_type.values:
-            if v in overrides:
-                wire_values.append(overrides[v])
-            elif case:
-                wire_values.append(_apply_case(v, case))
-            else:
-                wire_values.append(v)
-        values = " | ".join(repr(v) for v in wire_values)
+        values = " | ".join(repr(v) for v in field_type.values)
         return values or "string"
     if isinstance(field_type, ObjectType):
         inner = "; ".join(
@@ -700,7 +671,6 @@ def _type_to_ts(
             f"{
                 _type_to_ts(
                     field.type,
-                    wire_targets=field.wire_targets(),
                     resolved_refs=resolved_refs,
                     named_imports=named_imports,
                     named_types=named_types,
@@ -722,7 +692,6 @@ def _type_to_ts(
         if named_types and field_type.name in named_types:
             return _type_to_ts(
                 named_types[field_type.name],
-                wire_targets=wire_targets,
                 using=using,
                 resolved_refs=resolved_refs,
                 named_imports=named_imports,

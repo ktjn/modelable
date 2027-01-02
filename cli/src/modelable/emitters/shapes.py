@@ -15,7 +15,6 @@ from modelable.parser.ir import (
     PrimitiveType,
     RefType,
     UnionType,
-    WireTargetHint,
 )
 
 _PRIMITIVE_NAMES = {
@@ -48,7 +47,6 @@ class TypeShapeField:
     shape: TypeShape
     optional: bool = False
     nullable: bool = False
-    wire_targets: dict[str, WireTargetHint] | None = None
 
 
 @dataclass(frozen=True)
@@ -129,7 +127,6 @@ class TypeShape:
                         ),
                         optional=field.optional,
                         nullable=getattr(field, "nullable", False),
-                        wire_targets=field.wire_targets(),
                     )
                     for field in field_type.fields
                 ),

@@ -1,15 +1,9 @@
 """A direct-mapped projection field inherits its source's mapping options (C21).
 
-A `@wire` hint on a model field already reaches every projection that maps it --
-that is the fix for report #981, in
-`compat.projection_fields.resolve_projection_field_wire`. A `mapping` declared
-for the same model did not: resolution asked only the projection's own mapping,
-so every derived projection fell back to its default representation.
-
-That asymmetry blocks retiring `@wire`. Converting an annotation on a model
-field into a mapping would silently drop the representation for each projection
-of it, which is exactly what `samples/mvp/customer.mdl` showed when its one
-annotation was converted: the model's own output matched, and four
+A representation declared for a model has to reach every projection that maps
+it (report #981). Resolution asked only the projection's own mapping, so every
+derived projection fell back to its default representation -- which is exactly
+what `samples/mvp/customer.mdl` showed: the model's own output matched, and four
 auto-projections changed.
 
 The projection's own entry still wins, option by option, so a projection can
@@ -149,3 +143,28 @@ def test_a_projection_without_any_mapping_is_unaffected(tmp_path: Path) -> None:
     resolved = _options(tmp_path, "InvoiceView")
 
     assert all(origin.get("using") in (None, "built-in") for _, origin in resolved.values())
+
+
+_CHAINED = _SOURCE.replace(
+    "  mapping Public for billing.Invoice @ 1 {",
+    """  projection InvoiceDigest @ 1
+    from billing.InvoiceView @ 1 as v
+  {
+    invoiceId <- v.invoiceId
+    totalCents <- v.totalCents
+    reference <- v.reference
+  }
+
+  mapping Public for billing.Invoice @ 1 {""",
+)
+
+
+def test_a_projection_of_a_projection_inherits_through_the_chain(tmp_path: Path) -> None:
+    """Inheriting only one level drops the representation for a projection of a
+    projection, which resolves through its source the same way."""
+    _write(tmp_path, _CHAINED)
+
+    resolved = _options(tmp_path, "InvoiceDigest")
+
+    assert resolved["totalCents"][0]["using"] == "number"
+    assert resolved["reference"][0]["name"] == "ref"

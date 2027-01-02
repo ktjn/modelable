@@ -9,7 +9,7 @@ from modelable.emitters.base import artifact_id as _artifact_id
 from modelable.emitters.csharp_plan import emit_csharp_projection_plan
 from modelable.emitters.diagnostics import type_loss
 from modelable.emitters.named_types import resolve_named_ref, resolve_named_types
-from modelable.emitters.naming import apply_case_style, find_identifier_collisions
+from modelable.emitters.naming import find_identifier_collisions
 from modelable.emitters.naming import pascalize_titlecase as _pascalize
 from modelable.emitters.projection_shapes import projection_field_shape
 from modelable.emitters.shapes import TypeShape
@@ -96,8 +96,6 @@ def _emit_model(
     nested_definitions: dict[str, list[str]] = {}
     warnings: list[str] = []
 
-    declaration_json_wire = version.wire_targets().get("json")
-    field_case = declaration_json_wire.field_case if declaration_json_wire is not None else None
     # A mapping's `using` option (C06/C07, T08) takes priority over the
     # legacy `@wire(json: ...)` encoding hint for a wide integer field's
     # JSON attribute choice, and its explicit per-field `as` (T08a) names the
@@ -126,15 +124,12 @@ def _emit_model(
             mdl=mdl,
             current_domain=domain.name,
         )
-        wire_targets = field.wire_targets()
-        json_name = mapped_names.get(field.name, apply_case_style(field.name, field_case) if field_case else field.name)
+        json_name = mapped_names.get(field.name, field.name)
         params.append(f'    [JsonPropertyName("{json_name}")]')
         if shape.optional and not shape.nullable:
             params.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
         using = effective_options.get(field.name, ({}, {}))[0].get("using")
-        attrs = _csharp_json_attrs(
-            shape, wire_targets, using=using, named_shapes=named_shapes, current_domain=domain.name
-        )
+        attrs = _csharp_json_attrs(shape, using=using, named_shapes=named_shapes, current_domain=domain.name)
         params.extend(f"    {attr}" for attr in attrs)
         prefix = "required " if not shape.optional else ""
         params.append(f"    public {prefix}{csharp_type} {_property_name(field.name)} {{ get; init; }}")
@@ -248,15 +243,12 @@ def _unwrap_shape(shape: TypeShape, named_shapes: Mapping[str, TypeShape], curre
 
 def _csharp_json_attrs(
     field_type: object,
-    wire_targets: object,
     *,
     using: str | None = None,
     named_shapes: Mapping[str, TypeShape] | None = None,
     current_domain: str = "",
 ) -> list[str]:
-    json_hint = wire_targets.get("json") if hasattr(wire_targets, "get") else None
-    encoding = using if using is not None else getattr(json_hint, "encoding", None) if json_hint is not None else None
-    if encoding == "number":
+    if using == "number":
         return []
     resolved = (
         _unwrap_shape(field_type, named_shapes, current_domain)
@@ -267,8 +259,7 @@ def _csharp_json_attrs(
         if resolved.kind == "decimal":
             return ["[JsonConverter(typeof(ModelableDecimalJsonConverter))]"]
         if resolved.kind == "primitive" and (
-            resolved.ref in {"i64", "u64", "i128", "u128"}
-            or (encoding == "string" and resolved.ref in {"int", "float"})
+            resolved.ref in {"i64", "u64", "i128", "u128"} or (using == "string" and resolved.ref in {"int", "float"})
         ):
             return [
                 "[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"
@@ -277,7 +268,7 @@ def _csharp_json_attrs(
     kind = getattr(resolved, "kind", None)
     if type(resolved).__name__ == "DecimalType":
         return ["[JsonConverter(typeof(ModelableDecimalJsonConverter))]"]
-    if kind in {"i64", "u64", "i128", "u128"} or (encoding == "string" and kind in {"int", "float"}):
+    if kind in {"i64", "u64", "i128", "u128"} or (using == "string" and kind in {"int", "float"}):
         return ["[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]"]
     return []
 
@@ -516,7 +507,7 @@ def _build_record_definition(
             lines.append("    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]")
         lines.extend(
             f"    {attr}"
-            for attr in _csharp_json_attrs(child_shape, {}, named_shapes=named_shapes, current_domain=current_domain)
+            for attr in _csharp_json_attrs(child_shape, named_shapes=named_shapes, current_domain=current_domain)
         )
         lines.append(f"    public {prefix}{child_type} {_property_name(field.name)} {{ get; init; }}")
     lines.append("}")

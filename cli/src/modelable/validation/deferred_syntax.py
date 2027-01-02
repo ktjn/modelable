@@ -62,20 +62,19 @@ _MIGRATION_RETIRED_MESSAGES: dict[str, str] = {
         "version-controlled Protobuf field-number lockfile, allocated per mapping."
     ),
 }
-"""Retired in 3.0, still a warning: one shape of this one cannot convert.
+"""Retired in 3.0, still a warning rather than a rejection.
 
-- `reservation_block` -- M04a gave the ledger unpaired reservations and M04b
-  landed the converter, so the schema mismatch M04 recorded is gone. What keeps
-  this a warning is narrower: inline evidence is version-scoped by where the
-  block sits, and the ledger's is declaration-wide. A block on `Order @ 2`
-  reserving a name `Order @ 1` still declares cannot move without turning the
-  earlier version's own field into a reintroduction, so the converter refuses
-  it by name. Expressing it needs per-version unpaired evidence in the ledger.
+- `reservation_block` -- the replacement, a Protobuf field-number lockfile,
+  cannot express every shape of it: inline evidence is version-scoped by where
+  the block sits, and the ledger's is declaration-wide. A block on `Order @ 2`
+  reserving a name `Order @ 1` still declares has nowhere to go without turning
+  the earlier version's own field into a reintroduction. Expressing it needs
+  per-version unpaired evidence in the ledger.
 
-A converter landing is not on its own enough to move an entry into
-`_MIGRATION_REJECTED_MESSAGES`: rejecting a form while any shape of it cannot
-convert would strand that workspace, which is the condition M07a set. Move it
-when every shape converts.
+Rejecting a form whose replacement cannot hold every shape of it would strand
+that workspace, which is the condition M07a set and the reason this one stays a
+warning. Whether it should be rejected now that no release after 3.1.x converts
+anything is an open decision, not one taken here.
 """
 
 _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
@@ -102,9 +101,9 @@ _MIGRATION_REJECTED_MESSAGES: dict[str, str] = {
 }
 """Retired in 3.0 and rejected: the replacement exists and the message names it.
 
-A rejected form still *parses* -- `refactor/`'s converters read it through the
-raw parse tree -- so legacy intake stays confined to migration rather than being
-removed from the grammar.
+A rejected form still *parses*, which is what lets the rejection carry the
+form's own file, line and column rather than failing as a parse error. The
+grammar rules stay for exactly that.
 """
 
 

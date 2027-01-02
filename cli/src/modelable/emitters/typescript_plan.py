@@ -7,7 +7,6 @@ from typing import Any, cast
 
 from modelable.emitters.base import EmittedArtifact, compute_content_hash
 from modelable.emitters.diagnostics import missing_metadata, type_loss
-from modelable.emitters.naming import apply_case_style
 from modelable.planner.protocol import PlanDocument, validate_plan
 
 
@@ -17,20 +16,16 @@ def emit_typescript_projection_plan(
     *,
     metadata_lines: list[str] | None = None,
     import_lines: list[str] | None = None,
-    field_case: str | None = None,
     ref_names: dict[str, str] | None = None,
     named_imports: dict[str, str] | None = None,
     named_enum_imports: dict[str, str] | None = None,
-    wire_by_field: dict[str, object] | None = None,
     legacy_numeric_json: bool = False,
     using_by_field: dict[str, str] | None = None,
     mapped_names: dict[str, str] | None = None,
 ) -> EmittedArtifact:
     """Emit a TypeScript projection from plan facts and optional import context.
 
-    A mapping's explicit per-field `as` (`mapped_names`, C28) names the property
-    outright and so wins over a declaration-level `field_case` convention, the
-    precedence the model path already applies.
+    A mapping's explicit per-field `as` (`mapped_names`, C28) names the property.
     """
     document = validate_plan(plan)
     domain = _string(document, "domain")
@@ -52,10 +47,9 @@ def emit_typescript_projection_plan(
             and field_type.get("resolved_underlying_type") is None
         ):
             warnings.append(missing_metadata(f"{domain}.{projection}.{name}"))
-        field_name = (mapped_names or {}).get(name) or (apply_case_style(name, field_case) if field_case else name)
+        field_name = (mapped_names or {}).get(name) or name
         type_name = _type_to_ts(
             field_type,
-            (wire_by_field or {}).get(name, field.get("annotations", [])),
             ref_names or {},
             named_imports or {},
             named_enum_imports or {},
@@ -100,7 +94,6 @@ def _source_type(plan: PlanDocument, field: dict[str, Any]) -> dict[str, Any] | 
 
 def _type_to_ts(
     field_type: dict[str, Any] | None,
-    wire: object,
     ref_names: dict[str, str],
     named_imports: dict[str, str],
     named_enum_imports: dict[str, str],
@@ -111,10 +104,9 @@ def _type_to_ts(
     if field_type is None:
         return "unknown"
     kind = field_type.get("kind")
-    # A mapping's resolved `using` takes priority over the legacy hint, the same
-    # precedence the direct model path applies (T07, C22). Carried per target in
-    # the plan's `target_representations` sidecar (C23).
-    encoding = using if using is not None else _hint(wire, "encoding")
+    # The mapping's resolved `using`, carried per target in the plan's
+    # `target_representations` sidecar (C23).
+    encoding = using
     if kind in {
         "string",
         "int",
@@ -168,7 +160,6 @@ def _type_to_ts(
     if kind == "array":
         item = _type_to_ts(
             _mapping(field_type, "item"),
-            {},
             ref_names,
             named_imports,
             named_enum_imports,
@@ -178,7 +169,6 @@ def _type_to_ts(
     if kind == "map":
         value = _type_to_ts(
             _mapping(field_type, "value"),
-            {},
             ref_names,
             named_imports,
             named_enum_imports,
@@ -186,7 +176,7 @@ def _type_to_ts(
         )
         return f"Record<string, {value}>"
     if kind == "enum":
-        values = _enum_values(field_type, wire)
+        values = _enum_values(field_type)
         return " | ".join(repr(value) for value in values) or "string"
     if kind == "enum_ref":
         return named_enum_imports.get(_enum_key(field_type), "string")
@@ -200,7 +190,6 @@ def _type_to_ts(
         return (
             _type_to_ts(
                 underlying,
-                {},
                 ref_names,
                 named_imports,
                 named_enum_imports,
@@ -212,7 +201,7 @@ def _type_to_ts(
     if kind == "object":
         inner = "; ".join(
             f"{_string(item, 'name')}{'?' if item.get('optional') is True else ''}: "
-            f"{_type_to_ts(item.get('type'), item.get('annotations', []), ref_names, named_imports, named_enum_imports, legacy_numeric_json=legacy_numeric_json)}"
+            f"{_type_to_ts(item.get('type'), ref_names, named_imports, named_enum_imports, legacy_numeric_json=legacy_numeric_json)}"
             f"{' | null' if item.get('nullable') is True else ''}"
             for item in _mappings(field_type.get("fields"))
         )
@@ -220,13 +209,8 @@ def _type_to_ts(
     return "unknown"
 
 
-def _enum_values(field_type: dict[str, Any], wire: object) -> list[str]:
-    overrides = _hint_map(wire, "overrides")
-    case = _hint(wire, "case")
-    return [
-        str(overrides.get(value, apply_case_style(value, case) if case else value))
-        for value in field_type.get("values", [])
-    ]
+def _enum_values(field_type: dict[str, Any]) -> list[str]:
+    return [str(value) for value in field_type.get("values", [])]
 
 
 def _sanitize_jsdoc_entry(text: str) -> str:
@@ -292,16 +276,6 @@ def _integer(mapping: dict[str, object], key: str) -> int:
     if not isinstance(value, int):
         raise TypeError(f"{key} must be an integer")
     return value
-
-
-def _hint(value: object, key: str) -> str | None:
-    candidate = value.get(key) if isinstance(value, dict) else getattr(value, key, None)
-    return candidate if isinstance(candidate, str) else None
-
-
-def _hint_map(value: object, key: str) -> dict[str, object]:
-    candidate = value.get(key) if isinstance(value, dict) else getattr(value, key, None)
-    return cast(dict[str, object], candidate) if isinstance(candidate, dict) else {}
 
 
 def _pascal(value: str) -> str:

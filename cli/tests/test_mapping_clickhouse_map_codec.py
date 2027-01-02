@@ -23,8 +23,6 @@ both halves.
 
 from pathlib import Path
 
-from helpers import legacy_intake_errors
-
 from modelable.compiler.workspace import load_workspace
 from modelable.emitters.rust import emit_rust
 
@@ -45,7 +43,7 @@ _SOURCE = """domain tracing {{
   entity Span @ 1 (additive) {{
     @key
     spanId: uuid
-    attributes: map<string, json>
+    attributes: map<string, document>
     tags: map<string, string>
   }}
 
@@ -71,7 +69,6 @@ _MAPPING = """
 """
 
 _MAPPED = _SOURCE.format(hint="", mapping=_MAPPING)
-_LEGACY = _SOURCE.format(hint='@wire(clickhouse: "string")\n    ', mapping="")
 _PLAIN = _SOURCE.format(hint="", mapping="")
 
 
@@ -80,7 +77,7 @@ def _rust(root: Path, source: str) -> str:
     (root / "tracing.mdl").write_text(source, encoding="utf-8")
     (root / "bindings.mdl").write_text(_BINDINGS, encoding="utf-8")
     workspace = load_workspace(root)
-    assert not legacy_intake_errors(workspace), workspace.errors
+    assert not [d for d in workspace.errors if d.severity == "error"], workspace.errors
     return next(item.content for item in emit_rust(workspace, Path("preview")) if item.ref == "tracing.SpanRow@1")
 
 
@@ -88,19 +85,6 @@ def test_a_map_of_json_values_accepts_the_codec(tmp_path: Path) -> None:
     rust = _rust(tmp_path, _MAPPED)
 
     assert "pub attributes: String," in rust
-
-
-def test_the_mapped_codec_matches_the_legacy_hint(tmp_path: Path) -> None:
-    """The equivalence the conversion depends on, including the generated
-    `From` impl, which reads the codec through the same fold point (C20)."""
-    import re
-
-    mapped = _rust(tmp_path / "mapped", _MAPPED)
-    legacy = _rust(tmp_path / "legacy", _LEGACY)
-
-    signature = re.compile(r"^\s+0x[0-9a-f]{2},.*$", re.MULTILINE)
-    assert "serde_json::to_string(&src.attributes)" in legacy
-    assert signature.sub("<sig>", mapped) == signature.sub("<sig>", legacy)
 
 
 def test_a_map_of_json_values_is_otherwise_unchanged(tmp_path: Path) -> None:
