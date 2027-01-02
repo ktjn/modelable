@@ -320,17 +320,27 @@ def _ws(text: str):
     return load_workspace_from_sources([WorkspaceDocumentSource(path=Path("w.mdl"), uri="file:///w.mdl", text=text)])
 
 
-def test_semantic_only_signature_unaffected_by_2x_wire_lowering():
-    """The 2.x @wire(json: "number") lowering mutates mdl's fields but must not
-    reach the new semantic-only signature, which resolves from semantic_mdl (C10, D5)."""
+def test_semantic_only_signature_ignores_a_json_representation():
+    """A representation is not part of what a declaration means, so declaring
+    one must not move the semantic-only signature (C10, D5).
+
+    This asserted the same property against the 2.x `@wire(json: "number")`
+    lowering, which mutated mdl's fields and therefore had to be kept out of
+    `semantic_mdl`. Nothing mutates fields now -- a semantic type's
+    representation resolves at semantic-type scope -- so the mechanism under
+    test is a `mapping`, and the version signature agrees with the
+    semantic-only one instead of diverging from it.
+    """
     from modelable.registry.signature import compute_semantic_only_signature, compute_version_signature
 
     def build(wired: bool):
-        hint = '@wire(json: "number")\n  ' if wired else ""
+        mapping = (
+            "\n          mapping LoyaltyPointsJson for LoyaltyPoints @ 0 { json { using number } }" if wired else ""
+        )
         return _ws(f"""
         domain customer {{
           owner: "test-team"
-          {hint}semantic LoyaltyPoints: int
+          semantic LoyaltyPoints: int{mapping}
           entity Customer @ 1 (additive) {{
             @key id: uuid
             points: LoyaltyPoints
@@ -347,11 +357,11 @@ def test_semantic_only_signature_unaffected_by_2x_wire_lowering():
     new_wired = compute_semantic_only_signature(wired.semantic_mdl, "customer", "Customer", 1)
     assert new_plain == new_wired
 
-    # Contrast: the unchanged 2.x signature DOES mix in the wire lowering --
-    # proving compute_version_signature itself was not modified for this fix.
+    # The version signature reads the same unmutated fields, so it agrees too:
+    # a representation lives beside the declaration rather than in it.
     old_plain = compute_version_signature("customer", "Customer", plain.mdl.domains[0].models["Customer"][0])
     old_wired = compute_version_signature("customer", "Customer", wired.mdl.domains[0].models["Customer"][0])
-    assert old_plain != old_wired
+    assert old_plain == old_wired
 
 
 def test_semantic_only_signature_unaffected_by_a_field_wire_annotation():

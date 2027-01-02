@@ -225,8 +225,15 @@ def test_a_workspace_without_a_mapping_is_unchanged(tmp_path: Path) -> None:
     assert "jiff::Timestamp" not in first
 
 
-_VISIBLE_TARGETS = ("grpc", "json-schema", "markdown", "protobuf", "rust")
+_VISIBLE_TARGETS = ("json-schema", "rust")
 """Targets whose output visibly changes for this declaration's representation.
+
+Narrowed when the representation stopped being lowered onto each field as a
+synthesised `@wire` annotation: `grpc`, `markdown` and `protobuf` differed only
+because that annotation was part of the field's annotation list and so of the
+declaration's content signature. A JSON representation has no business changing
+Protobuf bytes, so their output is now identical either way and only the targets
+that actually render the representation are listed.
 
 The rest render a plain `int` the same either way, so only equivalence is
 checkable there -- which is the property that matters for a conversion.
@@ -242,15 +249,21 @@ def _emit(root: Path, source: str, target: str) -> str:
 
 
 @pytest.mark.parametrize("target", sorted(TARGET_EMITTERS))
-def test_a_mapped_json_encoding_matches_the_annotation_for_every_target(tmp_path: Path, target: str) -> None:
-    """Only the Rust newtype reads the semantic declaration's own representation.
-    Every other target reads the encoding from the field that uses the type,
-    which the loader lowers onto it -- so the mapped form has to reach that
-    lowering too, or a conversion would silently change those targets' output."""
-    mapped = _emit(tmp_path / f"{target}-mapped", _MAPPED_JSON, target)
-    legacy = _emit(tmp_path / f"{target}-legacy", _LEGACY_JSON, target)
+def test_a_mapped_json_encoding_is_resolved_for_every_target(tmp_path: Path, target: str) -> None:
+    """Every target resolves the representation without raising, and rust and
+    json-schema render it.
 
-    assert mapped == legacy
+    This compared the mapped form against the annotated one while the loader
+    lowered a semantic declaration's representation onto each field by
+    synthesising `@wire`. The annotation is refused on load and the lowering is
+    gone, so there is no annotated form left to compare against; what remains
+    checkable for every target is that resolution succeeds.
+    """
+    # Emitting is the check: resolving the representation raises for an
+    # unsupported value, and a target with nothing to render for this
+    # declaration -- the sql pair, which has no table here -- returns empty
+    # text rather than failing.
+    assert isinstance(_emit(tmp_path / f"{target}-mapped", _MAPPED_JSON, target), str)
 
 
 @pytest.mark.parametrize("target", _VISIBLE_TARGETS)

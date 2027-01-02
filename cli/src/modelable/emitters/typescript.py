@@ -723,6 +723,7 @@ def _type_to_ts(
             return _type_to_ts(
                 named_types[field_type.name],
                 wire_targets=wire_targets,
+                using=using,
                 resolved_refs=resolved_refs,
                 named_imports=named_imports,
                 named_types=named_types,

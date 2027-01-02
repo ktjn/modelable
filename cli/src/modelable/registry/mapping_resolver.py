@@ -26,6 +26,7 @@ from modelable.parser.ir import (
     MapType,
     MdlFile,
     ModelVersion,
+    NamedType,
     ObjectType,
     PrimitiveType,
     ProjectionField,
@@ -43,6 +44,7 @@ from modelable.registry.resolver import (
     _iter_candidates_for_name,
     _matches_declaration,
     resolve_model_ref,
+    resolve_named_declaration,
 )
 
 
@@ -235,7 +237,25 @@ _USING_VOCABULARY: dict[str, frozenset[str]] = {
 }
 
 
-def _value_family(field_type: FieldType) -> str | None:
+def _value_family(
+    field_type: FieldType,
+    mdl: MdlFile | None = None,
+    domain_name: str | None = None,
+) -> str | None:
+    if isinstance(field_type, NamedType) and mdl is not None and domain_name is not None:
+        # A field declared as a semantic type has that type's value family:
+        # `semantic Big : u64` is a wide integer wherever it is used. Without
+        # this the family was unknown, so every `using` on such a field was
+        # rejected as unsupported -- including the one a semantic declaration's
+        # own mapping now contributes at semantic-type scope.
+        try:
+            resolved = resolve_named_declaration(mdl, domain_name, field_type.name, include_enum_projections=False)
+        except LookupError:
+            return None
+        declaration = resolved.declaration
+        if not isinstance(declaration, SemanticTypeDecl):
+            return None
+        return _value_family(declaration.underlying, mdl, resolved.domain_name)
     if isinstance(field_type, PrimitiveType):
         if field_type.kind in _WIDE_INTEGER_KINDS:
             return "wide_integer"
@@ -366,6 +386,55 @@ def select_named_mapping(
     raise MappingSelectionError(f"multiple named mappings ({', '.join(names)}) target {subject}; selection required")
 
 
+SEMANTIC_JSON_NUMBER_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
+"""Underlying kinds whose JSON form a semantic declaration may state as `number`."""
+
+
+def semantic_field_representation(mdl: MdlFile, domain_name: str, type_name: str, target: str) -> str | None:
+    """The `using` a field inherits from the semantic type it is declared as.
+
+    D1 places semantic-type scope between a domain's and a declaration's, and
+    this is that layer. Every target except rust reads a field's representation
+    from the field, so a semantic declaration's own `json { using number }` has
+    to reach the fields declared as that type or only the Rust newtype would
+    honour it.
+
+    Alias chains are followed, because `semantic Chained : Hinted` states its
+    representation through the type it wraps. Only `number` on a
+    `SEMANTIC_JSON_NUMBER_KINDS` underlying is inherited, which is exactly what
+    the loader's annotation-synthesising predecessor lowered -- widening it to
+    every `using` would change output for declarations that never had this
+    applied, and belongs to its own change.
+    """
+    seen: set[tuple[str, str]] = set()
+    while (domain_name, type_name) not in seen:
+        seen.add((domain_name, type_name))
+        try:
+            resolved = resolve_named_declaration(mdl, domain_name, type_name, include_enum_projections=False)
+        except LookupError:
+            return None
+        declaration = resolved.declaration
+        if not isinstance(declaration, SemanticTypeDecl):
+            return None
+        if isinstance(declaration.underlying, NamedType):
+            domain_name, type_name = resolved.domain_name, declaration.underlying.name
+            continue
+        if not (
+            isinstance(declaration.underlying, PrimitiveType)
+            and declaration.underlying.kind in SEMANTIC_JSON_NUMBER_KINDS
+        ):
+            return None
+        try:
+            options = resolve_declaration_representation(
+                mdl, resolved.domain_name, declaration.name, declaration.version or 0, target
+            )
+        except MappingOptionConflictError, MappingSelectionError, MappingRepresentationError:
+            return None
+        using = options.get("using")
+        return "number" if using == "number" else None
+    return None
+
+
 def resolve_field_representation(
     mdl: MdlFile,
     domain: DomainDef,
@@ -430,9 +499,17 @@ def resolve_field_representation(
                 if values:
                     field_layer.append((values, selected.name))
 
+    # Semantic-type scope sits between a domain's and a declaration's (D1).
+    semantic_layer: list[tuple[Mapping[str, Any], str]] = []
+    declared_type = _field_type_at_path(fields, field_path.split("."))
+    if isinstance(declared_type, NamedType):
+        inherited = semantic_field_representation(mdl, candidate.domain_name, declared_type.name, target)
+        if inherited is not None:
+            semantic_layer.append(({"using": inherited}, f"semantic {declared_type.name}"))
+
     values, provenance = merge_scope_layers(
         {},
-        [built_in_layer, workspace_layer, domain_layer, field_layer],
+        [built_in_layer, workspace_layer, domain_layer, semantic_layer, field_layer],
         conflict_error=MappingOptionConflictError,
         label="mapping",
     )
@@ -504,7 +581,7 @@ def resolve_field_representation(
                 field_type, _ = resolve_projection_field_type_and_optionality(
                     projection_field, candidate.declaration, mdl
                 )
-        family = _value_family(field_type) if field_type is not None else None
+        family = _value_family(field_type, mdl, candidate.domain_name) if field_type is not None else None
         vocabulary = _USING_VOCABULARY.get(family, frozenset()) if family is not None else frozenset()
         if family is not None:
             vocabulary = vocabulary | _TARGET_USING_VOCABULARY.get(target, {}).get(family, frozenset())

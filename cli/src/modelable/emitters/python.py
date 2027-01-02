@@ -449,6 +449,7 @@ def _shape_wire_codec(
                 mdl=mdl,
                 current_domain=current_domain,
                 wire_targets=wire_targets,
+                using=using,
             )
     return "plain"
 
