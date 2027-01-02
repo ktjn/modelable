@@ -21,7 +21,6 @@ from modelable.facets import (
 )
 from modelable.parser.ir import (
     AddFieldOp,
-    AnnWire,
     ArrayType,
     BindingDef,
     ComputedMapping,
@@ -36,18 +35,20 @@ from modelable.parser.ir import (
     ModelVersion,
     NamedType,
     ObjectType,
-    PrimitiveType,
     ProjectionVersion,
     RemoveFieldOp,
     RenameFieldOp,
     ReplaceFieldOp,
     SemanticTypeDecl,
     UnionType,
-    WireTargetHint,
 )
 from modelable.parser.parse import parse_text_to_ir_with_tree
 from modelable.planner.planner import expand_auto_projections, expand_projection_selections
-from modelable.registry.mapping_resolver import validate_mapping_options, validate_mapping_references
+from modelable.registry.mapping_resolver import (
+    semantic_field_representation,
+    validate_mapping_options,
+    validate_mapping_references,
+)
 from modelable.registry.resolver import (
     resolve_model_ref,
     resolve_named_declaration,
@@ -86,10 +87,9 @@ class Workspace:
     warnings: list[Diagnostic] = field(default_factory=list)
     facets: tuple[Facet, ...] = ()
     facet_registry: FacetRegistry | None = None
-    # Model-evolution-expanded domains captured before _apply_semantic_json_wire
-    # mutates mdl (C05, D5): 2.x wire lowering never reaches this view. Taken
-    # before auto-projection/enum-projection/pick-omit expansion, so projection
-    # field lists here reflect only what was authored, not expanded selections.
+    # Model-evolution-expanded domains, taken before auto-projection,
+    # enum-projection and pick/omit expansion, so projection field lists here
+    # reflect only what was authored rather than expanded selections (C05, D5).
     semantic_mdl: MdlFile = field(default_factory=MdlFile)
 
 
@@ -286,21 +286,14 @@ def load_workspace_from_sources(
     errors.extend(validate_mapping_references(merged))
     errors.extend(validate_mapping_options(merged))
 
-    # _apply_semantic_json_wire only ever mutates a model's fields when the
-    # workspace declares a semantic type carrying @wire(json: "number") (or an
-    # alias chain reaching one); skip the protective clone entirely when none
-    # exist, which is the common case and matters at 10k+ declarations.
-    if _workspace_may_need_semantic_json_wire_lowering(merged):
-        # Shallow-clone the containers _apply_semantic_json_wire replaces by
-        # reassignment, so semantic_mdl keeps pointing at the pre-mutation
-        # objects without deep-copying the whole tree on every load.
-        semantic_mdl = merged.model_copy(
-            update={"domains": [_clone_domain_containers(domain) for domain in merged.domains]}
-        )
-    else:
-        semantic_mdl = merged
-
-    errors.extend(_apply_semantic_json_wire(merged))
+    # Nothing mutates a model's fields after validation now, so the semantic
+    # view is the merged tree itself. It needed a protective clone while a
+    # semantic type's JSON representation was lowered onto every field declared
+    # as that type, by synthesising the retired `@wire` annotation; the
+    # representation resolves at semantic-type scope instead (D1), where the
+    # emitters already look.
+    semantic_mdl = merged
+    errors.extend(_reject_nested_semantic_representation(merged))
 
     if config is not None:
         try:
@@ -354,142 +347,6 @@ def load_workspace_from_sources(
     )
 
 
-_SEMANTIC_JSON_NUMBER_KINDS = frozenset({"int", "i64", "u64", "i128", "u128"})
-
-
-def _workspace_may_need_semantic_json_wire_lowering(merged: MdlFile) -> bool:
-    """Cheap upper-bound check: could any field end up with a lowered @wire(json) hint?
-
-    Scans only semantic type declarations (typically far fewer than model/field
-    counts), not every field, so the common zero-semantic-type workspace pays
-    nothing before ``_apply_semantic_json_wire`` proves it unconditionally.
-    """
-    return any(
-        declaration.wire_targets().get("json") is not None or isinstance(declaration.underlying, NamedType)
-        for domain in merged.domains
-        for declaration in domain.semantic_types
-    ) or any(
-        target_block.target == "json" and target_block.using is not None
-        for domain in merged.domains
-        for mapping in domain.mappings
-        for target_block in mapping.targets
-    )
-
-
-def _semantic_json_number(merged: MdlFile, domain_name: str, name: str) -> bool:
-    """True when semantic type ``name`` (following alias chains) carries ``@wire(json: "number")``."""
-    seen: set[tuple[str, str]] = set()
-    while (domain_name, name) not in seen:
-        seen.add((domain_name, name))
-        try:
-            resolved = resolve_named_declaration(merged, domain_name, name, include_enum_projections=False)
-        except LookupError:
-            return False
-        decl = cast(SemanticTypeDecl, resolved.declaration)
-        if isinstance(decl.underlying, NamedType):
-            domain_name, name = resolved.domain_name, decl.underlying.name
-            continue
-        if not (isinstance(decl.underlying, PrimitiveType) and decl.underlying.kind in _SEMANTIC_JSON_NUMBER_KINDS):
-            return False
-        hint = decl.wire_targets().get("json")
-        if hint is not None and hint.encoding == "number":
-            return True
-        # A mapping expresses the same choice (C27), and every target other than
-        # rust reads the encoding from the field, so the mapped form has to reach
-        # the same lowering or only the Rust newtype would honour it.
-        return _mapped_semantic_json_number(merged, resolved.domain_name, decl)
-    return False
-
-
-def _mapped_semantic_json_number(merged: MdlFile, domain_name: str, decl: SemanticTypeDecl) -> bool:
-    """True when a mapping declares `json { using number }` for this semantic
-    declaration. An unresolvable selection is reported by the mapping validator;
-    here it simply contributes no representation."""
-    from modelable.registry.mapping_resolver import (
-        MappingOptionConflictError,
-        MappingSelectionError,
-        resolve_declaration_representation,
-    )
-
-    try:
-        resolved = resolve_declaration_representation(merged, domain_name, decl.name, decl.version, "json")
-    except LookupError, MappingSelectionError, MappingOptionConflictError:
-        return False
-    return resolved.get("using") == "number"
-
-
-def _nested_semantic_json_number(merged: MdlFile, domain_name: str, field_type: FieldType) -> str | None:
-    """Name of a ``json: "number"`` semantic type used below the top level of ``field_type``."""
-    if isinstance(field_type, NamedType):
-        return field_type.name if _semantic_json_number(merged, domain_name, field_type.name) else None
-    children: list[FieldType] = []
-    if isinstance(field_type, ArrayType):
-        children = [field_type.item]
-    elif isinstance(field_type, MapType):
-        children = [field_type.key, field_type.value]
-    elif isinstance(field_type, ObjectType):
-        children = [nested.type for nested in field_type.fields]
-    elif isinstance(field_type, UnionType):
-        children = [variant.type for variant in field_type.variants]
-    for child in children:
-        found = _nested_semantic_json_number(merged, domain_name, child)
-        if found is not None:
-            return found
-    return None
-
-
-def _apply_semantic_json_wire(merged: MdlFile) -> list[Diagnostic]:
-    """Lower a semantic type's ``@wire(json: "number")`` onto the fields that use it.
-
-    Every emitter reads the JSON wire encoding from the field, so copying the hint onto
-    each field whose type is that semantic type makes all targets agree with the Rust
-    newtype, which is declared native. Fields are copied, never mutated, because the
-    parsed declarations are shared with the workspace cache. The hint is only defined
-    on a field's own type: inside an array, map, object or union it is rejected rather
-    than emitted differently per target.
-    """
-    errors: list[Diagnostic] = []
-    for domain in merged.domains:
-        for model_name, versions in domain.models.items():
-            for index, version in enumerate(versions):
-                changed = False
-                fields = []
-                for field_def in version.fields:
-                    if isinstance(field_def.type, NamedType):
-                        if _semantic_json_number(merged, domain.name, field_def.type.name) and "json" not in (
-                            field_def.wire_targets()
-                        ):
-                            field_def = field_def.model_copy(
-                                update={
-                                    "annotations": [
-                                        *field_def.annotations,
-                                        AnnWire(targets={"json": WireTargetHint(encoding="number")}),
-                                    ]
-                                }
-                            )
-                            changed = True
-                    else:
-                        nested = _nested_semantic_json_number(merged, domain.name, field_def.type)
-                        if nested is not None:
-                            errors.append(
-                                Diagnostic(
-                                    code="SEM",
-                                    message=(
-                                        f"{domain.name}.{model_name}@{version.version}: field '{field_def.name}' uses "
-                                        f"semantic type '{nested}' (@wire(json: \"number\")) inside an array, map, "
-                                        "object, or union; the hint only applies to a field whose own type is the "
-                                        "semantic type"
-                                    ),
-                                    severity="error",
-                                    path="<workspace>",
-                                )
-                            )
-                    fields.append(field_def)
-                if changed:
-                    versions[index] = version.model_copy(update={"fields": fields})
-    return errors
-
-
 def _validate_facets(workspace: Workspace) -> Workspace:
     try:
         normalize_workspace_facets(workspace)
@@ -502,6 +359,61 @@ def _validate_facets(workspace: Workspace) -> Workspace:
             ],
         )
     return workspace
+
+
+def _nested_semantic_representation(merged: MdlFile, domain_name: str, field_type: FieldType) -> str | None:
+    """The semantic type nested inside a collection that states a JSON representation.
+
+    A representation resolves for a field whose own type is the semantic type,
+    and nowhere else, so one nested in an array, map, object or union would be
+    declared and silently never applied. Reported instead of ignored.
+    """
+    children: list[FieldType] = []
+    if isinstance(field_type, ArrayType):
+        children = [field_type.item]
+    elif isinstance(field_type, MapType):
+        children = [field_type.key, field_type.value]
+    elif isinstance(field_type, ObjectType):
+        children = [nested.type for nested in field_type.fields]
+    elif isinstance(field_type, UnionType):
+        children = [variant.type for variant in field_type.variants]
+    for child in children:
+        if (
+            isinstance(child, NamedType)
+            and semantic_field_representation(merged, domain_name, child.name, "json") is not None
+        ):
+            return child.name
+        found = _nested_semantic_representation(merged, domain_name, child)
+        if found is not None:
+            return found
+    return None
+
+
+def _reject_nested_semantic_representation(merged: MdlFile) -> list[Diagnostic]:
+    """Refuse a semantic type's JSON representation nested inside a collection."""
+    errors: list[Diagnostic] = []
+    for domain in merged.domains:
+        for model_name, versions in domain.models.items():
+            for version in versions:
+                for field_def in version.fields:
+                    if isinstance(field_def.type, NamedType):
+                        continue
+                    nested = _nested_semantic_representation(merged, domain.name, field_def.type)
+                    if nested is None:
+                        continue
+                    errors.append(
+                        Diagnostic(
+                            code="SEM",
+                            message=(
+                                f"{domain.name}.{model_name}@{version.version}: field '{field_def.name}' uses "
+                                f"semantic type '{nested}' (json representation) inside an array, map, object, or "
+                                "union; the representation only applies to a field whose own type is the semantic type"
+                            ),
+                            severity="error",
+                            path="<workspace>",
+                        )
+                    )
+    return errors
 
 
 def _validate_api_bindings(mdl: MdlFile) -> list[Diagnostic]:

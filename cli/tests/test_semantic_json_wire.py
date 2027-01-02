@@ -8,12 +8,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from helpers import legacy_intake_errors
 
 from modelable.compiler.workspace import load_workspace
-from modelable.emitters.python import emit_python
 from modelable.emitters.rust import emit_rust
-from modelable.emitters.typescript import emit_typescript
 from modelable.parser.parse import parse_text_to_ir
 from modelable.validation.semantic import validate
 
@@ -93,45 +90,25 @@ domain d {
     assert any('put @wire(json: "number") on the semantic declaration' in error for error in errors), errors
 
 
-def test_hint_is_copied_onto_fields_that_use_the_semantic_type(tmp_path: Path) -> None:
-    workspace = _workspace(tmp_path)
-    assert not legacy_intake_errors(workspace)
-    fields = {f.name: f for f in workspace.mdl.domains[0].models["Probe"][0].fields}
-    assert {name: "json" in fields[name].wire_targets() for name in "abcd"} == {
-        "a": True,
-        "b": False,
-        "c": True,
-        "d": True,
-    }
-    assert fields["a"].wire_targets()["json"].encoding == "number"
+def test_semantic_with_a_representation_inside_collection_is_rejected(tmp_path: Path) -> None:
+    """A representation resolves for a field whose own type is the semantic
+    type and nowhere else, so one nested in a collection is refused rather than
+    declared and silently never applied.
 
-
-def test_lowering_leaves_the_pristine_parse_untouched_so_cached_reloads_stay_correct(tmp_path: Path) -> None:
-    # Cached sources are re-cloned from raw_mdl; the hint must only exist on the merged copy.
-    workspace = _workspace(tmp_path)
-    raw = workspace.sources[0].raw_mdl
-    assert raw is not None
-    assert all("json" not in f.wire_targets() for f in raw.domains[0].models["Probe"][0].fields)
-
-
-def test_semantic_mdl_excludes_the_json_wire_lowering(tmp_path: Path) -> None:
-    """3.0 semantic identity must not depend on the 2.x json-wire lowering (C05, D5)."""
-    workspace = _workspace(tmp_path)
-    assert not legacy_intake_errors(workspace)
-    semantic_fields = {f.name: f for f in workspace.semantic_mdl.domains[0].models["Probe"][0].fields}
-    assert all("json" not in field.wire_targets() for field in semantic_fields.values())
-    # The legacy mdl view keeps the lowering unchanged -- no regression.
-    legacy_fields = {f.name: f for f in workspace.mdl.domains[0].models["Probe"][0].fields}
-    assert legacy_fields["a"].wire_targets()["json"].encoding == "number"
-
-
-def test_semantic_with_hint_inside_collection_is_rejected(tmp_path: Path) -> None:
+    Stated as a `mapping` since the annotation that used to carry it is
+    refused on load; the rule itself is unchanged.
+    """
     workspace = _workspace(
         tmp_path,
         """
 domain wiretest {
   owner: "x"
-  @wire(json: "number") semantic Hinted : u64
+  semantic Hinted : u64
+  mapping HintedJson for Hinted @ 0 {
+    json {
+      using number
+    }
+  }
   aggregate Probe @ 1 (additive) {
     @key id: uuid(7)
     many: array<Hinted>
@@ -158,23 +135,6 @@ def test_rust_keeps_hinted_semantic_native_and_unhinted_as_string(tmp_path: Path
     assert 'pub struct Plain(#[serde(with = "modelable_json_str")] pub u64);' in plain
     assert "pub struct Chained(pub Hinted);" in chained
     assert "modelable_json_str" not in probe
-
-
-def test_python_and_typescript_agree_with_rust_on_the_json_form(tmp_path: Path) -> None:
-    workspace = _workspace(tmp_path)
-
-    python = _artifact(emit_python(workspace, tmp_path / "py"), "wiretest_probe_v1.py").content
-    assert "out['a'] = self.a" in python
-    assert "out['b'] = str(self.b)" in python
-    assert "out['c'] = self.c" in python
-    assert "a=data['a']" in python
-    assert "b=int(data['b'])" in python
-
-    ts = _artifact(emit_typescript(workspace, tmp_path / "ts"), "Probe.v1.ts").content
-    assert "  a: number;" in ts
-    assert "  b: string;" in ts
-    assert "  c: number;" in ts
-    assert "  d: number | null;" in ts
 
 
 _COMPILE_MDL = """
